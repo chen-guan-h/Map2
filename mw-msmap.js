@@ -11,11 +11,11 @@
   LIST.forEach(function (x, i) { MW.MAPS[x[0]] = { n: x[1], ms: x[0], w: 2000, h: 1000, safe: 1, spawnAt: [100, 100], ground: [], plat: [], ropes: [], portals: [], npcs: [], deco: [],
     prev: i ? LIST[i - 1][0] : 'field1', next: LIST[i + 1] ? LIST[i + 1][0] : null }; });
   // 原著狩獵地圖（MapleStory.io 下載的地圖圖；傳送點照原著：弓箭手村 ↔ 狩獵場 I ↔ II ↔ III）
-  [['hg1', '104040000', '弓箭手村狩獵場 I'], ['hg2', '104040001', '弓箭手村狩獵場 II'], ['hg3', '104040002', '弓箭手村狩獵場 III']].forEach(function (x) {
+  [['hg1', '104040000', '弓箭手村狩獵場 I'], ['hg2', '104040001', '弓箭手村狩獵場 II'], ['hg3', '104040002', '弓箭手村狩獵場 III'], ['mush', '100000005', '別人的家']].forEach(function (x) {
     MW.MAPS[x[0]] = { n: x[2], ms: x[1], w: 2000, h: 1000, spawnAt: [100, 100], ground: [], plat: [], ropes: [], portals: [], npcs: [], deco: [], spawns: [] }; });
-  var MSID = { 100000000: 'henesys', 104040000: 'hg1', 104040001: 'hg2', 104040002: 'hg3' };
-  // 原著怪物編號 → 遊戲怪物（沒有原著圖的豬、緞帶豬、活動怪物不放）
-  var MOBID = { 100100: 'frog', 100101: 'opossum', 120100: 'spore', 130101: 'slimeG', 130100: 'stump', 1210102: 'slimeB', 1110100: 'slimeR', 2110200: 'pqHorny', 9300000: 'pqNecki', 9300001: 'pqLig', 9300002: 'pqEye', 9300003: 'pqKing' };
+  var MSID = { 100000000: 'henesys', 104040000: 'hg1', 104040001: 'hg2', 104040002: 'hg3', 100000005: 'mush' };
+  // 原著怪物編號 → 遊戲怪物（沒有原著圖的妖精、活動怪物不放）
+  var MOBID = { 100100: 'frog', 100101: 'opossum', 120100: 'spore', 130101: 'slimeG', 130100: 'stump', 1210102: 'slimeB', 1110100: 'slimeR', 2110200: 'pqHorny', 9300000: 'pqNecki', 9300001: 'pqLig', 9300002: 'pqEye', 9300003: 'pqKing', 6130101: 'slimeP', 1210100: 'pig', 1210101: 'ribbonpig' };
   if (MW.MAPS.field1 && !MW.MAPS.field1.portals.some(function (p) { return p.to === 'lith'; })) MW.MAPS.field1.portals.push({ id: 'east', x: 3540, y: 960, to: 'lith', tp: 'west' });
   var loading = {};
   MS.load = function (id) {
@@ -50,6 +50,8 @@
       L.portals.forEach(function (p) { M.sp[p[0]] = [p[4], p[5]]; });
       M.portals = L.portals.filter(function (p) { return p[2] !== 999999999 && (String(p[2]) === D.id || (!M.pq && MSID[p[2]])); })   // 組隊任務只留同一張地圖裡的傳送點（過關照原著由嚮導判定）
         .map(function (p) { return { id: p[0], x: p[4], y: p[5], to: String(p[2]) === D.id ? id : MSID[p[2]], tp: p[3] }; });
+      // 菇菇王的家（原著 100000005）：原著出口通往豬的公園 II（遊戲沒有），改回弓箭手村
+      if (id === 'mush') L.portals.forEach(function (p) { if (p[0] === 'out00') M.portals.push({ id: 'out00', x: p[4], y: p[5], to: 'henesys', tp: 'mushin' }); });
       M.spawns = L.mobs.filter(function (x) { return MOBID[x[0]]; }).map(function (x) { return [MOBID[x[0]], x[1], x[2]]; });
       if (M.pq) { var g = L.npcs.filter(function (n) { return n[0] === (M.pq === 6 ? 9020002 : 9020001); })[0]; if (g) M.npcs = [['pqguide', g[1], g[2]]]; }
       M.safe = 0; }
@@ -58,6 +60,7 @@
       segs.forEach(function (s) { if (n[1] >= s[0] && n[1] <= s[1] && s[2] >= y - 40 && (!best || s[2] < best)) best = s[2]; }); M.npcs.push([n[0], n[1], best != null ? best : y]); });
     // 弓箭手村：往狩獵場 I 的傳送點（原著在村子西邊；放在西邊出口旁）
     if (id === 'henesys' && MW.MAPS.hg1 && !M.portals.some(function (p) { return p.to === 'hg1'; })) { var w0 = M.portals[0]; M.portals.push({ id: 'west00', x: w0.x + 160, y: w0.y, to: 'hg1', tp: 'east00' }); }
+    if (id === 'henesys' && MW.MAPS.mush && !M.portals.some(function (p) { return p.to === 'mush'; })) { var w1 = M.portals[0]; M.portals.push({ id: 'mushin', x: w1.x + 320, y: w1.y, to: 'mush', tp: 'out00' }); }
   }
   // 進原著地圖前先下載素材
   var hook = setInterval(function () { var G = MW.G; if (!G || !G.enterMap) return; clearInterval(hook); var e0 = G.enterMap;
@@ -67,10 +70,13 @@
       if (M && M.ms && MS.data[M.ms] && MS.data[M.ms].life && !M.pq) (M.spawns || []).forEach(function (s, i) { G.spawnT[i] = G.t; });   // 原著狩獵地圖：進地圖時怪物已經在
       return r; }
     G.enterMap = function (id, portal) { var M = MW.MAPS[id]; if (M && M.ms && !MS.data[M.ms]) { G.sys && G.sys('地圖載入中…'); MS.load(M.ms).then(function () { if (MS.data[M.ms]) go(id, portal); }); return; } return go(id, portal); }; }, 50);
-  // 原著的牆：走路時不能穿過牆（照原著：身體高度範圍和牆重疊才擋）
+  // 原著的牆：走路時不能穿過牆
   var hook2 = setInterval(function () { var G = MW.G; if (!G || !G.update) return; clearInterval(hook2); var u0 = G.update;
     G.update = function (dt) { var P = G.pl, ox = P.x; u0.apply(this, arguments); var M = G.map, D = M && M.ms && MS.data[M.ms]; if (!D || !P || P.rope || P.x === ox) return;
-      for (var i = 0; i < D.wall.length; i++) { var w = D.wall[i], wx = w[0]; if ((ox - wx) * (P.x - wx) <= 0 && P.y > Math.min(w[1], w[2]) + 1 && P.y - 35 < Math.max(w[1], w[2]) - 1) { P.x = wx - Math.sign(P.x - ox); P.vx = 0; break; } } }; }, 50);
+      for (var i = 0; i < D.wall.length; i++) { var w = D.wall[i], wx = w[0], top = Math.min(w[1], w[2]), bot = Math.max(w[1], w[2]); if ((ox - wx) * (P.x - wx) > 0) continue;
+        // 原著：走在地上只會被「從腳下這層地面往上長」的牆擋住（牆底剛好接在這層地面）；在空中則看腳的位置在不在牆的高度範圍內
+        var hit = P.seg ? Math.abs(bot - P.y) <= 3 && top < P.y - 3 : P.y > top + 1 && P.y < bot - 1;
+        if (hit) { P.x = wx - Math.sign(P.x - ox); P.vx = 0; break; } } }; }, 50);
   // ---------- 畫 ----------
   function frame(s, t) { var tot = 0, i; for (i = 0; i < s.length; i++) tot += s[i][3]; if (s.length < 2) return [s[0], 0]; var ms = (t * 1000) % tot; for (i = 0; i < s.length; i++) { if (ms < s[i][3]) return [s[i], ms / s[i][3]]; ms -= s[i][3]; } return [s[0], 0]; }
   function drawS(c, D, s, t, x, y, flip) { var fp = frame(s, t), f = fp[0]; if (!f) return; var im = img(D, f[0]); if (!im.complete) return;

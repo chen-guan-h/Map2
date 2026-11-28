@@ -30,7 +30,7 @@
     q7: { n: '綠菇菇的威脅', npc: 'chief', need: { lv: 10, pre: 'q6' }, goal: { kill: { slimeR: 30 } }, rew: { exp: 1600, meso: 2500, items: [['sBoots', 1]] },
       say: ['菇菇仔少了，綠菇菇卻跑出來了。', '牠們更強，擊倒 30 隻綠菇菇，小心行事。'], done: '了不起！這雙皮靴給你，跑得更快。' },
     q8: { n: '頭目討伐', npc: 'iron', need: { lv: 50, pre: 'q3' }, goal: { kill: { slimeP: 1 } }, rew: { exp: 3000, meso: 5000, items: [['hBand', 1]] },
-      say: ['原野深處每隔一段時間會出現菇菇王。', '找幾個夥伴組隊，把牠打倒。'], done: '真的打倒了！這條頭巾是勇者的證明。' },
+      say: ['弓箭手村旁邊的「別人的家」住著菇菇王，每 30 分鐘出現一次。', '找幾個夥伴組隊，把牠打倒。'], done: '真的打倒了！這條頭巾是勇者的證明。' },
     q9: { n: '送信到弓箭手村', npc: 'lily', need: { lv: 3 }, goal: { visit: ['henesys'] }, rew: { exp: 200, meso: 500 },
       say: ['我有一封信要給弓箭手村的朋友。', '往東經過嫩葉原野、維多利亞港就到了。到了弓箭手村再回來告訴我。'], done: '謝謝你跑這一趟！' },
     q10: { n: '旅行者', npc: 'keeper', need: { lv: 5, pre: 'q9' }, goal: { visit: ['lith', 'henesys', 'ellinia', 'kerning'] }, rew: { exp: 1000, meso: 2000, items: [['potW', 10]] },
@@ -55,7 +55,7 @@
   };
   function st() { var me = G().me; return me.quests || (me.quests = {}); }
   Q.state = function (id) { var s = st()[id]; return s ? s.st : null; };
-  function canTake(id) { var D = Q.LIST[id], me = G().me; return !Q.state(id) && me.lv >= (D.need.lv || 1) && (!D.need.pre || Q.state(D.need.pre) === 'done') && (!D.need.job || D.need.job.indexOf(me.job) >= 0); }
+  function canTake(id) { var D = Q.LIST[id], me = G().me; return !D.off && !Q.state(id) && me.lv >= (D.need.lv || 1) && (!D.need.pre || Q.state(D.need.pre) === 'done') && (!D.need.job || D.need.job.indexOf(me.job) >= 0); }
   function count(id) { var n = 0, me = G().me; ['use', 'etc', 'setup', 'equip'].forEach(function (t) { (me.inv[t] || []).forEach(function (x) { if (x.id === id) n += x.q || 1; }); }); return n; }
   function prog(id) { var D = Q.LIST[id], S = st()[id] || {}, L = [], ok = true;
     Object.keys(D.goal.kill || {}).forEach(function (m) { var c = Math.min((S.k || {})[m] || 0, D.goal.kill[m]); if (c < D.goal.kill[m]) ok = false; L.push(MW.MOBS[m].n + ' ' + c + '/' + D.goal.kill[m]); });
