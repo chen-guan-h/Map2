@@ -1,0 +1,80 @@
+// ==========================================================================
+// 原著地圖：維多利亞港、弓箭手村、魔法森林、墮落城市（素材在 mw-map-<id>.js，進地圖時才下載）
+//   畫法照原著：背景依 rx／ry 視差、type 決定平鋪與自動捲動；物件與地形圖塊照原本順序畫（含動畫）
+//   走路判定：原著踏板線；斜坡切成每段高低差不超過 2 像素的小平台給遊戲物理用
+// ==========================================================================
+(function () {
+  var MW = window.MW, MS = MW.MSMAP = { data: {} };
+  window.MW_MAP_ADD = function (o) { MS.data[o.id] = o; };
+  // 地圖資料（連接：嫩葉原野 → 維多利亞港 → 弓箭手村 → 魔法森林 → 墮落城市）
+  var LIST = [['lith', '維多利亞港'], ['henesys', '弓箭手村'], ['ellinia', '魔法森林'], ['kerning', '墮落城市']];
+  LIST.forEach(function (x, i) { MW.MAPS[x[0]] = { n: x[1], ms: x[0], w: 2000, h: 1000, safe: 1, spawnAt: [100, 100], ground: [], plat: [], ropes: [], portals: [], npcs: [], deco: [],
+    prev: i ? LIST[i - 1][0] : 'field1', next: LIST[i + 1] ? LIST[i + 1][0] : null }; });
+  if (MW.MAPS.field1 && !MW.MAPS.field1.portals.some(function (p) { return p.to === 'lith'; })) MW.MAPS.field1.portals.push({ id: 'east', x: 3540, y: 960, to: 'lith', tp: 'west' });
+  var loading = {};
+  MS.load = function (id) {
+    if (MS.data[id]) return Promise.resolve();
+    if (!loading[id]) loading[id] = new Promise(function (r) { var s = document.createElement('script'); s.src = 'mw-map-' + id + '.js'; s.onload = function () { r(); }; s.onerror = function () { delete loading[id]; r(); }; document.head.appendChild(s); })
+      .then(function () { var D = MS.data[id]; if (!D) return; build(id, D); var ks = Object.keys(D.img); return Promise.all(ks.map(function (k) { var i = img(D, k); return i.decode ? i.decode().catch(function () { }) : null; })); });
+    return loading[id];
+  };
+  var IM = {};
+  function img(D, k) { var q = D.id + k, i = IM[q]; if (!i) { i = IM[q] = new Image(); i.src = D.img[k]; } return i; }
+  function sy(f, x) { return f[1] + (f[3] - f[1]) * (x - f[0]) / ((f[2] - f[0]) || 1); }
+  // 踏板線 → 遊戲的平台（斜坡切小段）；最下面沒有其他踏板的當地面（不能往下跳）
+  function build(id, D) {
+    var M = MW.MAPS[id], segs = [];
+    M.w = D.w; M.h = D.h + 120;
+    D.fh.forEach(function (f) { var x0 = Math.min(f[0], f[2]), x1 = Math.max(f[0], f[2]); if (x1 - x0 < 1) return;
+      var dy = Math.abs(f[3] - f[1]), n = Math.max(1, Math.ceil(dy / 2)), w = (x1 - x0) / n;
+      for (var i = 0; i < n; i++) { var a = x0 + i * w, b = x0 + (i + 1) * w; segs.push([Math.round(a), Math.round(b) + (i < n - 1 ? 0 : 0), Math.round(sy(f, (a + b) / 2))]); } });
+    function below(s) { var cx = (s[0] + s[1]) / 2; return segs.some(function (t) { return t !== s && cx >= t[0] && cx <= t[1] && t[2] > s[2] + 4; }); }
+    M.ground = []; M.plat = []; segs.forEach(function (s) { (below(s) ? M.plat : M.ground).push(s); });
+    M.ropes = D.rope.map(function (r) { return [r[0], r[1], r[2], r[3] === 'ladder' ? 'ladder' : 'rope']; });
+    // 出入口：兩端最低處附近的踏板
+    function edge(dir) { var lo = D.h * 0.45, best = null;
+      segs.forEach(function (s) { if (s[2] < lo && segs.some(function (t) { return t[2] >= lo; })) return; var x = dir < 0 ? s[0] + 40 : s[1] - 40; if (s[1] - s[0] < 60) return; if (!best || (dir < 0 ? x < best[0] : x > best[0])) best = [x, s[2]]; });
+      return best || [D.spawn[0], D.spawn[1]]; }
+    var W = edge(-1), E = edge(1); M.portals = [{ id: 'west', x: W[0], y: W[1], to: M.prev, tp: 'east' }];
+    if (M.next) M.portals.push({ id: 'east', x: E[0], y: E[1], to: M.next, tp: 'west' });
+    M.spawnAt = [D.spawn[0], D.spawn[1]];
+  }
+  // 進原著地圖前先下載素材
+  var hook = setInterval(function () { var G = MW.G; if (!G || !G.enterMap) return; clearInterval(hook); var e0 = G.enterMap;
+    G.enterMap = function (id, portal) { var M = MW.MAPS[id]; if (M && M.ms && !MS.data[M.ms]) { G.sys && G.sys('地圖載入中…'); MS.load(M.ms).then(function () { if (MS.data[M.ms]) e0(id, portal); }); return; } return e0(id, portal); }; }, 50);
+  // 原著的牆：走路時不能穿過牆（照原著：身體高度範圍和牆重疊才擋）
+  var hook2 = setInterval(function () { var G = MW.G; if (!G || !G.update) return; clearInterval(hook2); var u0 = G.update;
+    G.update = function (dt) { var P = G.pl, ox = P.x; u0.apply(this, arguments); var M = G.map, D = M && M.ms && MS.data[M.ms]; if (!D || !P || P.rope || P.x === ox) return;
+      for (var i = 0; i < D.wall.length; i++) { var w = D.wall[i], wx = w[0]; if ((ox - wx) * (P.x - wx) <= 0 && P.y > Math.min(w[1], w[2]) + 1 && P.y - 35 < Math.max(w[1], w[2]) - 1) { P.x = wx - Math.sign(P.x - ox); P.vx = 0; break; } } }; }, 50);
+  // ---------- 畫 ----------
+  function frame(s, t) { var tot = 0, i; for (i = 0; i < s.length; i++) tot += s[i][3]; if (s.length < 2) return [s[0], 0]; var ms = (t * 1000) % tot; for (i = 0; i < s.length; i++) { if (ms < s[i][3]) return [s[i], ms / s[i][3]]; ms -= s[i][3]; } return [s[0], 0]; }
+  function drawS(c, D, s, t, x, y, flip) { var fp = frame(s, t), f = fp[0]; if (!f) return; var im = img(D, f[0]); if (!im.complete) return;
+    var al = f.length > 4 ? (f[4] + (f[5] - f[4]) * fp[1]) / 255 : 1;
+    if (flip) { c.save(); c.translate(x, y); c.scale(-1, 1); if (al < 1) c.globalAlpha *= al; c.drawImage(im, -f[1], -f[2]); c.restore(); }
+    else if (al < 1) { var a0 = c.globalAlpha; c.globalAlpha = a0 * al; c.drawImage(im, x - f[1], y - f[2]); c.globalAlpha = a0; } else c.drawImage(im, x - f[1], y - f[2]); }
+  // 背景（螢幕座標）：front＝0 畫在最後面，front＝1 畫在角色前面
+  MS.back = function (c, front) {
+    var G = MW.G, R = MW.R, D = MS.data[G.map.ms]; if (!D) { c.fillStyle = '#0a0a14'; c.fillRect(0, 0, R.vw, R.vh); return; }
+    if (!front) { c.fillStyle = '#000'; c.fillRect(0, 0, R.vw, R.vh); }
+    var vw = R.vw, vh = R.vh, camX = G.cam.x - vw / 2, camY = G.cam.y - vh / 2, off = D.off || { x: 0, y: 0 }, t = G.t;
+    c.imageSmoothingEnabled = false;
+    D.bg.forEach(function (b) { if (!!b.fr !== !!front) return; var T = b.t, rX = [1, 3, 4, 6].indexOf(T) >= 0, rY = [2, 3, 5, 7].indexOf(T) >= 0, sx = b.cx || b.w, sy2 = b.cy || b.h;
+      var x = b.x + vw / 2 - (camX + off.x + vw / 2) * b.rx / 100, y = b.y + vh / 2 - (camY + off.y + vh / 2) * b.ry / 100;
+      if (T === 4 || T === 6) x = b.x + t * b.rx; if (T === 5 || T === 7) y = b.y + t * b.ry;   // 自動捲動
+      var xs = rX ? Math.floor((-x - b.w) / sx) : 0, xe = rX ? Math.ceil((vw - x + b.w) / sx) : 0, ys = rY ? Math.floor((-y - b.h) / sy2) : 0, ye = rY ? Math.ceil((vh - y + b.h) / sy2) : 0;
+      if (xe - xs > 60 || ye - ys > 60) return;
+      var a0 = c.globalAlpha; c.globalAlpha = (b.a == null ? 255 : b.a) / 255;
+      for (var xi = xs; xi <= xe; xi++) for (var yi = ys; yi <= ye; yi++) drawS(c, D, D.seq[b.s], t, Math.round(x + xi * sx), Math.round(y + yi * sy2), b.f);
+      c.globalAlpha = a0; });
+  };
+  // 物件、地形圖塊（世界座標，只畫畫面內）＋傳送點
+  MS.world = function (c) {
+    var G = MW.G, R = MW.R, D = MS.data[G.map.ms]; if (!D) return; var t = G.t, x0 = G.cam.x - R.vw / 2 - 200, x1 = G.cam.x + R.vw / 2 + 200, y0 = G.cam.y - R.vh / 2 - 200, y1 = G.cam.y + R.vh / 2 + 200;
+    c.imageSmoothingEnabled = false;
+    for (var i = 0; i < D.dr.length; i++) { var d = D.dr[i]; if (d[0] + d[4] < x0 || d[0] - d[4] > x1 || d[1] + d[5] < y0 || d[1] - d[5] > y1) continue; drawS(c, D, D.seq[d[3]], t, d[0], d[1], d[2]); }
+    if (!(MW.R.portal && MW.R.portal(c, G.map.portals)))
+    (G.map.portals || []).forEach(function (p) { var tt = G.t * 3; c.save(); c.translate(p.x, p.y - 34); for (var k = 0; k < 3; k++) { c.strokeStyle = 'rgba(' + [120, 200, 255][k % 3] + ',220,255,' + (0.8 - k * 0.2) + ')'; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 0, 16 + k * 5 + Math.sin(tt + k) * 2, 30 + k * 4, 0, 0, Math.PI * 2); c.stroke(); } c.restore();
+      c.fillStyle = 'rgba(255,255,255,.85)'; c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.fillText('▲', p.x, p.y - 72 + Math.sin(G.t * 4) * 3); });
+    c.imageSmoothingEnabled = true;
+  };
+})();

@@ -1,0 +1,240 @@
+// ==========================================================================
+// 任務、組隊、組隊任務（做法參考 HeavenMS 私服：Quest.wz 的接取條件／完成條件／獎勵、KerningPQ 的關卡流程）
+//   任務：NPC 對話接取；條件＝等級、前置任務；目標＝擊倒怪物、收集道具、到訪地圖；獎勵＝經驗、楓幣、道具
+//   組隊：最多 6 人；隊員在同一張地圖打怪時，其他隊員另外得到 30% 經驗（點對點連線，隊長負責名單）
+//   組隊任務（照原著墮落城市組隊任務）：3～4 人、21～30 級、30 分鐘、5 關（答題通行券、繩子、平台、木桶、綠水靈王）
+//   所有對話文字為本遊戲自寫；只沿用原著的流程設計
+// ==========================================================================
+(function () {
+  var MW = window.MW, Q = MW.QUEST = {};
+  function G() { return MW.G; } function NET() { return MW.NET; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // ---------- 道具（組隊任務用） ----------
+  MW.ITEMS.pqCoupon = { n: '通行券', type: 'etc', price: 0, d: '嫩葉組隊任務第 1 關用，離開任務時會收回' };
+  MW.ITEMS.pqPass = { n: '通行證', type: 'etc', price: 0, d: '答對嚮導的問題得到，交給隊長過關' };
+  // ---------- 任務資料 ----------
+  // need: lv、pre（前置任務）；goal: kill {怪物: 數量}、item {道具: 數量}、visit [地圖]；rew: exp、meso、items [[道具, 數量]]
+  Q.LIST = {
+    q1: { n: '新手的第一步', npc: 'chief', need: { lv: 1 }, goal: { kill: { frog: 10 } }, rew: { exp: 60, meso: 200, items: [['potR', 10]] },
+      say: ['嫩葉原野的嫩寶越來越多，連路都快被擋住了。', '去原野擊倒 10 隻嫩寶，順便熟悉一下怎麼戰鬥吧。'], done: '做得好！這些藥水拿去，下次冒險用得到。' },
+    q2: { n: '藥水的材料', npc: 'lily', need: { lv: 2 }, goal: { item: { frogLeg: 10 } }, rew: { exp: 90, meso: 300, items: [['potR', 15], ['potB', 5]] },
+      say: ['店裡的紅色藥水快賣完了，我需要一些材料。', '幫我收集 10 個嫩寶掉的「蛙腿」好嗎？'], done: '太感謝了！這些是剛做好的藥水，送你。' },
+    q3: { n: '試刀', npc: 'iron', need: { lv: 4, pre: 'q1' }, goal: { kill: { opossum: 15, slimeG: 10 } }, rew: { exp: 260, meso: 600, items: [['scW60', 1]] },
+      say: ['想要好武器，先證明你配得上它。', '擊倒藍寶 15 隻、紅寶 10 隻再回來。'], done: '刀法有點樣子了。這張武器卷軸給你，好好用。' },
+    q4: { n: '毛皮的訂單', npc: 'keeper', need: { lv: 5 }, goal: { item: { fur: 20 } }, rew: { exp: 320, meso: 1500 },
+      say: ['倉庫接了一張毛皮的訂單，可是我走不開。', '藍寶和木妖身上掉的「鼬鼠毛」，幫我湊 20 個。'], done: '剛好湊齊！這是說好的酬勞。' },
+    q5: { n: '轉職前的試煉', npc: 'mentor', need: { lv: 7 }, goal: { kill: { spore: 20 } }, rew: { exp: 450, meso: 800, items: [['potO', 10]] },
+      say: ['轉職之前，要先學會面對成群的敵人。', '去擊倒 20 隻菇菇寶貝，我在這裡等你。'], done: '你準備好了。等級到了就來找我轉職吧。' },
+    q6: { n: '菇菇仔出沒', npc: 'chief', need: { lv: 7, pre: 'q1' }, goal: { kill: { slimeB: 25 } }, rew: { exp: 700, meso: 1200, items: [['potO', 15]] },
+      say: ['最近原野上方出現大量菇菇仔，村民都不敢出門。', '請你擊倒 25 隻菇菇仔。'], done: '村子又恢復平靜了，謝謝你！' },
+    q7: { n: '綠菇菇的威脅', npc: 'chief', need: { lv: 10, pre: 'q6' }, goal: { kill: { slimeR: 30 } }, rew: { exp: 1600, meso: 2500, items: [['sBoots', 1]] },
+      say: ['菇菇仔少了，綠菇菇卻跑出來了。', '牠們更強，擊倒 30 隻綠菇菇，小心行事。'], done: '了不起！這雙皮靴給你，跑得更快。' },
+    q8: { n: '頭目討伐', npc: 'iron', need: { lv: 50, pre: 'q3' }, goal: { kill: { slimeP: 1 } }, rew: { exp: 3000, meso: 5000, items: [['hBand', 1]] },
+      say: ['原野深處每隔一段時間會出現菇菇王。', '找幾個夥伴組隊，把牠打倒。'], done: '真的打倒了！這條頭巾是勇者的證明。' },
+    q9: { n: '送信到弓箭手村', npc: 'lily', need: { lv: 3 }, goal: { visit: ['henesys'] }, rew: { exp: 200, meso: 500 },
+      say: ['我有一封信要給弓箭手村的朋友。', '往東經過嫩葉原野、維多利亞港就到了。到了弓箭手村再回來告訴我。'], done: '謝謝你跑這一趟！' },
+    q10: { n: '旅行者', npc: 'keeper', need: { lv: 5, pre: 'q9' }, goal: { visit: ['lith', 'henesys', 'ellinia', 'kerning'] }, rew: { exp: 1000, meso: 2000, items: [['potW', 10]] },
+      say: ['年輕時我走遍了維多利亞島的四個主城。', '維多利亞港、弓箭手村、魔法森林、墮落城市，都去看看吧。'], done: '看過世界的人，眼神就是不一樣。' }
+  };
+  function st() { var me = G().me; return me.quests || (me.quests = {}); }
+  Q.state = function (id) { var s = st()[id]; return s ? s.st : null; };
+  function canTake(id) { var D = Q.LIST[id], me = G().me; return !Q.state(id) && me.lv >= (D.need.lv || 1) && (!D.need.pre || Q.state(D.need.pre) === 'done'); }
+  function count(id) { var n = 0, me = G().me; ['use', 'etc', 'setup', 'equip'].forEach(function (t) { (me.inv[t] || []).forEach(function (x) { if (x.id === id) n += x.q || 1; }); }); return n; }
+  function prog(id) { var D = Q.LIST[id], S = st()[id] || {}, L = [], ok = true;
+    Object.keys(D.goal.kill || {}).forEach(function (m) { var c = Math.min((S.k || {})[m] || 0, D.goal.kill[m]); if (c < D.goal.kill[m]) ok = false; L.push(MW.MOBS[m].n + ' ' + c + '/' + D.goal.kill[m]); });
+    Object.keys(D.goal.item || {}).forEach(function (it) { var c = Math.min(count(it), D.goal.item[it]); if (c < D.goal.item[it]) ok = false; L.push(MW.ITEMS[it].n + ' ' + c + '/' + D.goal.item[it]); });
+    (D.goal.visit || []).forEach(function (m) { var v = (S.v || {})[m]; if (!v) ok = false; L.push((MW.MAPS[m] ? MW.MAPS[m].n : m) + (v ? ' ✓' : ' 未到訪')); });
+    return { ok: ok, txt: L.join('、') }; }
+  function rewTxt(R) { var L = []; if (R.exp) L.push('經驗 ' + R.exp); if (R.meso) L.push('楓幣 ' + R.meso); (R.items || []).forEach(function (x) { L.push(MW.ITEMS[x[0]].n + '×' + x[1]); }); return L.join('、'); }
+  function take(id) { if (!canTake(id)) return; st()[id] = { st: 'on', k: {}, v: {} }; var D = Q.LIST[id]; if (D.goal.visit && D.goal.visit.indexOf(G().mapId) >= 0) st()[id].v[G().mapId] = 1; G().sys('接受任務「' + D.n + '」', 'exp'); G().snd && G().snd('ok'); G().save(); }
+  function finish(id) {
+    var D = Q.LIST[id], S = st()[id]; if (!S || S.st !== 'on' || !prog(id).ok) return; var me = G().me;
+    Object.keys(D.goal.item || {}).forEach(function (it) { take2(it, D.goal.item[it]); });
+    S.st = 'done'; if (D.rew.meso) me.meso = (me.meso || 0) + D.rew.meso; (D.rew.items || []).forEach(function (x) { var it = G().mkItem(x[0]); if (MW.ITEMS[x[0]].type !== 'equip') it.q = x[1]; G().addItem(it); });
+    if (D.rew.exp) G().gainExp(D.rew.exp / (G().rates ? G().rates.exp : 1), false);
+    G().announce('任務完成「' + D.n + '」：' + rewTxt(D.rew)); G().fxAdd && G().fxAdd('buff', G().pl.x, G().pl.y, 1, 0); G().snd && G().snd('ok'); G().save();
+  }
+  function take2(id, n) { var me = G().me; ['etc', 'use', 'setup'].forEach(function (t) { var L = me.inv[t] || []; for (var i = L.length - 1; i >= 0 && n > 0; i--) if (L[i].id === id) { var d = Math.min(n, L[i].q || 1); L[i].q = (L[i].q || 1) - d; n -= d; if (L[i].q <= 0) L.splice(i, 1); } }); }
+  // 擊倒怪物、到訪地圖
+  Q.onKill = function (type) { var S = st(), ch = false; Object.keys(S).forEach(function (id) { var s = S[id], D = Q.LIST[id]; if (!D || s.st !== 'on' || !D.goal.kill || !D.goal.kill[type]) return; s.k[type] = (s.k[type] || 0) + 1; if (s.k[type] <= D.goal.kill[type]) { ch = true; G().sys('「' + D.n + '」' + MW.MOBS[type].n + ' ' + s.k[type] + '/' + D.goal.kill[type], 'exp'); } }); if (ch) G().save(); };
+  // 組隊任務關卡：一進地圖怪物就全部出現（原著關卡開始時怪物已在場上）
+  function pqSpawnNow(mid) { var M = MW.MAPS[mid], g = G(); if (!M || !M.pq || !M.spawns) return; M.spawns.forEach(function (s, i) { if (g.spawnT[i] == null) g.spawnT[i] = g.t; }); }
+  Q.onMap = function (mid) { pqSpawnNow(mid); var S = st(); Object.keys(S).forEach(function (id) { var s = S[id], D = Q.LIST[id]; if (D && s.st === 'on' && D.goal.visit && D.goal.visit.indexOf(mid) >= 0 && !(s.v || {})[mid]) { (s.v = s.v || {})[mid] = 1; G().sys('「' + D.n + '」到訪 ' + MW.MAPS[mid].n, 'exp'); } }); };
+  // NPC 頭上的任務記號：! 可接、… 進行中、? 可交
+  Q.mark = function (npc) { var r = ''; Object.keys(Q.LIST).forEach(function (id) { if (Q.LIST[id].npc !== npc) return; var s = Q.state(id); if (s === 'on' && prog(id).ok) r = '?'; else if (!r && canTake(id)) r = '!'; else if (!r && s === 'on') r = '…'; }); if (npc === 'pqguide' && !r) r = '!'; return r; };
+  // NPC 對話裡的任務按鈕
+  Q.npcHtml = function (npc) {
+    var H = '';
+    Object.keys(Q.LIST).forEach(function (id) { var D = Q.LIST[id], s = Q.state(id); if (D.npc !== npc) return;
+      if (s === 'on') { var p = prog(id); H += '<div class="det" style="margin:6px 0"><b>【進行中】' + esc(D.n) + '</b><br>' + esc(p.txt) + (p.ok ? '<br><button class="btn" data-q="fin" data-id="' + id + '">完成任務</button>' : '') + '</div>'; }
+      else if (canTake(id)) H += '<div class="det" style="margin:6px 0"><b>【可接】' + esc(D.n) + '</b><br>' + D.say.map(esc).join('<br>') + '<br><small>獎勵：' + esc(rewTxt(D.rew)) + '</small><br><button class="btn" data-q="take" data-id="' + id + '">接受任務</button></div>';
+    });
+    if (npc === 'pqguide') H += pqHtml();
+    return H;
+  };
+  // ---------- 組隊 ----------
+  var P = Q.party = null;   // { id, ldr, mem: [[peer, 名字]] }
+  function meId() { return NET().me || 'me'; }
+  function bcast(k, d) { if (!Q.party) return; Q.party.mem.forEach(function (m) { if (m[0] !== meId()) NET().send('pt', Object.assign({ k: k }, d || {}), m[0]); }); }
+  function setParty(p) { Q.party = p; MW.UI && MW.UI.st.win === 'party' && MW.UI.render(); }
+  Q.create = function () { if (Q.party) return; setParty({ id: meId() + '-' + Date.now().toString(36), ldr: meId(), mem: [[meId(), G().me.name]] }); G().sys('建立了隊伍', 'exp'); };
+  Q.invite = function (pid) { if (!Q.party) Q.create(); if (Q.party.ldr !== meId()) { G().sys('只有隊長可以邀請'); return; } if (Q.party.mem.length >= 6) { G().sys('隊伍已滿 6 人'); return; } NET().send('pt', { k: 'inv', id: Q.party.id, nm: G().me.name }, pid); G().sys('已邀請 ' + ((G().others[pid] || {}).n || '玩家')); };
+  Q.leave = function () { if (!Q.party) return; if (Q.party.ldr === meId()) bcast('dis'); else NET().send('pt', { k: 'lv' }, Q.party.ldr); setParty(null); G().sys('離開了隊伍'); };
+  var inv = null;
+  function onPt(d, from) {
+    var p = Q.party;
+    if (d.k === 'inv') { if (p) { NET().send('pt', { k: 'busy' }, from); return; } inv = { id: d.id, from: from, nm: d.nm }; G().sys(d.nm + ' 邀請你加入隊伍（開「組隊」視窗接受）', 'exp'); MW.UI && MW.UI.st.win === 'party' && MW.UI.render(); return; }
+    if (d.k === 'busy') { G().sys('對方已經有隊伍了'); return; }
+    if (d.k === 'acc' && p && p.ldr === meId() && d.id === p.id && p.mem.length < 6 && !p.mem.some(function (m) { return m[0] === from; })) { p.mem.push([from, d.nm]); bcast('ros', { p: p }); setParty(p); G().sys(d.nm + ' 加入了隊伍', 'exp'); return; }
+    if (d.k === 'ros') { if (d.p.mem.some(function (m) { return m[0] === meId(); })) setParty(d.p); else if (p && p.id === d.p.id) setParty(null); return; }
+    if (d.k === 'lv' && p && p.ldr === meId()) { p.mem = p.mem.filter(function (m) { return m[0] !== from; }); bcast('ros', { p: p }); NET().send('pt', { k: 'ros', p: p }, from); setParty(p); return; }
+    if (d.k === 'dis' && p && p.ldr === from) { setParty(null); G().sys('隊伍解散了'); if (/^pq/.test(G().mapId)) G().enterMap('town'); return; }
+    if (d.k === 'xp' && p) { G().gainExp(d.e, true); return; }
+  }
+  function onLeave(pid) { var p = Q.party; if (!p) return; if (p.ldr === pid) { setParty(null); G().sys('隊長離線，隊伍解散'); if (/^pq/.test(G().mapId)) G().enterMap('town'); } else if (p.ldr === meId() && p.mem.some(function (m) { return m[0] === pid; })) { p.mem = p.mem.filter(function (m) { return m[0] !== pid; }); bcast('ros', { p: p }); setParty(p); } }
+  // 組隊經驗：自己擊倒的怪，同地圖的隊員另外得到 30%（原著組隊有額外經驗）
+  Q.partyExp = function (e) { var p = Q.party; if (!p) return; p.mem.forEach(function (m) { if (m[0] === meId()) return; var o = G().others[m[0]]; if (o && o.m === G().mapId) NET().send('pt', { k: 'xp', e: Math.max(1, Math.round(e * 0.3)) }, m[0]); }); };
+  // ---------- 組隊任務（原著墮落城市組隊任務的設定：3～4 人、21～30 級、30 分鐘、5 關；各關過關另給 100／200／400／800／1500 經驗） ----------
+  var PQ_MIN = 3, PQ_MAX = 4, PQ_LV = [21, 30], PQ_TIME = 30 * 60, PQ_EXP = [100, 200, 400, 800, 1500];
+  var QS = [['轉職成劍衛最少要幾級？', 10], ['秘術師最少幾級可以轉職？', 8], ['一個房間最多可以幾個人？', 6], ['綠菇菇是幾級的怪物？', 15], ['組隊任務最多可以幾個人？', 4], ['菇菇仔是幾級的怪物？', 8]];
+  function plat(x, y, w) { return [x, x + w, y]; }
+  // 關卡地圖（原著：一關一張地圖，嚮導站在入口；原著的關卡地圖圖檔附件裡沒有，地形照原著的玩法排）
+  MW.MAPS.pq1 = { n: '組隊任務・第 1 關', w: 1800, h: 900, back: 'forest', pq: 1, spawnAt: [120, 760], ground: [[0, 1800, 760]], plat: [[300, 700, 600], [900, 1300, 600], [550, 1050, 450], [1350, 1700, 480]],
+    ropes: [[650, 600, 760, 'rope'], [1250, 600, 760, 'ladder'], [800, 450, 600, 'rope'], [1400, 480, 760, 'rope']], portals: [], npcs: [['pqguide', 200, 760]],
+    spawns: [[400, 760], [520, 760], [700, 760], [850, 760], [1000, 760], [1150, 760], [1300, 760], [1450, 760], [1600, 760], [1700, 760], [350, 600], [600, 600], [950, 600], [1200, 600], [600, 450], [800, 450], [1000, 450], [1400, 480], [1500, 480], [1650, 480], [450, 760], [1250, 760]].map(function (p) { return ['pqLig', p[0], p[1]]; }), deco: [['tree', 60, 760, 3], ['pine', 1700, 760, 3]] };   // 原著 22 隻鱷魚
+  MW.MAPS.pq2 = { n: '組隊任務・第 2 關', w: 1400, h: 900, back: 'forest', pq: 2, spawnAt: [120, 760], ground: [[0, 1400, 760]], plat: [[400, 1100, 520]],
+    ropes: [[500, 520, 700, 'rope'], [700, 520, 700, 'rope'], [900, 520, 700, 'rope'], [1080, 520, 700, 'rope']], portals: [], npcs: [['pqguide', 200, 760]], deco: [['bush', 60, 760, 3], ['rock-1', 1300, 760, 2.4]] };
+  MW.MAPS.pq3 = { n: '組隊任務・第 3 關', w: 1500, h: 900, back: 'forest', pq: 3, spawnAt: [120, 760], ground: [[0, 1500, 760]],
+    plat: [plat(500, 700, 140), plat(700, 640, 140), plat(900, 700, 140), plat(780, 580, 140), plat(560, 580, 140)], ropes: [], portals: [], npcs: [['pqguide', 200, 760]], deco: [['bush', 1400, 760, 3]] };   // 原著 5 個平台
+  MW.MAPS.pq4 = { n: '組隊任務・第 4 關', w: 1500, h: 900, back: 'forest', pq: 4, spawnAt: [120, 760], ground: [[0, 1500, 760]],
+    plat: [plat(720, 604, 40), plat(680, 656, 40), plat(760, 656, 40), plat(640, 708, 40), plat(720, 708, 40), plat(800, 708, 40)], ropes: [], portals: [], npcs: [['pqguide', 200, 760]], deco: [['crate', 1300, 760, 3]] };   // 原著 6 個木桶（金字塔排）
+  MW.MAPS.pq5 = { n: '組隊任務・第 5 關', w: 2000, h: 1000, back: 'forest', pq: 5, spawnAt: [120, 860], ground: [[0, 2000, 860]], plat: [[500, 900, 700], [1100, 1500, 700]],
+    ropes: [[600, 700, 860, 'rope'], [1400, 700, 860, 'rope']], portals: [], npcs: [['pqguide', 200, 860]], deco: [['skulls', 1800, 860, 3]],
+    spawns: [['pqKing', 1300, 860], ['pqEye', 700, 700], ['pqEye', 1300, 700], ['pqEye', 1000, 860], ['pqNecki', 500, 860], ['pqNecki', 800, 860], ['pqNecki', 1100, 860], ['pqNecki', 1500, 860], ['pqNecki', 1700, 860], ['pqNecki', 1200, 700]] };   // 原著：小青蛇 6、詛咒之眼 3、綠水靈王 1
+  // 原著組隊任務怪物（HeavenMS Mob.wz 數值）；原著圖附件裡沒有，暫用遊戲現有的圖
+  MW.MOBS.pqLig = { n: '鱷魚', id: 9300001, lv: 32, hp: 1000, exp: 120, atk: 110, def: 90, speed: 60, ai: 'walk', art: 'ms_redsnail', resp: 10 };
+  MW.MOBS.pqNecki = { n: '小青蛇', id: 9300000, lv: 21, hp: 320, exp: 240, atk: 100, def: 60, speed: 110, ai: 'walk', art: 'frog', resp: 99999 };
+  MW.MOBS.pqEye = { n: '詛咒之眼', id: 9300002, lv: 35, hp: 2000, exp: 280, atk: 120, def: 90, speed: 85, ai: 'walk', art: 'slimeR', resp: 99999 };
+  MW.MOBS.pqKing = { n: '綠水靈王', id: 9300003, lv: 40, hp: 8000, exp: 800, atk: 130, def: 160, speed: 80, ai: 'walk', art: 'slimeP', resp: 99999, boss: 1 };
+  MW.DROPS.pqLig = { meso: [0, 0], items: [['pqCoupon', 100, 1, 1]] };
+  MW.NPCS.pqguide = { n: '組隊任務嚮導 露娜', art: 'q_king', f: -1, look: { g: 'f', skin: 0, hair: '31050', face: '21002', cap: '1007047', top: '1057013', shoes: '1077000', h: 1, w: 1 }, say: ['我負責組隊任務。'] };
+  // 原著嚮導在墮落城市（地圖載入後放在出生點旁）
+  if (MW.MAPS.kerning && !MW.MAPS.kerning.npcs.some(function (n) { return n[0] === 'pqguide'; })) MW.MAPS.kerning.npcs.push(['pqguide', 700, 1449]);
+  // 關卡 2～4 的密碼區（原著：繩子 4 選 3、平台 5 選 3、木桶 6 選 3）
+  var AREAS = { 2: MW.MAPS.pq2.ropes.map(function (r) { return { x0: r[0] - 10, x1: r[0] + 10, y0: r[1], y1: r[2], rope: 1 }; }),
+    3: MW.MAPS.pq3.plat.map(function (p) { return { x0: p[0], x1: p[1], y0: p[2] - 4, y1: p[2] + 4 }; }), 4: MW.MAPS.pq4.plat.map(function (p) { return { x0: p[0], x1: p[1], y0: p[2] - 4, y1: p[2] + 4 }; }) };
+  var pq = null;   // 隊長：{ st, t0, pass, combo:{2,3,4}, tries, n }；隊員：只收狀態
+  Q.pq = function () { return pq; };
+  function isLdr() { return Q.party && Q.party.ldr === meId(); }
+  function pqSend(d) { Q.party && Q.party.mem.forEach(function (m) { if (m[0] !== meId()) NET().send('pq', d, m[0]); }); }
+  function pick(n) { return Array.apply(null, Array(n)).map(function (_, i) { return i; }).sort(function () { return Math.random() - 0.5; }).slice(0, 3); }
+  function pqStart() {
+    var p = Q.party, me = G().me; if (!p) { G().sys('要先組隊（' + PQ_MIN + '～' + PQ_MAX + ' 人）'); return; } if (!isLdr()) { G().sys('請隊長來報名'); return; }
+    var gmOn = false; try { gmOn = localStorage.getItem('mw_gm') === '1'; } catch (e) { }
+    var here = p.mem.filter(function (m) { if (m[0] === meId()) return true; var o = G().others[m[0]]; return o && o.m === G().mapId; });
+    var bad = p.mem.filter(function (m) { var o = m[0] === meId() ? { l: me.lv } : G().others[m[0]]; return !o || (o.l || 1) < PQ_LV[0] || (o.l || 1) > PQ_LV[1]; });
+    if ((p.mem.length < PQ_MIN || p.mem.length > PQ_MAX) && !gmOn) { G().sys('需要 ' + PQ_MIN + '～' + PQ_MAX + ' 人的隊伍'); return; }
+    if (here.length < p.mem.length) { G().sys('全部隊員都要在這張地圖'); return; }
+    if (bad.length && !gmOn) { G().sys('隊員都要 ' + PQ_LV[0] + '～' + PQ_LV[1] + ' 級'); return; }
+    pq = { st: 1, t0: Date.now(), pass: 0, combo: { 2: pick(4), 3: pick(5), 4: pick(6) }, tries: 0, n: p.mem.length };
+    pqSend({ k: 'go', st: 1, t0: pq.t0, n: pq.n }); enterPq(1);
+  }
+  function enterPq(s) { G().enterMap('pq' + s); G().announce('組隊任務 第 ' + s + ' 關'); }
+  function stageExp(s) { var e = PQ_EXP[s - 1]; if (e) { G().gainExp(e / (G().rates ? G().rates.exp : 1), false); G().sys('過關獎勵：經驗 +' + e, 'exp'); } }
+  function next(s) { stageExp(s - 1); pq.st = s; pqSend({ k: 'go', st: s, t0: pq.t0, n: pq.n }); enterPq(s); }
+  // 原著獎勵：從卷軸、耳環、帽子、藥水、礦石等抽一樣；這裡換成遊戲裡有的道具
+  var REW = [['scW60', 1], ['scH60', 1], ['scW10', 1], ['potW', 80], ['potR', 80], ['potO', 80], ['potB', 50], ['hCap', 1], ['hBand', 1], ['gGlove', 1]];
+  function pqEnd(msg, reward) {
+    if (reward) { stageExp(5); var R = REW[Math.floor(Math.random() * REW.length)], it = G().mkItem(R[0]); if (MW.ITEMS[R[0]].type !== 'equip') it.q = R[1]; G().addItem(it); G().announce('組隊任務完成！獎勵：' + MW.ITEMS[R[0]].n + '×' + R[1]); }
+    else if (msg) G().announce(msg);
+    take2('pqCoupon', 999); take2('pqPass', 999); pq = null; if (/^pq/.test(G().mapId)) G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); G().save();
+  }
+  function onPq(d, from) {
+    if (!Q.party || (d.k !== 'pass' && from !== Q.party.ldr)) return;
+    if (d.k === 'go') { if (pq && d.st > pq.st) stageExp(pq.st); pq = { st: d.st, t0: d.t0, n: d.n }; if (d.st === 1) { take2('pqCoupon', 999); take2('pqPass', 999); } enterPq(d.st); }
+    else if (d.k === 'end') pqEnd(d.msg, d.rew);
+    else if (d.k === 'pass' && isLdr() && pq) { pq.pass++; G().sys('隊員交來通行證（' + pq.pass + '/' + (pq.n - 1) + '）', 'exp'); }
+    else if (d.k === 'info') G().sys(d.msg, 'exp');
+  }
+  function pqHtml() {
+    var m = G().mapId, H = '<div class="det" style="margin:6px 0">';
+    if (!/^pq/.test(m)) return H + '<b>組隊任務</b><br>' + PQ_MIN + '～' + PQ_MAX + ' 人、每人 ' + PQ_LV[0] + '～' + PQ_LV[1] + ' 級，限時 30 分鐘，共 5 關。<br>第 1 關：打鱷魚收集通行券，答對問題換通行證。<br>第 2 關：繩子 4 條選 3。第 3 關：平台 5 個選 3。第 4 關：木桶 6 個選 3。<br>第 5 關：擊倒綠水靈王。<br>' + (Q.party ? (isLdr() ? '<button class="btn" data-q="pqstart">報名（隊長）</button>' : '<small>請隊長報名</small>') : '<small>要先在「組隊」視窗組隊</small>') + '</div>';
+    if (!pq) return H + '目前沒有進行中的組隊任務。<br><button class="btn g" data-q="pqout">離開</button></div>';
+    var left = Math.max(0, PQ_TIME - Math.floor((Date.now() - pq.t0) / 1000));
+    H += '<b>第 ' + pq.st + ' 關</b>　剩餘 ' + Math.floor(left / 60) + ' 分 ' + (left % 60) + ' 秒<br>';
+    if (m === 'pq1') {
+      if (isLdr()) H += '隊員都答對後會交通行證給你。目前 ' + (pq.pass || 0) + '/' + (pq.n - 1) + '。<br>' + ((pq.pass || 0) >= pq.n - 1 ? '<button class="btn" data-q="pqnext">交出通行證，前往第 2 關</button>' : '') + (pq.n === 1 ? qHtml() : '');
+      else H += qHtml();
+    } else if (AREAS[pq.st]) {
+      var what = { 2: ['4 條繩子', '抓住繩子（爬到半空）'], 3: ['5 個平台', '站上平台'], 4: ['6 個木桶', '站上木桶'] }[pq.st];
+      H += '這裡有' + what[0] + '，其中 3 個是正確的。隊員分別' + what[1] + '，隊長再來問我。<br>' + (isLdr() ? '<button class="btn" data-q="pqcheck">檢查密碼</button>' : '');
+    } else if (m === 'pq5') H += '擊倒綠水靈王就完成了！';
+    return H + '<br><button class="btn g" data-q="pqout">放棄並離開</button></div>';
+  }
+  function qHtml() { var me = G().me, qi = me.pqQ != null ? me.pqQ : (me.pqQ = Math.floor(Math.random() * QS.length)); if (count('pqPass')) return '你已經拿到通行證，已通知隊長。'; return '問題：' + QS[qi][0] + '<br>請帶著和答案一樣數量的通行券來。（你有 ' + count('pqCoupon') + ' 張）<br><button class="btn" data-q="pq1ans">回答</button>'; }
+  function check() {
+    var A = AREAS[pq.st], on = A.map(function () { return 0; }), mid = 'pq' + pq.st;
+    function chk(x, y, rope, ground) { A.forEach(function (a, i) { if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1 && (a.rope ? rope : ground)) on[i] = 1; }); }
+    var P = G().pl; chk(P.x, P.y, !!P.rope, !!P.seg && !P.rope);
+    Object.keys(G().others).forEach(function (k) { var o = G().others[k]; if (o.m === mid) chk(o.x, o.y, o.a === 'climb', o.a !== 'climb' && o.a !== 'jump'); });
+    var co = pq.combo[pq.st], right = co.filter(function (i) { return on[i]; }).length, wrong = on.reduce(function (s, v, i) { return s + (v && co.indexOf(i) < 0 ? 1 : 0); }, 0);
+    if (right === 3 && !wrong) { next(pq.st + 1); return; }
+    pq.tries++; var msg = '密碼不對：' + right + ' 個正確' + (wrong ? '、' + wrong + ' 個錯誤' : '') + '（第 ' + pq.tries + ' 次）'; G().sys(msg, 'exp'); pqSend({ k: 'info', msg: msg });
+  }
+  function act(a, id) {
+    if (a === 'take') take(id); else if (a === 'fin') finish(id);
+    else if (a === 'pqstart') pqStart();
+    else if (a === 'pqout') { if (isLdr() && pq) { pqSend({ k: 'end', msg: '隊長放棄了組隊任務' }); pqEnd('放棄了組隊任務'); } else { take2('pqCoupon', 999); take2('pqPass', 999); pq = null; G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); } }
+    else if (a === 'pq1ans') { var me = G().me, qi = me.pqQ || 0; if (count('pqCoupon') === QS[qi][1]) { take2('pqCoupon', 999); me.pqQ = null; if (isLdr()) { pq.pass = pq.n; G().sys('答對了！', 'exp'); } else { G().addItem(G().mkItem('pqPass')); NET().send('pq', { k: 'pass' }, Q.party.ldr); G().sys('答對了！得到通行證，已通知隊長', 'exp'); } } else G().sys('數量不對，要剛好和答案一樣多的通行券'); }
+    else if (a === 'pqnext' && isLdr() && pq && pq.st === 1) next(2);
+    else if (a === 'pqcheck' && isLdr() && pq && AREAS[pq.st]) check();
+    MW.UI.render();
+  }
+  // 第 5 關：綠水靈王被擊倒 → 隊長發獎勵；時間到 → 全隊離開
+  setInterval(function () { var g = G(); if (!g || !g.me || !pq) return;
+    if ((Date.now() - pq.t0) / 1000 > PQ_TIME) { if (isLdr()) pqSend({ k: 'end', msg: '時間到，組隊任務失敗' }); pqEnd('時間到，組隊任務失敗'); return; }
+    var king = Object.keys(g.mobs).filter(function (k) { return g.mobs[k].type === 'pqKing'; });
+    if (g.mapId === 'pq5' && king.length) pq.boss = 1;
+    if (isLdr() && g.mapId === 'pq5' && pq.boss && !king.some(function (k) { return !g.mobs[k].dead; })) { pqSend({ k: 'end', rew: 1 }); pqEnd(null, 1); } }, 1000);
+  // ---------- 視窗：任務、組隊 ----------
+  function winHtml(w) {
+    var me = G().me, H = '';
+    if (w === 'quest') {
+      var on = Object.keys(Q.LIST).filter(function (id) { return Q.state(id) === 'on'; }), can = Object.keys(Q.LIST).filter(canTake), dn = Object.keys(Q.LIST).filter(function (id) { return Q.state(id) === 'done'; });
+      H += '<b style="color:#ffd84a">進行中（' + on.length + '）</b>' + on.map(function (id) { var D = Q.LIST[id], p = prog(id); return '<div class="det" style="margin:4px 0"><b>' + esc(D.n) + '</b>' + (p.ok ? ' <span style="color:#7f7">可完成（找 ' + esc(MW.NPCS[D.npc].n) + '）</span>' : '') + '<br><small>' + esc(p.txt) + '</small></div>'; }).join('');
+      H += '<b style="color:#b8f0ff">可接（' + can.length + '）</b>' + can.map(function (id) { var D = Q.LIST[id]; return '<div class="det" style="margin:4px 0">' + esc(D.n) + '　<small>找 ' + esc(MW.NPCS[D.npc].n) + '</small></div>'; }).join('');
+      H += '<b style="color:#aaa">已完成（' + dn.length + '／' + Object.keys(Q.LIST).length + '）</b><div class="det" style="margin:4px 0"><small>' + dn.map(function (id) { return esc(Q.LIST[id].n); }).join('、') + '</small></div>';
+      return win('任務', H);
+    }
+    var p = Q.party;
+    if (inv && !p) H += '<div class="det" style="margin:4px 0">' + esc(inv.nm) + ' 邀請你加入隊伍<br><button class="btn" data-q="acc">加入</button><button class="btn g" data-q="dec">拒絕</button></div>';
+    if (p) { H += '<b>隊伍成員（' + p.mem.length + '/6）</b>' + p.mem.map(function (m) { var o = m[0] === meId() ? { l: me.lv, m: G().mapId, hp: me.hp, hm: G().hpMax() } : G().others[m[0]] || {}; return '<div class="row"><div class="f">' + (m[0] === p.ldr ? '★ ' : '') + esc(m[1]) + ' Lv.' + (o.l || '?') + '　<small>' + esc(MW.MAPS[o.m] ? MW.MAPS[o.m].n : '不在線上') + (o.hm ? '　HP ' + o.hp + '/' + o.hm : '') + '</small></div></div>'; }).join('') + '<button class="btn g" data-q="leave">' + (p.ldr === meId() ? '解散隊伍' : '離開隊伍') + '</button>'; }
+    else H += '<button class="btn" data-q="create">建立隊伍</button>';
+    var cand = Object.keys(G().others).filter(function (k) { return !(p && p.mem.some(function (m) { return m[0] === k; })); });
+    if (!p || p.ldr === meId()) H += '<div style="margin-top:8px"><b>房間裡的玩家</b>' + (cand.length ? cand.map(function (k) { var o = G().others[k]; return '<div class="row"><div class="f">' + esc(o.n || '玩家') + ' Lv.' + (o.l || 1) + '</div><button class="btn g" data-q="inv" data-id="' + k + '">邀請</button></div>'; }).join('') : '<div class="det">目前沒有其他玩家</div>') + '</div>';
+    H += '<div class="det" style="margin-top:6px;font-size:11px;opacity:.75">隊員在同一張地圖時，你打倒怪物，隊員另外得到 30% 經驗。</div>';
+    return win('組隊', H);
+  }
+  function win(t, b) { return '<div class="win" style="width:min(96vw,460px)"><h3><span>' + t + '</span><button data-a="close">✕</button></h3><div class="wb">' + b + '</div></div>'; }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-q]'); if (!t) return; var a = t.getAttribute('data-q'), id = t.getAttribute('data-id');
+    if (a === 'create') Q.create(); else if (a === 'leave') Q.leave(); else if (a === 'inv') Q.invite(id);
+    else if (a === 'acc' && inv) { NET().send('pt', { k: 'acc', id: inv.id, nm: G().me.name }, inv.from); inv = null; }
+    else if (a === 'dec') inv = null; else { act(a, id); return; }
+    MW.UI.render();
+  });
+  // ---------- 掛上遊戲 ----------
+  var hook = setInterval(function () {
+    var g = G(), N = NET(), U = MW.UI; if (!g || !g.gainExp || !N || !N.handlers || !N.handlers.st || !U || !U.render) return; clearInterval(hook);
+    var ge = g.gainExp; g.gainExp = function (e, fromMob, mob) { ge.apply(this, arguments); if (mob) { Q.onKill(mob); if (fromMob) Q.partyExp(e); } };
+    var lastMap = null; setInterval(function () { if (g.me && g.mapId && g.mapId !== lastMap) { lastMap = g.mapId; Q.onMap(g.mapId); } }, 500);
+    N.on('pt', onPt); N.on('pq', onPq); var l0 = N.handlers.leave; N.on('leave', function (pid) { l0 && l0(pid); onLeave(pid); });
+    var r0 = U.render; U.render = function () { var w = U.st.win; if (w === 'quest' || w === 'party') { document.getElementById('winhost').innerHTML = winHtml(w); return; } return r0.apply(this, arguments); };
+    // 選單：任務、組隊按鈕
+    setInterval(function () { var m = document.getElementById('menu'); if (!m) return; [['quest', '任務'], ['party', '組隊']].forEach(function (x) { if (document.getElementById('mb_' + x[0])) return; var b = document.createElement('button'); b.className = 'mb'; b.id = 'mb_' + x[0]; b.textContent = x[1]; b.onclick = function () { if (U.st.win === x[0]) U.close(); else { U.st.win = x[0]; U.render(); } }; m.insertBefore(b, document.getElementById('mb_set') || null); }); }, 1000);
+    // NPC 頭上的任務記號
+    var d0 = MW.R.draw; MW.R.draw = function (dt) { d0.apply(this, arguments); var c = MW.R.cx, R = MW.R; if (!c || !g.map) return; c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); c.translate(Math.round(-g.cam.x + R.vw / 2), Math.round(-g.cam.y + R.vh / 2));
+      (g.map.npcs || []).forEach(function (n) { var k = Q.mark(n[0]); if (!k) return; var y = n[2] - 92 + Math.sin(g.t * 4) * 3; c.fillStyle = k === '?' ? '#7dff7a' : k === '!' ? '#ffd84a' : '#ddd'; c.strokeStyle = '#3a2400'; c.lineWidth = 3; c.font = '900 22px "Arial Black",sans-serif'; c.textAlign = 'center'; c.strokeText(k, n[1], y); c.fillText(k, n[1], y); });
+      c.restore(); };
+  }, 100);
+})();
