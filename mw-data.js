@@ -8,32 +8,49 @@ MW.EXP = [15,15,34,57,92,135,372,560,840,1144,1242,1573,2144,2800,3640,4700,5893
 MW.expNeed = function (lv) { return MW.EXP[Math.min(lv, MW.EXP.length - 1)]; };
 // 職業：主屬性、次屬性、傷害係數、HP／MP 成長、武器類型、普攻動作；delay＝一次普通攻擊秒數（原著 swingO1 共 0.8 秒，依武器攻速：普通 1、快 0.875、較快 0.75）
 MW.JOBS = {
+  // 原著 v83：k＝武器係數、hp／mp＝升級成長（HeavenMS）、req＝轉職等級、stat＝轉職能力值條件、acc：命中＝DEX×0.8＋LUK×0.5
   beginner: { delay: 0.80, n: '初心者', main: 'str', sub: 'dex', k: 4.0, hp: [12, 16], mp: [10, 12], wt: 'any', atk: 'slash', range: 70 },
-  sword:   { delay: 0.80, n: '劍衛',   main: 'str', sub: 'dex', k: 4.0, hp: [24, 28], mp: [4, 6],  wt: 'sword', atk: 'slash', range: 80, req: 10 },
-  arcane:  { delay: 0.80, n: '秘術師', main: 'int', sub: 'luk', k: 0,   hp: [10, 14], mp: [22, 24], wt: 'staff', atk: 'cast',  range: 300, req: 8, magic: true },
-  ranger:  { delay: 0.70, n: '遊弓手', main: 'dex', sub: 'str', k: 3.4, hp: [20, 24], mp: [14, 16], wt: 'bow',   atk: 'shoot', range: 380, req: 10 },
-  shade:   { delay: 0.60, n: '影行者', main: 'luk', sub: 'dex', k: 3.6, hp: [20, 24], mp: [14, 16], wt: 'claw',  atk: 'throw', range: 320, req: 10 },
-  brawler: { delay: 0.70, n: '浪拳手', main: 'str', sub: 'dex', k: 4.8, hp: [22, 26], mp: [18, 22], wt: 'knuckle', atk: 'punch', range: 75, req: 10 }
+  sword:   { delay: 0.80, n: '劍士',   main: 'str', sub: 'dex', k: 4.0, hp: [24, 28], mp: [4, 6],  wt: 'sword', atk: 'slash', range: 80, req: 10, stat: ['str', 35], jobHp: [200, 250], jobMp: [0, 0], id: 100 },
+  arcane:  { delay: 0.80, n: '法師',   main: 'int', sub: 'luk', k: 0,   hp: [10, 14], mp: [22, 24], wt: 'staff', atk: 'cast',  range: 300, req: 8, stat: ['int', 20], jobHp: [0, 0], jobMp: [100, 150], magic: true, id: 200 },
+  ranger:  { delay: 0.70, n: '弓箭手', main: 'dex', sub: 'str', k: 3.4, hp: [20, 24], mp: [14, 16], wt: 'bow',   atk: 'shoot', range: 380, req: 10, stat: ['dex', 25], jobHp: [100, 150], jobMp: [25, 50], id: 300 },
+  shade:   { delay: 0.60, n: '盜賊',   main: 'luk', sub: 'dex', sub2: 'str', k: 3.6, hp: [20, 24], mp: [14, 16], wt: 'claw',  atk: 'throw', range: 320, req: 10, stat: ['dex', 25], jobHp: [100, 150], jobMp: [25, 50], id: 400 },
+  brawler: { delay: 0.70, n: '海盜',   main: 'str', sub: 'dex', k: 4.8, hp: [22, 28], mp: [18, 23], wt: 'knuckle', atk: 'punch', range: 75, req: 10, stat: ['dex', 20], jobHp: [100, 150], jobMp: [25, 50], id: 500 }
 };
-// 技能：t=attack|buff|passive；dmg=百分比；hits=段數；mobs=最多幾隻；mp=消耗；anim=動作；fx=特效
+// 技能：原著 v83 一轉（每一級的數值照 Skill.wz）；T(陣列)＝依技能等級取值；o＝原著技能編號
+var T = function (a) { return function (l) { return a[Math.max(1, Math.min(a.length, l)) - 1]; }; };
 MW.SKILLS = {
-  b_rock:   { job: 'beginner', n: '擲石',     t: 'attack', max: 3,  dmg: l => 30 + l * 10, hits: 1, mobs: 1, mp: l => 0, range: 260, anim: 'throw', fx: 'rock', d: '撿起石頭丟向敵人' },
-  b_rest:   { job: 'beginner', n: '休憩回復', t: 'passive', max: 3, d: '坐下時每 10 秒回復更多 HP', hpRegen: l => l * 10 },
-  s_power:  { job: 'sword', n: '重斬',   t: 'attack', max: 20, dmg: l => 150 + l * 8, hits: 1, mobs: 1, mp: l => 4 + (l >> 2), range: 90, anim: 'slash', fx: 'slashBig', d: '集中力量斬擊一名敵人' },
-  s_sweep:  { job: 'sword', n: '橫掃千軍', t: 'attack', max: 20, dmg: l => 65 + l * 4, hits: 1, mobs: 6, mp: l => 8 + (l >> 1), range: 130, anim: 'slash', fx: 'sweep', d: '橫掃前方最多 6 名敵人' },
-  s_hp:     { job: 'sword', n: '鋼鐵體魄', t: 'passive', max: 10, d: '提升 HP 回復量', hpRegen: l => l * 4 },
-  a_bolt:   { job: 'arcane', n: '魔力彈', t: 'attack', max: 20, dmg: l => 120 + l * 8, hits: 1, mobs: 1, mp: l => 6 + (l >> 2), range: 320, anim: 'cast', fx: 'bolt', magic: true, d: '射出魔力光彈' },
-  a_guard:  { job: 'arcane', n: '魔力護盾', t: 'buff', max: 20, dur: l => 60 + l * 12, mp: l => 10 + l, guard: l => 20 + l * 2, anim: 'cast', d: '受到的傷害一部分由 MP 承受' },
-  a_mp:     { job: 'arcane', n: '冥想',     t: 'passive', max: 10, d: '提升 MP 回復量', mpRegen: l => l * 3 },
-  r_double: { job: 'ranger', n: '雙連矢', t: 'attack', max: 20, dmg: l => 85 + l * 3, hits: 2, mobs: 1, mp: l => 4 + (l >> 2), range: 400, anim: 'shoot', fx: 'arrow', d: '連續射出兩支箭' },
-  r_focus:  { job: 'ranger', n: '凝神',   t: 'buff', max: 20, dur: l => 60 + l * 12, mp: l => 10 + l, crit: l => 5 + l, anim: 'shoot', d: '一段時間內提升爆擊率' },
-  r_eye:    { job: 'ranger', n: '鷹眼',   t: 'passive', max: 10, d: '永久提升爆擊率', crit: l => l * 2 },
-  h_star:   { job: 'shade', n: '雙星擲', t: 'attack', max: 20, dmg: l => 90 + l * 3, hits: 2, mobs: 1, mp: l => 4 + (l >> 2), range: 340, anim: 'throw', fx: 'star', d: '同時擲出兩枚飛鏢' },
-  h_haste:  { job: 'shade', n: '疾影',   t: 'buff', max: 20, dur: l => 60 + l * 12, mp: l => 10 + l, speed: l => l, jump: l => l >> 1, anim: 'throw', d: '提升移動速度與跳躍力' },
-  h_claw:   { job: 'shade', n: '爪術精通', t: 'passive', max: 10, d: '提升最小傷害', mastery: l => l * 3 },
-  p_fist:   { job: 'brawler', n: '連環拳', t: 'attack', max: 20, dmg: l => 80 + l * 4, hits: 2, mobs: 3, mp: l => 5 + (l >> 2), range: 95, anim: 'punch', fx: 'fist', d: '對前方最多 3 名敵人連打兩拳' },
-  p_dash:   { job: 'brawler', n: '衝刺',   t: 'buff', max: 20, dur: l => 30 + l * 6, mp: l => 10 + l, speed: l => 10 + l, anim: 'punch', d: '大幅提升移動速度' },
-  p_body:   { job: 'brawler', n: '拳術精通', t: 'passive', max: 10, d: '提升最小傷害', mastery: l => l * 3 }
+  b_snail: { o: 1000, job: 'beginner', n: '嫩寶丟擲術', max: 3, t: 'attack', fix: T([10,25,40]), dmg: l => 100, hits: 1, mobs: 1, mp: T([3,5,7]), range: 260, anim: 'throw', fx: 'rock', d: '丟出蝸牛殼，造成固定傷害' },
+  b_recov: { o: 1001, job: 'beginner', n: '回復', max: 3, t: 'buff', dur: T([30,30,30]), mp: T([5,10,15]), hpRec: T([4,8,12]), anim: 'cast', d: '一段時間內每 5 秒回復 HP' },
+  b_nimble: { o: 1002, job: 'beginner', n: '疾風步', max: 3, t: 'buff', dur: T([4,8,12]), mp: T([4,7,10]), speed: T([10,15,20]), anim: 'cast', d: '短時間提升移動速度' },
+  w_hprec: { o: 1000000, job: 'sword', n: 'HP 恢復強化', max: 16, t: 'passive', hpRegen: T([3,6,9,12,15,18,21,24,27,30,33,36,39,42,45,50]), d: '每 10 秒多回復 HP' },
+  w_maxhp: { o: 1000001, job: 'sword', n: '最大 HP 增加', max: 10, req: {'w_hprec':5}, t: 'passive', hpUp: T([4,8,12,16,20,24,28,32,36,40]), d: '升級時多增加最大 HP' },
+  w_endure: { o: 1000002, job: 'sword', n: '耐力', max: 8, req: {'w_maxhp':3}, t: 'passive', endure: T([31,28,25,22,19,16,13,10]), d: '掛在繩子、梯子上也會定時回復 HP、MP' },
+  w_iron: { o: 1001003, job: 'sword', n: '鐵壁', max: 20, req: {'w_endure':3}, t: 'buff', dur: T([75,85,95,105,120,130,140,155,165,175,190,200,215,225,240,250,265,275,290,300]), mp: T([8,8,8,8,9,9,9,10,10,10,11,11,12,12,13,13,14,14,15,15]), pdd: T([2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40]), anim: 'cast', d: '一段時間內提升物理防禦' },
+  w_power: { o: 1001004, job: 'sword', n: '強力攻擊', max: 20, t: 'attack', dmg: T([165,170,175,180,185,190,195,200,205,210,215,220,225,230,235,240,245,250,255,260]), hits: 1, mobs: 1, mp: T([4,4,4,4,5,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12]), range: 90, anim: 'slash', fx: 'slashBig', d: '用力攻擊一名敵人' },
+  w_slash: { o: 1001005, job: 'sword', n: '群體攻擊', max: 20, req: {'w_power':1}, t: 'attack', dmg: T([72,75,78,81,84,87,90,93,96,99,102,105,108,111,114,117,120,123,126,130]), hits: 1, mobs: 6, mp: T([6,6,6,6,7,7,7,8,8,9,9,10,10,11,11,12,12,13,13,14]), hpCon: T([8,8,8,8,9,9,9,10,10,11,11,12,12,13,13,14,14,15,15,16]), range: 140, anim: 'slash', fx: 'sweep', d: '消耗 HP、MP，攻擊周圍最多 6 名敵人' },
+  m_mprec: { o: 2000000, job: 'arcane', n: 'MP 恢復強化', max: 16, t: 'passive', mpRec: l => l, d: '每 10 秒多回復 MP（依技能等級與角色等級）' },
+  m_maxmp: { o: 2000001, job: 'arcane', n: '最大 MP 增加', max: 10, req: {'m_mprec':5}, t: 'passive', mpUp: T([2,4,6,8,10,12,14,16,18,20]), d: '升級時多增加最大 MP' },
+  m_guard: { o: 2001002, job: 'arcane', n: '魔心防禦', max: 20, t: 'buff', dur: T([111,132,153,174,195,246,267,288,309,330,381,402,423,444,465,516,537,558,579,600]), mp: T([6,6,6,6,6,8,8,8,8,8,10,10,10,10,10,12,12,12,12,12]), guard: T([11,14,17,20,23,30,33,36,39,42,49,52,55,58,61,68,71,74,77,80]), anim: 'cast', d: '受到的傷害一部分改由 MP 承受' },
+  m_armor: { o: 2001003, job: 'arcane', n: '魔法盔甲', max: 20, req: {'m_guard':3}, t: 'buff', dur: T([54,68,82,96,110,144,158,172,186,200,244,258,272,286,300,344,358,372,386,400]), mp: T([8,8,8,8,8,10,10,10,10,10,13,13,13,13,13,16,16,16,16,16]), pdd: T([2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40]), anim: 'cast', d: '一段時間內提升物理防禦' },
+  m_bolt: { o: 2001004, job: 'arcane', n: '魔法彈', max: 20, t: 'attack', magic: true, mad: T([20,21,22,23,26,27,28,31,32,35,36,39,40,43,44,47,48,51,52,55]), mst: T([1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10]), dmg: l => 100, hits: 1, mobs: 1, mp: T([6,6,6,6,7,7,7,8,8,9,9,10,10,11,11,12,12,13,13,14]), range: 320, anim: 'cast', fx: 'bolt', d: '射出魔力攻擊一名敵人' },
+  m_claw: { o: 2001005, job: 'arcane', n: '魔法雙擊', max: 20, req: {'m_bolt':1}, t: 'attack', magic: true, mad: T([11,12,13,14,16,17,18,20,21,23,24,26,27,29,30,32,34,36,38,40]), mst: T([1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10]), dmg: l => 100, hits: 2, mobs: 1, mp: T([10,10,10,10,11,11,11,12,12,13,13,14,14,15,15,16,17,18,19,20]), range: 300, anim: 'cast', fx: 'bolt', d: '魔力之爪連擊兩次' },
+  r_amazon: { o: 3000000, job: 'ranger', n: '亞馬遜的祝福', max: 16, t: 'passive', acc: T([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]), d: '永久提升命中率' },
+  r_crit: { o: 3000001, job: 'ranger', n: '強力一擊', max: 20, t: 'passive', critP: T([12,14,16,18,20,22,24,26,28,30,31,32,33,34,35,36,37,38,39,40]), critD: T([105,110,115,120,125,130,135,140,145,150,155,160,165,170,175,180,185,190,195,200]), d: '有機率造成爆擊' },
+  r_eye: { o: 3000002, job: 'ranger', n: '亞馬遜之眼', max: 8, req: {'r_amazon':3}, t: 'passive', rangeAdd: T([15,30,45,60,75,90,105,120]), d: '增加弓的射程' },
+  r_focus: { o: 3001003, job: 'ranger', n: '集中術', max: 20, req: {'r_amazon':3}, t: 'buff', dur: T([70,80,90,100,110,130,140,150,160,170,195,205,215,225,235,260,270,280,290,300]), mp: T([8,8,8,8,8,10,10,10,10,10,13,13,13,13,13,16,16,16,16,16]), acc: T([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]), eva: T([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]), anim: 'shoot', d: '一段時間內提升命中與迴避' },
+  r_blow: { o: 3001004, job: 'ranger', n: '斷魂箭', max: 20, t: 'attack', dmg: T([190,193,196,200,203,206,210,213,216,220,223,226,230,233,236,240,243,248,253,260]), hits: 1, mobs: 1, mp: T([7,8,8,8,9,9,9,10,10,10,11,11,11,12,12,12,13,13,13,14]), range: 380, anim: 'shoot', fx: 'arrow', d: '射出強力的一箭' },
+  r_double: { o: 3001005, job: 'ranger', n: '二連箭', max: 20, req: {'r_blow':1}, t: 'attack', dmg: T([92,94,96,98,100,102,104,106,108,110,112,114,116,118,120,122,124,126,128,130]), hits: 2, mobs: 1, mp: T([10,10,10,10,11,11,11,12,12,12,13,13,13,14,14,14,15,15,15,16]), range: 380, anim: 'shoot', fx: 'arrow', d: '連續射出兩支箭' },
+  t_nimble: { o: 4000000, job: 'shade', n: '輕巧身手', max: 20, t: 'passive', acc: T([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]), eva: T([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]), d: '永久提升命中與迴避' },
+  t_keen: { o: 4000001, job: 'shade', n: '鷹眼', max: 8, req: {'t_nimble':3}, t: 'passive', rangeAdd: T([25,50,75,100,125,150,175,200]), d: '增加拳套的射程' },
+  t_disorder: { o: 4001002, job: 'shade', n: '混亂', max: 20, t: 'debuff', dur: T([7,9,11,13,15,20,22,24,29,31,33,38,40,42,47,49,51,56,58,60]), mp: T([5,5,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10,10,10]), disX: T([-1,-2,-3,-4,-5,-6,-7,-8,-9,-10,-11,-12,-13,-14,-15,-16,-17,-18,-19,-20]), disY: T([-1,-2,-3,-4,-5,-6,-7,-8,-9,-10,-11,-12,-13,-14,-15,-16,-17,-18,-19,-20]), range: 160, anim: 'throw', d: '降低一名敵人的攻擊與防禦' },
+  t_dark: { o: 4001003, job: 'shade', n: '隱身術', max: 20, req: {'t_disorder':3}, t: 'buff', dur: T([10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200]), mp: T([24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5]), speed: T([-30,-28,-26,-24,-22,-20,-18,-16,-14,-12,-10,-8,-7,-6,-5,-4,-3,-2,-1,0]), dark: l => 1, anim: 'cast', d: '隱身，怪物碰不到你；攻擊就會現身' },
+  t_dstab: { o: 4001334, job: 'shade', n: '雙刀', max: 20, t: 'attack', dmg: T([98,100,102,104,106,108,110,112,114,116,118,120,122,124,126,128,130,132,134,140]), hits: 2, mobs: 1, mp: T([8,8,8,8,9,9,9,10,10,10,11,11,11,12,12,12,13,13,13,14]), range: 85, anim: 'slash', fx: 'slash', d: '近身連刺兩次（原著要短劍，這裡用拳套施放）' },
+  t_lucky: { o: 4001344, job: 'shade', n: '雙飛斬', max: 20, t: 'attack', lucky: 1, dmg: T([58,62,66,70,76,80,84,90,94,100,104,110,114,120,124,130,134,140,144,150]), hits: 2, mobs: 1, mp: T([8,8,8,8,9,9,9,10,10,11,11,12,12,13,13,14,14,15,15,16]), range: 340, anim: 'throw', fx: 'star', d: '依 LUK 擲出兩枚飛鏢' },
+  p_bullet: { o: 5000000, job: 'brawler', n: '子彈時間', max: 20, t: 'passive', acc: T([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]), eva: T([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]), d: '永久提升命中與迴避' },
+  p_flash: { o: 5001001, job: 'brawler', n: '閃光拳', max: 20, t: 'attack', dmg: T([156,162,168,174,180,186,192,198,204,210,216,222,228,234,240,246,252,258,264,270]), hits: 1, mobs: 1, mp: T([6,6,6,6,7,7,7,8,8,9,9,10,10,11,11,12,12,13,13,14]), range: 80, anim: 'punch', fx: 'fist', d: '快速出拳攻擊一名敵人' },
+  p_kick: { o: 5001002, job: 'brawler', n: '迴旋踢', max: 20, t: 'attack', dmg: T([114,118,122,126,130,134,138,142,146,150,154,158,162,166,170,174,178,182,186,190]), hits: 1, mobs: 3, mobsT: T([3,3,3,3,3,4,4,4,4,4,5,5,5,5,5,6,6,6,6,6]), mp: T([8,8,8,8,9,9,9,10,10,11,11,12,12,13,13,14,14,15,15,16]), range: 90, anim: 'punch', fx: 'fist', d: '迴旋踢攻擊周圍的敵人' },
+  p_double: { o: 5001003, job: 'brawler', n: '雙連射', max: 20, t: 'attack', dmg: T([61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80]), hits: 2, mobs: 1, mp: T([4,4,4,4,4,5,5,5,5,5,6,6,6,6,6,7,7,7,7,7]), rangeT: T([215,215,230,230,245,245,260,260,275,275,290,290,305,305,320,320,335,335,350,350]), range: 300, anim: 'punch', fx: 'arrow', d: '連射兩發（原著要火槍，這裡用指虎施放）' },
+  p_dash: { o: 5001005, job: 'brawler', n: '衝刺', max: 10, t: 'buff', dur: T([4,4,8,8,12,12,16,16,20,20]), mp: T([14,13,12,11,10,9,8,7,6,5]), speed: T([12,14,16,18,20,22,24,26,28,30]), jump: T([1,2,3,4,5,6,7,8,9,10]), anim: 'punch', d: '短時間大幅提升移動速度與跳躍力' }
 };
 // 怪物：lv、hp、exp、atk（碰撞傷害）、def、speed、size；ai: walk|hop|still
 MW.MOBS = {
@@ -47,6 +64,8 @@ MW.MOBS = {
   slimeR:  { n: '綠菇菇',   id: 1110100, lv: 15, hp: 250,   exp: 26,   atk: 82,  def: 12,  speed: 80,  ai: 'walk', art: 'ms_greenmushroom', resp: 8 },
   slimeP:  { n: '菇菇王',   id: 6130101, lv: 60, hp: 20000, exp: 1200, atk: 200, def: 320, speed: 105, ai: 'walk', art: 'ms_mushmom', resp: 600, boss: 1 }
 };
+// 怪物命中、迴避（原著 Mob.wz acc／eva），以原著怪物編號查
+MW.MOBACC = {"100100":[20,0],"100101":[20,0],"120100":[30,0],"130101":[35,0],"130100":[30,0],"1210102":[42,1],"1110100":[45,5],"6130101":[150,27],"2110200":[55,7],"9300000":[240,15],"9300001":[140,10],"9300002":[120,8],"9300003":[140,10]};
 // 道具：type equip|use|etc|setup|cash；equip 的 slot、req、stats、upg（可衝次數）
 MW.ITEMS = {
   // 消耗

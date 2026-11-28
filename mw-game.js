@@ -34,7 +34,10 @@
   };
   G.save = function () { if (!G.me) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.me)); G.savedAt = Date.now(); } catch (e) { G.saveErr = 1; } };
   // 舊存檔補齊新欄位（快捷欄 8 格、寵物）
-  G.fixSave = function (me) { var q = me.quick || []; if (q.length < 8 || typeof q[0] === 'string' || typeof q[1] === 'string') { var n = [null, null, null, null, null, null, null, null]; q.forEach(function (x, i) { if (x && i < 8) n[i] = typeof x === 'string' ? { t: 'skill', id: x } : x; }); me.quick = n; } if (!me.pet) me.pet = G.petDefault('fox'); return me; };
+  G.fixSave = function (me) { var q = me.quick || []; if (q.length < 8 || typeof q[0] === 'string' || typeof q[1] === 'string') { var n = [null, null, null, null, null, null, null, null]; q.forEach(function (x, i) { if (x && i < 8) n[i] = typeof x === 'string' ? { t: 'skill', id: x } : x; }); me.quick = n; } if (!me.pet) me.pet = G.petDefault('fox');
+    // 改成原著一轉技能：舊技能的點數全部退還，快捷欄上不存在的技能清掉
+    if (!me.sk83) { var back = 0; Object.keys(me.skills || {}).forEach(function (k) { if (!MW.SKILLS[k] || MW.SKILLS[k].o == null) { back += me.skills[k]; delete me.skills[k]; } }); me.sp = (me.sp || 0) + back; me.quick = (me.quick || []).map(function (x) { return x && x.t === 'skill' && !MW.SKILLS[x.id] ? null : x; }); me.buffs = []; me.sk83 = 1; }
+    return me; };
   G.petDefault = function (type) { return { type: type, name: (MW.PETS[type] || MW.PETS.fox).n, loot: 1, range: 300, hp: { on: 1, th: 50, id: 'potR' }, mp: { on: 1, th: 30, id: 'potB' } }; };
   G.load = function () { try { var s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.name) return s; } catch (e) { } return null; };
   G.exportCode = function () { return 'MW1:' + btoa(unescape(encodeURIComponent(JSON.stringify(G.me)))); };
@@ -62,11 +65,17 @@
   G.job = function () { return MW.JOBS[G.me.job] || MW.JOBS.beginner; };
   G.atkRange = function (skill) {
     var J = G.job(), me = G.me, main = G.total(J.main), sub = G.total(J.sub), watk = G.total('watk');
-    if (skill && skill.magic) { var matk = G.total('matk') + G.total('int'); var mx = ((matk * matk / 1000 + matk) / 30 + G.total('int') / 200) * 10; return [mx * 0.5, mx]; }
-    var k = J.k || 4, mx2 = (main * k + sub) * watk / 100;
-    var mastery = 0.15 + (G.passive('mastery') / 100); return [Math.max(1, mx2 * mastery), Math.max(1, mx2)];
+    // 原著 v83：魔法＝((魔攻²/1000＋魔攻)/30＋INT/200)×技能魔攻；最小值的魔攻×熟練度×0.9
+    if (skill && skill.magic) { var lvM = G.skillLv(skill.id) || 1, mag = G.total('matk') + G.total('int'), sa = skill.mad ? skill.mad(lvM) : 10, mst = (skill.mst ? skill.mst(lvM) : 0) / 100 + 0.1;
+      return [((mag * mag / 1000 + mag * mst * 0.9) / 30 + G.total('int') / 200) * sa, ((mag * mag / 1000 + mag) / 30 + G.total('int') / 200) * sa]; }
+    if (skill && skill.lucky) { var lk = G.total('luk'); return [Math.max(1, lk * 2.5 * watk / 100), Math.max(1, lk * 5 * watk / 100)]; }   // 雙飛斬：LUK×5（最小 2.5）
+    if (J.sub2) sub += G.total(J.sub2);
+    var k = J.k || 4, mastery = 0.1 + G.passive('mastery') / 100;   // 原著：最大＝(主屬性×武器係數＋副屬性)×攻擊力/100；最小＝(主屬性×0.9×熟練度×係數＋副屬性)×攻擊力/100
+    return [Math.max(1, (main * 0.9 * mastery * k + sub) * watk / 100), Math.max(1, (main * k + sub) * watk / 100)];
   };
-  G.critRate = function () { return (G.me.job === 'ranger' || G.me.job === 'shade' ? 5 : 0) + G.passive('crit') + G.buff('crit'); };
+  G.critRate = function () { return G.passive('critP') + G.passive('crit') + G.buff('crit'); };   // 原著一轉只有弓箭手的強力一擊有爆擊
+  G.acc = function () { return G.total('dex') * 0.8 + G.total('luk') * 0.5 + G.passive('acc') + G.buff('acc'); };   // 原著命中
+  G.hitChance = function (D) { var A = MW.MOBACC && MW.MOBACC[D.id], eva = A ? A[1] : 0; if (!eva) return 1; var dl = Math.max(0, D.lv - G.me.lv), acc = G.job().magic ? G.total('int') / 10 + G.total('luk') / 10 : G.acc(); return Math.max(0, Math.min(1, acc / ((1.84 + 0.07 * dl) * eva) - 1)); };
   G.speedK = function () { return 1 + (G.buff('speed') + G.total('speed') + G.gm.speed) / 100; };
   G.jumpK = function () { return 1 + (G.buff('jump') + G.total('jump')) / 100; };
   // ---------- 地圖 ----------
@@ -158,9 +167,11 @@
   // ---------- 攻擊 ----------
   G.attack = function (skill) {
     var P = G.pl, me = G.me, J = G.job(); if (P.rope || P.dead) return false;
-    var S = skill ? MW.SKILLS[skill] : null, lv = S ? G.skillLv(skill) : 0;
-    if (S && S.t === 'attack') { var mpc = S.mp(lv); if (me.mp < mpc) { G.sys('MP 不足'); return false; } me.mp -= mpc; }
-    var anim = S ? S.anim : (J.atk || 'slash'), range = S ? S.range : J.range, hits = S ? S.hits : 1, maxMobs = S ? S.mobs : 1, pct = S ? S.dmg(lv) : 100;
+    var S = skill ? MW.SKILLS[skill] : null, lv = S ? G.skillLv(skill) : 0; if (S) S.id = skill;
+    if (S && S.t === 'attack') { var mpc = S.mp(lv), hpc = S.hpCon ? S.hpCon(lv) : 0; if (me.mp < mpc) { G.sys('MP 不足'); return false; } if (hpc && me.hp <= hpc) { G.sys('HP 不足'); return false; } me.mp -= mpc; me.hp -= hpc; }
+    me.buffs = (me.buffs || []).filter(function (b) { return !(MW.SKILLS[b.id] && MW.SKILLS[b.id].dark); });   // 攻擊就會現身
+    var anim = S ? S.anim : (J.atk || 'slash'), range = S ? (S.rangeT ? S.rangeT(lv) : S.range) : J.range, hits = S ? S.hits : 1, maxMobs = S ? (S.mobsT ? S.mobsT(lv) : S.mobs) : 1, pct = S ? S.dmg(lv) : 100;
+    if (range > 150 && !(S && S.magic)) range += G.passive('rangeAdd');   // 亞馬遜之眼、鷹眼：遠程射程增加
     if (me.job === 'beginner' && !S) { anim = 'slash'; range = 70; }
     P.act = { anim: anim, root: P.seg ? 1 : 0 }; P.actT = S ? (S.delay || (S.magic ? 0.8 : J.delay)) : J.delay; P.actDur = P.actT; P.at = 0; P.lastHitT = G.t; P.sit = false; if (P.seg) P.vx = 0;
     G.snd(anim === 'cast' ? 'cast' : anim === 'shoot' || anim === 'throw' ? 'shoot' : 'swing');
@@ -173,8 +184,8 @@
     cand.forEach(function (m) {
       var D = MW.MOBS[m.type], ds = [];
       for (var h = 0; h < hits; h++) {
-        var v = (r[0] + Math.random() * (r[1] - r[0])) * pct / 100, c = Math.random() * 100 < crit; if (c) v *= 1.5;
-        v = Math.max(1, Math.round(v - D.def * 0.6)); if (me.lv < D.lv - 6 && Math.random() < 0.35) v = 0;
+        var v = (r[0] + Math.random() * (r[1] - r[0])) * pct / 100, c = range > 150 && Math.random() * 100 < crit; if (c) v *= (G.passive('critD') || 150) / 100;
+        v = Math.max(1, Math.round(v - (D.def + (m.disY && m.disT > G.t ? m.disY : 0)) * 0.6)); if (S && S.fix) v = S.fix(lv); if (Math.random() > G.hitChance(D)) v = 0;   // 原著：固定傷害技能、命中率
         if (G.gm.oneHit) v = Math.max(v, m.hp + 1);
         ds.push(c ? -v : v);
       }
@@ -193,6 +204,8 @@
     var S = MW.SKILLS[id], lv = G.skillLv(id), me = G.me; if (!S || !lv) return;
     if (S.job !== me.job && S.job !== 'beginner') return;
     if (S.t === 'attack') return G.attack(id);
+    if (S.t === 'debuff') { var mp2 = S.mp(lv); if (me.mp < mp2) { G.sys('MP 不足'); return; } var P2 = G.pl, tg = Object.keys(G.mobs).map(function (k) { return G.mobs[k]; }).filter(function (m) { return !m.dead && (m.x - P2.x) * P2.face > -20 && Math.abs(m.x - P2.x) < S.range && Math.abs(m.y - P2.y) < 80; }).sort(function (a, b) { return Math.abs(a.x - P2.x) - Math.abs(b.x - P2.x); })[0];
+      if (!tg) { G.sys('附近沒有目標'); return; } me.mp -= mp2; tg.disX = S.disX(lv); tg.disY = S.disY(lv); tg.disT = G.t + S.dur(lv); G.pl.act = { anim: S.anim, root: 1 }; G.pl.actT = 0.5; G.snd('buff'); G.sys('「' + S.n + '」：' + MW.MOBS[tg.type].n + ' 攻擊 ' + tg.disX + '、防禦 ' + tg.disY); return; }
     if (S.t === 'buff') { var mpc = S.mp(lv); if (me.mp < mpc) { G.sys('MP 不足'); return; } me.mp -= mpc; me.buffs = (me.buffs || []).filter(function (b) { return b.id !== id && b.until > G.t; }); me.buffs.push({ id: id, lv: lv, until: G.t + S.dur(lv) });
       G.pl.act = { anim: S.anim, root: 1 }; G.pl.actT = 0.5; G.fxAdd('buff', G.pl.x, G.pl.y, 1, 0); G.snd('buff'); G.sys('使用「' + S.n + '」'); }
   };
@@ -279,8 +292,8 @@
     while (me.exp >= MW.expNeed(me.lv)) { me.exp -= MW.expNeed(me.lv); G.levelUp(); }
   };
   G.levelUp = function () {
-    var me = G.me, J = G.job(); me.lv++; me.ap += 5; me.sp += me.job === 'beginner' ? (me.lv <= 10 ? 1 : 0) : 3;
-    me.hpMax += J.hp[0] + Math.floor(Math.random() * (J.hp[1] - J.hp[0] + 1)); me.mpMax += J.mp[0] + Math.floor(Math.random() * (J.mp[1] - J.mp[0] + 1));
+    var me = G.me, J = G.job(); me.lv++; me.ap += 5; me.sp += me.job === 'beginner' ? (me.lv <= 7 ? 1 : 0) : 3;
+    me.hpMax += J.hp[0] + Math.floor(Math.random() * (J.hp[1] - J.hp[0] + 1)) + G.passive('hpUp'); me.mpMax += J.mp[0] + Math.floor(Math.random() * (J.mp[1] - J.mp[0] + 1)) + G.passive('mpUp');
     me.hp = me.hpMax; me.mp = me.mpMax; G.fxAdd('levelup', G.pl.x, G.pl.y, 1, 0); G.snd('levelup'); G.announce('等級提升！Lv.' + me.lv);
     NET.send('lv', { m: G.mapId, lv: me.lv }); G.save();
   };
@@ -291,12 +304,12 @@
     var P = G.pl; if (P.inv > 0 || P.dead || G.map.safe) return;
     Object.keys(G.mobs).forEach(function (k) {
       var m = G.mobs[k]; if (m.dead || P.inv > 0) return; var my = m.y + (m.yo || 0);
-      if (Math.abs(m.x - P.x) < m.w * 0.4 + 12 && P.y > my - m.h * 0.85 && P.y - 60 < my) G.hurt(MW.MOBS[m.type].atk, m.x);
+      if (G.buff('dark')) return; if (Math.abs(m.x - P.x) < m.w * 0.4 + 12 && P.y > my - m.h * 0.85 && P.y - 60 < my) G.hurt(Math.max(1, MW.MOBS[m.type].atk + (m.disT > G.t ? m.disX : 0)), m.x);
     });
   }
   G.hurt = function (atk, fromX) {
     var P = G.pl, me = G.me; if (G.gm.god) return;
-    var d = Math.max(1, Math.round(atk * (0.85 + Math.random() * 0.3) - G.total('def') * 0.5));
+    var d = Math.max(1, Math.round(atk * (0.85 + Math.random() * 0.3) - (G.total('def') + G.buff('pdd')) * 0.5));
     var guard = G.buff('guard'); if (guard && me.mp > 0) { var toMp = Math.min(me.mp, Math.round(d * guard / 100)); me.mp -= toMp; d -= toMp; }
     me.hp -= d; P.inv = 1.8; P.hurtT = G.t; P.lastHitT = G.t; G.dmgText(P.x, P.y - 80, d, 'hurt', 0); G.snd('hurt');
     if (!P.rope) { P.vy = -230; P.vx = (P.x > fromX ? 1 : -1) * 110; P.seg = null; P.knock = 1; P.act = null; P.prone = false; }
@@ -306,8 +319,10 @@
   G.revive = function () { var me = G.me; me.hp = Math.round(G.hpMax() * 0.5); me.mp = Math.round(G.mpMax() * 0.5); G.pl.dead = false; G.pl.inv = 2; G.enterMap('town'); };
   // 自然回復
   function regen(dt) {
-    var me = G.me, P = G.pl; G.regT = (G.regT || 0) + dt; if (G.regT < 10) return; G.regT = 0; if (P.dead) return;
-    var sit = P.sit ? 2 : 1; me.hp = Math.min(G.hpMax(), me.hp + Math.round((10 + G.passive('hpRegen')) * sit)); me.mp = Math.min(G.mpMax(), me.mp + Math.round((3 + me.lv * 0.3 + G.passive('mpRegen')) * sit));
+    var me = G.me, P = G.pl; G.regT = (G.regT || 0) + dt; G.recT = (G.recT || 0) + dt; if (G.recT >= 5) { G.recT = 0; if (!P.dead && G.buff('hpRec')) me.hp = Math.min(G.hpMax(), me.hp + G.buff('hpRec')); }
+    var en = G.passive('endure'); if (P.rope && en && !P.dead) { G.endT = (G.endT || 0) + dt; if (G.endT >= en) { G.endT = 0; me.hp = Math.min(G.hpMax(), me.hp + 10 + G.passive('hpRegen')); me.mp = Math.min(G.mpMax(), me.mp + Math.round(3 + me.lv * 0.3)); } }
+    if (G.regT < 10) return; G.regT = 0; if (P.dead) return;
+    var sit = P.sit ? 2 : 1; me.hp = Math.min(G.hpMax(), me.hp + Math.round((10 + G.passive('hpRegen')) * sit)); me.mp = Math.min(G.mpMax(), me.mp + Math.round((3 + me.lv * 0.3 + G.passive('mpRegen') + G.passive('mpRec') * me.lv / 10) * sit));
   }
   // ---------- 寵物：跟著主人走、自動範圍撿取、自動吃藥 ----------
   G.pet = { x: 0, y: 0, vx: 0, vy: 0, seg: null, face: 1, anim: 'stand', t: 0, tgt: null, stuck: 0 };

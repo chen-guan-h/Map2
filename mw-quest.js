@@ -34,11 +34,28 @@
     q9: { n: '送信到弓箭手村', npc: 'lily', need: { lv: 3 }, goal: { visit: ['henesys'] }, rew: { exp: 200, meso: 500 },
       say: ['我有一封信要給弓箭手村的朋友。', '往東經過嫩葉原野、維多利亞港就到了。到了弓箭手村再回來告訴我。'], done: '謝謝你跑這一趟！' },
     q10: { n: '旅行者', npc: 'keeper', need: { lv: 5, pre: 'q9' }, goal: { visit: ['lith', 'henesys', 'ellinia', 'kerning'] }, rew: { exp: 1000, meso: 2000, items: [['potW', 10]] },
-      say: ['年輕時我走遍了維多利亞島的四個主城。', '維多利亞港、弓箭手村、魔法森林、墮落城市，都去看看吧。'], done: '看過世界的人，眼神就是不一樣。' }
+      say: ['年輕時我走遍了維多利亞島的四個主城。', '維多利亞港、弓箭手村、魔法森林、墮落城市，都去看看吧。'], done: '看過世界的人，眼神就是不一樣。' },
+    // 原著任務（Quest.wz 的 NPC、條件、目標、獎勵；任務名稱與對話是我寫的中文，不是原著台詞）
+    k2088: { n: '蘑菇研究的理由', npc: 'o1012111', o: 2088, need: { lv: 10 }, goal: { item: { o4000001: 40, o4000011: 10 } }, rew: { exp: 300, items: [['potR', 25]] },
+      say: ['我在研究菇菇的生態，需要一些樣本。', '幫我帶 40 個菇菇仔的蓋子和 10 個菇菇孢子來。'], done: '樣本很完整，謝謝你！' },
+    k28267: { n: '我需要一把傘', npc: 'o1010100', o: 28267, need: { lv: 14, job: ['sword', 'arcane', 'ranger', 'shade', 'brawler'] }, goal: { item: { o4000012: 20 } }, rew: { exp: 1600 },
+      say: ['雨下個不停，我想用綠菇菇的蓋子做把傘。', '可以幫我收集 20 個綠菇菇的蓋子嗎？'], done: '這樣就不怕淋雨了，謝謝！' },
+    k28221: { n: '展現你的實力 1', npc: 'o9201118', o: 28221, need: { job: ['ranger'] }, goal: { kill: { slimeB: 30 } }, rew: { exp: 1000 },
+      say: ['想跟我學？先證明你的箭術。', '去打倒 30 隻菇菇仔。'], done: '身手不錯。' },
+    k28222: { n: '展現你的實力 2', npc: 'o9201118', o: 28222, need: { job: ['ranger'] }, goal: { item: { o4000001: 20 } }, rew: { exp: 1000 },
+      say: ['帶 20 個菇菇仔的蓋子回來給我看看。'], done: '很好，你通過考驗了。' },
+    k28200: { n: '更嚴格的訓練 1', npc: 'o9201120', o: 28200, need: { job: ['shade'] }, goal: { kill: { slimeB: 30 } }, rew: { exp: 1000 },
+      say: ['盜賊靠的是速度。', '去打倒 30 隻菇菇仔，越快越好。'], done: '速度還行。' },
+    k28201: { n: '更嚴格的訓練 2', npc: 'o9201120', o: 28201, need: { job: ['shade'] }, goal: { item: { o4000001: 20 } }, rew: { exp: 1000 },
+      say: ['帶 20 個菇菇仔的蓋子來。'], done: '訓練結束，你進步了。' },
+    k28183: { n: '嚴格的修行 3', npc: 'o9201121', o: 28183, need: { job: ['arcane'] }, goal: { kill: { stump: 30 } }, rew: { exp: 600 },
+      say: ['魔法師也要鍛鍊實戰。', '去打倒 30 隻木妖。'], done: '魔力控制得不錯。' },
+    k28184: { n: '嚴格的修行 4', npc: 'o9201121', o: 28184, need: { job: ['arcane'] }, goal: { item: { o4000003: 20 } }, rew: { exp: 600 },
+      say: ['帶 20 根樹枝回來。'], done: '修行完成！' }
   };
   function st() { var me = G().me; return me.quests || (me.quests = {}); }
   Q.state = function (id) { var s = st()[id]; return s ? s.st : null; };
-  function canTake(id) { var D = Q.LIST[id], me = G().me; return !Q.state(id) && me.lv >= (D.need.lv || 1) && (!D.need.pre || Q.state(D.need.pre) === 'done'); }
+  function canTake(id) { var D = Q.LIST[id], me = G().me; return !Q.state(id) && me.lv >= (D.need.lv || 1) && (!D.need.pre || Q.state(D.need.pre) === 'done') && (!D.need.job || D.need.job.indexOf(me.job) >= 0); }
   function count(id) { var n = 0, me = G().me; ['use', 'etc', 'setup', 'equip'].forEach(function (t) { (me.inv[t] || []).forEach(function (x) { if (x.id === id) n += x.q || 1; }); }); return n; }
   function prog(id) { var D = Q.LIST[id], S = st()[id] || {}, L = [], ok = true;
     Object.keys(D.goal.kill || {}).forEach(function (m) { var c = Math.min((S.k || {})[m] || 0, D.goal.kill[m]); if (c < D.goal.kill[m]) ok = false; L.push(MW.MOBS[m].n + ' ' + c + '/' + D.goal.kill[m]); });
@@ -99,21 +116,21 @@
   var QS = [['轉職成劍衛最少要幾級？', 10], ['秘術師最少幾級可以轉職？', 8], ['一個房間最多可以幾個人？', 6], ['綠菇菇是幾級的怪物？', 15], ['組隊任務最多可以幾個人？', 4], ['菇菇仔是幾級的怪物？', 8]];
   function plat(x, y, w) { return [x, x + w, y]; }
   // 關卡地圖（原著：一關一張地圖，嚮導站在入口；原著的關卡地圖圖檔附件裡沒有，地形照原著的玩法排）
-  MW.MAPS.pq1 = { n: '組隊任務・第 1 關', w: 1800, h: 900, back: 'forest', pq: 1, spawnAt: [120, 760], ground: [[0, 1800, 760]], plat: [[300, 700, 600], [900, 1300, 600], [550, 1050, 450], [1350, 1700, 480]],
+  MW.MAPS.pq1 = { n: '組隊任務・第 1 關', ms: '103000800', w: 1800, h: 900, back: 'forest', pq: 1, spawnAt: [120, 760], ground: [[0, 1800, 760]], plat: [[300, 700, 600], [900, 1300, 600], [550, 1050, 450], [1350, 1700, 480]],
     ropes: [[650, 600, 760, 'rope'], [1250, 600, 760, 'ladder'], [800, 450, 600, 'rope'], [1400, 480, 760, 'rope']], portals: [], npcs: [['pqguide', 200, 760]],
     spawns: [[400, 760], [520, 760], [700, 760], [850, 760], [1000, 760], [1150, 760], [1300, 760], [1450, 760], [1600, 760], [1700, 760], [350, 600], [600, 600], [950, 600], [1200, 600], [600, 450], [800, 450], [1000, 450], [1400, 480], [1500, 480], [1650, 480], [450, 760], [1250, 760]].map(function (p) { return ['pqLig', p[0], p[1]]; }), deco: [['tree', 60, 760, 3], ['pine', 1700, 760, 3]] };   // 原著 22 隻鱷魚
-  MW.MAPS.pq2 = { n: '組隊任務・第 2 關', w: 1400, h: 900, back: 'forest', pq: 2, spawnAt: [120, 760], ground: [[0, 1400, 760]], plat: [[400, 1100, 520]],
+  MW.MAPS.pq2 = { n: '組隊任務・第 2 關', ms: '103000801', w: 1400, h: 900, back: 'forest', pq: 2, spawnAt: [120, 760], ground: [[0, 1400, 760]], plat: [[400, 1100, 520]],
     ropes: [[500, 520, 700, 'rope'], [700, 520, 700, 'rope'], [900, 520, 700, 'rope'], [1080, 520, 700, 'rope']], portals: [], npcs: [['pqguide', 200, 760]], deco: [['bush', 60, 760, 3], ['rock-1', 1300, 760, 2.4]] };
-  MW.MAPS.pq3 = { n: '組隊任務・第 3 關', w: 1500, h: 900, back: 'forest', pq: 3, spawnAt: [120, 760], ground: [[0, 1500, 760]],
+  MW.MAPS.pq3 = { n: '組隊任務・第 3 關', ms: '103000802', w: 1500, h: 900, back: 'forest', pq: 3, spawnAt: [120, 760], ground: [[0, 1500, 760]],
     plat: [plat(500, 700, 140), plat(700, 640, 140), plat(900, 700, 140), plat(780, 580, 140), plat(560, 580, 140)], ropes: [], portals: [], npcs: [['pqguide', 200, 760]], deco: [['bush', 1400, 760, 3]] };   // 原著 5 個平台
-  MW.MAPS.pq4 = { n: '組隊任務・第 4 關', w: 1500, h: 900, back: 'forest', pq: 4, spawnAt: [120, 760], ground: [[0, 1500, 760]],
+  MW.MAPS.pq4 = { n: '組隊任務・第 4 關', ms: '103000803', w: 1500, h: 900, back: 'forest', pq: 4, spawnAt: [120, 760], ground: [[0, 1500, 760]],
     plat: [plat(720, 604, 40), plat(680, 656, 40), plat(760, 656, 40), plat(640, 708, 40), plat(720, 708, 40), plat(800, 708, 40)], ropes: [], portals: [], npcs: [['pqguide', 200, 760]], deco: [['crate', 1300, 760, 3]] };   // 原著 6 個木桶（金字塔排）
-  MW.MAPS.pq5 = { n: '組隊任務・第 5 關', w: 2000, h: 1000, back: 'forest', pq: 5, spawnAt: [120, 860], ground: [[0, 2000, 860]], plat: [[500, 900, 700], [1100, 1500, 700]],
+  MW.MAPS.pq5 = { n: '組隊任務・第 5 關', ms: '103000804', w: 2000, h: 1000, back: 'forest', pq: 5, spawnAt: [120, 860], ground: [[0, 2000, 860]], plat: [[500, 900, 700], [1100, 1500, 700]],
     ropes: [[600, 700, 860, 'rope'], [1400, 700, 860, 'rope']], portals: [], npcs: [['pqguide', 200, 860]], deco: [['skulls', 1800, 860, 3]],
     spawns: [['pqKing', 1300, 860], ['pqEye', 700, 700], ['pqEye', 1300, 700], ['pqEye', 1000, 860], ['pqNecki', 500, 860], ['pqNecki', 800, 860], ['pqNecki', 1100, 860], ['pqNecki', 1500, 860], ['pqNecki', 1700, 860], ['pqNecki', 1200, 700]] };   // 原著：小青蛇 6、詛咒之眼 3、超級綠水靈 1
   // 獎勵關（原著 103000805：刺菇菇 24、綠菇菇 12，每 15 秒重生；可隨時找嚮導離開，組隊任務時間到就結束）
   var BX = [250, 380, 520, 660, 800, 940, 1080, 1220, 1360, 1500, 1640, 1780, 1920, 2050];
-  MW.MAPS.pq6 = { n: '組隊任務・獎勵關', w: 2200, h: 1000, back: 'forest', pq: 6, spawnAt: [120, 860], ground: [[0, 2200, 860]], plat: [[400, 1000, 700], [1200, 1800, 700], [700, 1500, 540]],
+  MW.MAPS.pq6 = { n: '組隊任務・獎勵關', ms: '103000805', w: 2200, h: 1000, back: 'forest', pq: 6, spawnAt: [120, 860], ground: [[0, 2200, 860]], plat: [[400, 1000, 700], [1200, 1800, 700], [700, 1500, 540]],
     ropes: [[500, 700, 860, 'rope'], [1700, 700, 860, 'rope'], [800, 540, 700, 'ladder'], [1400, 540, 700, 'ladder']], portals: [], npcs: [['pqguide', 200, 860]], deco: [['tree', 60, 860, 3], ['pine', 2150, 860, 3]],
     spawns: BX.map(function (x) { return ['pqHorny', x, 860]; }).concat([450, 600, 750, 900, 1250, 1400, 1550, 1700, 750, 900, 1050, 1200, 1350, 1450].slice(0, 10).map(function (x, i) { return ['pqHorny', x, i < 4 ? 700 : i < 8 ? 700 : 540]; }))
       .concat([300, 600, 900, 1150, 1450, 1750, 2000, 500, 850, 1300, 1600, 1000].map(function (x, i) { return ['slimeR', x, i < 7 ? 860 : i < 11 ? 700 : 540]; })) };
@@ -130,6 +147,12 @@
   // 原著嚮導在墮落城市（地圖載入後放在出生點旁）
   if (MW.MAPS.kerning && !MW.MAPS.kerning.npcs.some(function (n) { return n[0] === 'pqguide'; })) MW.MAPS.kerning.npcs.push(['pqguide', 700, 1449]);
   // 關卡 2～4 的密碼區（原著：繩子 4 選 3、平台 5 選 3、木桶 6 選 3）
+  //   原著地圖載入後用原著範圍（HeavenMS 9020001.js 的 stage2Rects／stage3Rects／stage4Rects，原著座標 x, y, 寬, 高）
+  var RECTS = { 2: [[-755, -132, 4, 218], [-721, -340, 4, 166], [-586, -326, 4, 150], [-483, -181, 4, 222]],
+    3: [[608, -180, 140, 50], [791, -117, 140, 45], [958, -180, 140, 50], [876, -238, 140, 45], [702, -238, 140, 45]],
+    4: [[910, -236, 35, 5], [877, -184, 35, 5], [946, -184, 35, 5], [845, -132, 35, 5], [910, -132, 35, 5], [981, -132, 35, 5]] };
+  function areaOf(st) { var D = MW.MSMAP && MW.MSMAP.data[MW.MAPS['pq' + st].ms]; if (!D) return AREAS[st];
+    return RECTS[st].map(function (r) { return { x0: r[0] - D.off.x - 2, x1: r[0] + r[2] - D.off.x + 2, y0: r[1] - D.off.y - 3, y1: r[1] + r[3] - D.off.y + 3, rope: st === 2 ? 1 : 0 }; }); }
   var AREAS = { 2: MW.MAPS.pq2.ropes.map(function (r) { return { x0: r[0] - 10, x1: r[0] + 10, y0: r[1], y1: r[2], rope: 1 }; }),
     3: MW.MAPS.pq3.plat.map(function (p) { return { x0: p[0], x1: p[1], y0: p[2] - 4, y1: p[2] + 4 }; }), 4: MW.MAPS.pq4.plat.map(function (p) { return { x0: p[0], x1: p[1], y0: p[2] - 4, y1: p[2] + 4 }; }) };
   var pq = null;   // 隊長：{ st, t0, pass, combo:{2,3,4}, tries, n }；隊員：只收狀態
@@ -188,7 +211,7 @@
   }
   function qHtml() { var me = G().me, qi = me.pqQ != null ? me.pqQ : (me.pqQ = Math.floor(Math.random() * QS.length)); if (count('pqPass')) return '你已經拿到通行證，已通知隊長。'; return '問題：' + QS[qi][0] + '<br>請帶著和答案一樣數量的通行券來。（你有 ' + count('pqCoupon') + ' 張）<br><button class="btn" data-q="pq1ans">回答</button>'; }
   function check() {
-    var A = AREAS[pq.st], on = A.map(function () { return 0; }), mid = 'pq' + pq.st;
+    var A = areaOf(pq.st), on = A.map(function () { return 0; }), mid = 'pq' + pq.st;
     function chk(x, y, rope, ground) { A.forEach(function (a, i) { if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1 && (a.rope ? rope : ground)) on[i] = 1; }); }
     var P = G().pl; chk(P.x, P.y, !!P.rope, !!P.seg && !P.rope);
     Object.keys(G().others).forEach(function (k) { var o = G().others[k]; if (o.m === mid) chk(o.x, o.y, o.a === 'climb', o.a !== 'climb' && o.a !== 'jump'); });

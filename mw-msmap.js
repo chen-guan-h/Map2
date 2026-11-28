@@ -1,5 +1,5 @@
 // ==========================================================================
-// 原著地圖：維多利亞港、弓箭手村、魔法森林、墮落城市（素材在 mw-map-<id>.js，進地圖時才下載）
+// 原著地圖：維多利亞港、弓箭手村、魔法森林、墮落城市、弓箭手村狩獵場 I～III、組隊任務（素材在 mw-map-<id>.js，進地圖時才下載）
 //   畫法照原著：背景依 rx／ry 視差、type 決定平鋪與自動捲動；物件與地形圖塊照原本順序畫（含動畫）
 //   走路判定：原著踏板線；斜坡切成每段高低差不超過 2 像素的小平台給遊戲物理用
 // ==========================================================================
@@ -10,12 +10,18 @@
   var LIST = [['lith', '維多利亞港'], ['henesys', '弓箭手村'], ['ellinia', '魔法森林'], ['kerning', '墮落城市']];
   LIST.forEach(function (x, i) { MW.MAPS[x[0]] = { n: x[1], ms: x[0], w: 2000, h: 1000, safe: 1, spawnAt: [100, 100], ground: [], plat: [], ropes: [], portals: [], npcs: [], deco: [],
     prev: i ? LIST[i - 1][0] : 'field1', next: LIST[i + 1] ? LIST[i + 1][0] : null }; });
+  // 原著狩獵地圖（MapleStory.io 下載的地圖圖；傳送點照原著：弓箭手村 ↔ 狩獵場 I ↔ II ↔ III）
+  [['hg1', '104040000', '弓箭手村狩獵場 I'], ['hg2', '104040001', '弓箭手村狩獵場 II'], ['hg3', '104040002', '弓箭手村狩獵場 III']].forEach(function (x) {
+    MW.MAPS[x[0]] = { n: x[2], ms: x[1], w: 2000, h: 1000, spawnAt: [100, 100], ground: [], plat: [], ropes: [], portals: [], npcs: [], deco: [], spawns: [] }; });
+  var MSID = { 100000000: 'henesys', 104040000: 'hg1', 104040001: 'hg2', 104040002: 'hg3' };
+  // 原著怪物編號 → 遊戲怪物（沒有原著圖的豬、緞帶豬、活動怪物不放）
+  var MOBID = { 100100: 'frog', 100101: 'opossum', 120100: 'spore', 130101: 'slimeG', 130100: 'stump', 1210102: 'slimeB', 1110100: 'slimeR', 2110200: 'pqHorny', 9300000: 'pqNecki', 9300001: 'pqLig', 9300002: 'pqEye', 9300003: 'pqKing' };
   if (MW.MAPS.field1 && !MW.MAPS.field1.portals.some(function (p) { return p.to === 'lith'; })) MW.MAPS.field1.portals.push({ id: 'east', x: 3540, y: 960, to: 'lith', tp: 'west' });
   var loading = {};
   MS.load = function (id) {
     if (MS.data[id]) return Promise.resolve();
     if (!loading[id]) loading[id] = new Promise(function (r) { var s = document.createElement('script'); s.src = 'mw-map-' + id + '.js'; s.onload = function () { r(); }; s.onerror = function () { delete loading[id]; r(); }; document.head.appendChild(s); })
-      .then(function () { var D = MS.data[id]; if (!D) return; build(id, D); var ks = Object.keys(D.img); return Promise.all(ks.map(function (k) { var i = img(D, k); return i.decode ? i.decode().catch(function () { }) : null; })); });
+      .then(function () { var D = MS.data[id]; if (!D) return; Object.keys(MW.MAPS).forEach(function (k) { if (MW.MAPS[k].ms === id) build(k, D); }); var ks = Object.keys(D.img); return Promise.all(ks.map(function (k) { var i = img(D, k); return i.decode ? i.decode().catch(function () { }) : null; })); });
     return loading[id];
   };
   var IM = {};
@@ -38,10 +44,29 @@
     var W = edge(-1), E = edge(1); M.portals = [{ id: 'west', x: W[0], y: W[1], to: M.prev, tp: 'east' }];
     if (M.next) M.portals.push({ id: 'east', x: E[0], y: E[1], to: M.next, tp: 'west' });
     M.spawnAt = [D.spawn[0], D.spawn[1]];
+    if (D.bgm) M.bgm = 'bgm-' + D.bgm.split('/').pop().toLowerCase() + '.mp3';
+    // 下載的原著地圖：傳送點、怪物、嚮導照原著位置
+    if (D.life) { var L = D.life; M.sp = {};
+      L.portals.forEach(function (p) { M.sp[p[0]] = [p[4], p[5]]; });
+      M.portals = L.portals.filter(function (p) { return p[2] !== 999999999 && (String(p[2]) === D.id || (!M.pq && MSID[p[2]])); })   // 組隊任務只留同一張地圖裡的傳送點（過關照原著由嚮導判定）
+        .map(function (p) { return { id: p[0], x: p[4], y: p[5], to: String(p[2]) === D.id ? id : MSID[p[2]], tp: p[3] }; });
+      M.spawns = L.mobs.filter(function (x) { return MOBID[x[0]]; }).map(function (x) { return [MOBID[x[0]], x[1], x[2]]; });
+      if (M.pq) { var g = L.npcs.filter(function (n) { return n[0] === (M.pq === 6 ? 9020002 : 9020001); })[0]; if (g) M.npcs = [['pqguide', g[1], g[2]]]; }
+      M.safe = 0; }
+    // 原著 NPC（mw-ms-npc.js）：放到該城鎮，高度對到下方最近的踏板
+    ((MW.MSNPC || {})[id] || []).forEach(function (n) { if (M.npcs.some(function (q) { return q[0] === n[0]; })) return; var y = n[2], best = null;
+      segs.forEach(function (s) { if (n[1] >= s[0] && n[1] <= s[1] && s[2] >= y - 40 && (!best || s[2] < best)) best = s[2]; }); M.npcs.push([n[0], n[1], best != null ? best : y]); });
+    // 弓箭手村：往狩獵場 I 的傳送點（原著在村子西邊；放在西邊出口旁）
+    if (id === 'henesys' && MW.MAPS.hg1 && !M.portals.some(function (p) { return p.to === 'hg1'; })) { var w0 = M.portals[0]; M.portals.push({ id: 'west00', x: w0.x + 160, y: w0.y, to: 'hg1', tp: 'east00' }); }
   }
   // 進原著地圖前先下載素材
   var hook = setInterval(function () { var G = MW.G; if (!G || !G.enterMap) return; clearInterval(hook); var e0 = G.enterMap;
-    G.enterMap = function (id, portal) { var M = MW.MAPS[id]; if (M && M.ms && !MS.data[M.ms]) { G.sys && G.sys('地圖載入中…'); MS.load(M.ms).then(function () { if (MS.data[M.ms]) e0(id, portal); }); return; } return e0(id, portal); }; }, 50);
+    function put(xy) { var P = G.pl; P.x = xy[0]; P.y = xy[1] - 2; P.vx = 0; P.vy = 0; P.seg = null; P.rope = null; G.cam.x = P.x; G.cam.y = P.y - 60; }
+    function go(id, portal) { var M = MW.MAPS[id]; if (id === G.mapId && M && M.sp && M.sp[portal]) { put(M.sp[portal]); return; }   // 同一張地圖裡的傳送點：直接移過去
+      var r = e0(id, portal); if (M && M.sp && portal && M.sp[portal] && !(M.portals || []).some(function (p) { return p.id === portal; })) put(M.sp[portal]);
+      if (M && M.ms && MS.data[M.ms] && MS.data[M.ms].life && !M.pq) (M.spawns || []).forEach(function (s, i) { G.spawnT[i] = G.t; });   // 原著狩獵地圖：進地圖時怪物已經在
+      return r; }
+    G.enterMap = function (id, portal) { var M = MW.MAPS[id]; if (M && M.ms && !MS.data[M.ms]) { G.sys && G.sys('地圖載入中…'); MS.load(M.ms).then(function () { if (MS.data[M.ms]) go(id, portal); }); return; } return go(id, portal); }; }, 50);
   // 原著的牆：走路時不能穿過牆（照原著：身體高度範圍和牆重疊才擋）
   var hook2 = setInterval(function () { var G = MW.G; if (!G || !G.update) return; clearInterval(hook2); var u0 = G.update;
     G.update = function (dt) { var P = G.pl, ox = P.x; u0.apply(this, arguments); var M = G.map, D = M && M.ms && MS.data[M.ms]; if (!D || !P || P.rope || P.x === ox) return;
