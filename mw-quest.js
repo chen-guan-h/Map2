@@ -17,12 +17,12 @@
   Q.LIST = {
     q1: { n: '新手的第一步', npc: 'chief', need: { lv: 1 }, goal: { kill: { frog: 10 } }, rew: { exp: 60, meso: 200, items: [['potR', 10]] },
       say: ['嫩葉原野的嫩寶越來越多，連路都快被擋住了。', '去原野擊倒 10 隻嫩寶，順便熟悉一下怎麼戰鬥吧。'], done: '做得好！這些藥水拿去，下次冒險用得到。' },
-    q2: { n: '藥水的材料', npc: 'lily', need: { lv: 2 }, goal: { item: { frogLeg: 10 } }, rew: { exp: 90, meso: 300, items: [['potR', 15], ['potB', 5]] },
-      say: ['店裡的紅色藥水快賣完了，我需要一些材料。', '幫我收集 10 個嫩寶掉的「蛙腿」好嗎？'], done: '太感謝了！這些是剛做好的藥水，送你。' },
+    q2: { n: '藥水的材料', npc: 'lily', need: { lv: 2 }, goal: { item: { o4000019: 10 } }, rew: { exp: 90, meso: 300, items: [['potR', 15], ['potB', 5]] },
+      say: ['店裡的紅色藥水快賣完了，我需要一些材料。', '幫我收集 10 個嫩寶掉的「嫩寶殼」好嗎？'], done: '太感謝了！這些是剛做好的藥水，送你。' },
     q3: { n: '試刀', npc: 'iron', need: { lv: 4, pre: 'q1' }, goal: { kill: { opossum: 15, slimeG: 10 } }, rew: { exp: 260, meso: 600, items: [['scW60', 1]] },
       say: ['想要好武器，先證明你配得上它。', '擊倒藍寶 15 隻、紅寶 10 隻再回來。'], done: '刀法有點樣子了。這張武器卷軸給你，好好用。' },
-    q4: { n: '毛皮的訂單', npc: 'keeper', need: { lv: 5 }, goal: { item: { fur: 20 } }, rew: { exp: 320, meso: 1500 },
-      say: ['倉庫接了一張毛皮的訂單，可是我走不開。', '藍寶和木妖身上掉的「鼬鼠毛」，幫我湊 20 個。'], done: '剛好湊齊！這是說好的酬勞。' },
+    q4: { n: '藍寶殼的訂單', npc: 'keeper', need: { lv: 5 }, goal: { item: { o4000000: 20 } }, rew: { exp: 320, meso: 1500 },
+      say: ['倉庫接了一張藍寶殼的訂單，可是我走不開。', '藍寶身上掉的「藍寶殼」，幫我湊 20 個。'], done: '剛好湊齊！這是說好的酬勞。' },
     q5: { n: '轉職前的試煉', npc: 'mentor', need: { lv: 7 }, goal: { kill: { spore: 20 } }, rew: { exp: 450, meso: 800, items: [['potO', 10]] },
       say: ['轉職之前，要先學會面對成群的敵人。', '去擊倒 20 隻菇菇寶貝，我在這裡等你。'], done: '你準備好了。等級到了就來找我轉職吧。' },
     q6: { n: '菇菇仔出沒', npc: 'chief', need: { lv: 7, pre: 'q1' }, goal: { kill: { slimeB: 25 } }, rew: { exp: 700, meso: 1200, items: [['potO', 15]] },
@@ -117,15 +117,15 @@
     ropes: [[500, 700, 860, 'rope'], [1700, 700, 860, 'rope'], [800, 540, 700, 'ladder'], [1400, 540, 700, 'ladder']], portals: [], npcs: [['pqguide', 200, 860]], deco: [['tree', 60, 860, 3], ['pine', 2150, 860, 3]],
     spawns: BX.map(function (x) { return ['pqHorny', x, 860]; }).concat([450, 600, 750, 900, 1250, 1400, 1550, 1700, 750, 900, 1050, 1200, 1350, 1450].slice(0, 10).map(function (x, i) { return ['pqHorny', x, i < 4 ? 700 : i < 8 ? 700 : 540]; }))
       .concat([300, 600, 900, 1150, 1450, 1750, 2000, 500, 850, 1300, 1600, 1000].map(function (x, i) { return ['slimeR', x, i < 7 ? 860 : i < 11 ? 700 : 540]; })) };
-  // 原著組隊任務怪物（HeavenMS Mob.wz 數值）；原著圖附件裡沒有，暫用遊戲現有的圖
-  MW.MOBS.pqLig = { n: '鱷魚', id: 9300001, lv: 32, hp: 1000, exp: 120, atk: 110, def: 90, speed: 60, ai: 'walk', art: 'ms_redsnail', resp: 10 };
-  MW.MOBS.pqNecki = { n: '小青蛇', id: 9300000, lv: 21, hp: 320, exp: 240, atk: 100, def: 60, speed: 110, ai: 'walk', art: 'frog', resp: 99999 };
-  MW.MOBS.pqEye = { n: '詛咒之眼', id: 9300002, lv: 35, hp: 2000, exp: 280, atk: 120, def: 90, speed: 85, ai: 'walk', art: 'slimeR', resp: 99999 };
-  MW.MOBS.pqKing = { n: '超級綠水靈', id: 9300003, lv: 40, hp: 8000, exp: 800, atk: 130, def: 160, speed: 80, ai: 'walk', art: 'slimeP', resp: 99999, boss: 1 };
+  // 原著組隊任務怪物（HeavenMS Mob.wz 數值；圖是 MapleStory.io 下載的原著圖）
+  MW.MOBS.pqLig = { n: '鱷魚', id: 9300001, lv: 32, hp: 1000, exp: 120, atk: 110, def: 90, speed: 60, ai: 'walk', art: 'ms_ligator', resp: 10 };
+  MW.MOBS.pqNecki = { n: '小青蛇', id: 9300000, lv: 21, hp: 320, exp: 240, atk: 100, def: 60, speed: 110, ai: 'walk', art: 'ms_necki', resp: 99999 };
+  MW.MOBS.pqEye = { n: '詛咒之眼', id: 9300002, lv: 35, hp: 2000, exp: 280, atk: 120, def: 90, speed: 85, ai: 'walk', art: 'ms_curseeye', resp: 99999 };
+  MW.MOBS.pqKing = { n: '超級綠水靈', id: 9300003, lv: 40, hp: 8000, exp: 800, atk: 130, def: 160, speed: 80, ai: 'walk', art: 'ms_kingslime', resp: 99999, boss: 1 };
   MW.DROPS.pqLig = { meso: [0, 0], items: [['pqCoupon', 100, 1, 1]] };
-  // 刺菇菇（原著 2110200 數值；原著圖附件裡沒有，暫用菇菇仔的原著圖）；掉寶照原著機率，物品對應遊戲現有道具
-  MW.MOBS.pqHorny = { n: '刺菇菇', id: 2110200, lv: 22, hp: 300, exp: 35, atk: 90, def: 30, speed: 80, ai: 'walk', art: 'ms_mush', resp: 15 };
-  MW.DROPS.pqHorny = { meso: [36, 54], mesoP: 40, items: [['goo', 60, 1, 1], ['potO', 2, 1, 1], ['potB', 2, 1, 1], ['hBand', 0.44, 1, 1], ['tVest', 0.3, 1, 1], ['bPants', 0.31, 1, 1], ['wBow', 0.19, 1, 1], ['gGlove', 0.1, 1, 1], ['sBoots', 0.08, 1, 1], ['wBlade', 0.07, 1, 1], ['wStaff', 0.07, 1, 1], ['scW60', 0.075, 1, 1], ['scW10', 0.03, 1, 1]] };
+  // 刺菇菇（原著 2110200 數值與原著圖）；掉寶照原著機率，裝備與卷軸對應遊戲現有道具
+  MW.MOBS.pqHorny = { n: '刺菇菇', id: 2110200, lv: 22, hp: 300, exp: 35, atk: 90, def: 30, speed: 80, ai: 'walk', art: 'ms_horny', resp: 15 };
+  MW.DROPS.pqHorny = { meso: [36, 54], mesoP: 40, items: [['o4000015', 60.0, 1, 1], ['potO', 2.0, 1, 1], ['scW10', 0.03, 1, 1], ['hBand', 0.44, 1, 1], ['tVest', 0.3, 1, 1], ['bPants', 0.31, 1, 1], ['sBoots', 0.08, 1, 1], ['o4010000', 0.9, 1, 1], ['o4020006', 0.9, 1, 1], ['potB', 2.0, 1, 1], ['wBow', 0.19, 1, 1], ['gGlove', 0.1, 1, 1], ['wBlade', 0.07, 1, 1], ['wStaff', 0.07, 1, 1], ['scW60', 0.075, 1, 1]] };
   MW.NPCS.pqguide = { n: '組隊任務嚮導 露娜', art: 'q_king', f: -1, look: { g: 'f', skin: 0, hair: '31050', face: '21002', cap: '1007047', top: '1057013', shoes: '1077000', h: 1, w: 1 }, say: ['我負責組隊任務。'] };
   // 原著嚮導在墮落城市（地圖載入後放在出生點旁）
   if (MW.MAPS.kerning && !MW.MAPS.kerning.npcs.some(function (n) { return n[0] === 'pqguide'; })) MW.MAPS.kerning.npcs.push(['pqguide', 700, 1449]);
@@ -151,8 +151,9 @@
   function enterPq(s) { G().enterMap('pq' + s); G().announce('組隊任務 第 ' + s + ' 關'); }
   function stageExp(s) { var e = PQ_EXP[s - 1]; if (e) { G().gainExp(e / (G().rates ? G().rates.exp : 1), false); G().sys('過關獎勵：經驗 +' + e, 'exp'); } }
   function next(s) { stageExp(s - 1); pq.st = s; pqSend({ k: 'go', st: s, t0: pq.t0, n: pq.n }); enterPq(s); }
-  // 原著獎勵：從卷軸、耳環、帽子、藥水、礦石等抽一樣；這裡換成遊戲裡有的道具
-  var REW = [['scW60', 1], ['scH60', 1], ['scW10', 1], ['potW', 80], ['potR', 80], ['potO', 80], ['potB', 50], ['hCap', 1], ['hBand', 1], ['gGlove', 1]];
+  // 原著獎勵（KerningPQ.js）：從卷軸、耳環、帽子、藥水、礦石等抽一樣，數量照原著；遊戲沒有的耳環、其他部位卷軸、萬能藥水等略過
+  var REW = [['scH60', 1], ['hBand', 1], ['hBand', 1], ['hBand', 1], ['potB', 80], ['potO', 80], ['potW', 80], ['o4003000', 30], ['o4010000', 15], ['o4010001', 15], ['o4010002', 15], ['o4010003', 15], ['o4010004', 8], ['o4010005', 8], ['o4010006', 8], ['o4010007', 8],
+    ['o4020000', 8], ['o4020001', 8], ['o4020002', 8], ['o4020003', 8], ['o4020004', 8], ['o4020005', 8], ['o4020006', 8], ['o4020007', 3], ['o4020008', 3]];
   function pqReward() { stageExp(5); var R = REW[Math.floor(Math.random() * REW.length)], it = G().mkItem(R[0]); if (MW.ITEMS[R[0]].type !== 'equip') it.q = R[1]; G().addItem(it); G().announce('組隊任務完成！獎勵：' + MW.ITEMS[R[0]].n + '×' + R[1]); }
   // 原著：第 5 關過關 → 每人領獎勵 → 進獎勵關（時間沿用組隊任務剩下的時間）
   function pqBonus() { if (!pq) return; pqReward(); take2('pqCoupon', 999); take2('pqPass', 999); pq.st = 6; G().enterMap('pq6'); setTimeout(function () { G().announce('獎勵關：在時間內盡量狩獵，可以隨時找嚮導離開'); }, 1500); G().save(); }
