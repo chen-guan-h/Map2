@@ -151,6 +151,7 @@
   // ---------- 傷害數字（多段時往上疊） ----------
   function drawDmg(c) {
     G.dmg.forEach(function (d) { if (d.t < 0) return; var a = d.t < 1 ? 1 : 1 - (d.t - 1) / 0.4, y = d.y - d.t * 40, sc = d.t < 0.08 ? 1.6 - d.t * 7 : 1;
+      if (MW.MSFX && MW.MSFX.dmg(c, d, d.x, y, a, sc)) return;   // 原著傷害數字
       c.save(); c.globalAlpha = Math.max(0, a); c.translate(d.x, y); c.scale(sc, sc); c.textAlign = 'center'; c.lineJoin = 'round';
       var txt = d.kind === 'miss' ? 'MISS' : String(d.v), big = d.kind === 'crit';
       c.font = (big ? '900 30px' : '900 24px') + ' "Arial Black",Impact,sans-serif'; c.lineWidth = 6; c.strokeStyle = d.kind === 'hurt' ? '#3a0a4a' : '#4a1d00'; c.strokeText(txt, 0, 0);

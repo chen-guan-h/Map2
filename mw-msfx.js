@@ -1,0 +1,57 @@
+// ==========================================================================
+// 原著技能特效、傷害數字、音樂音效（素材：mw-ms-fx.js、bgm-*.mp3、se-*.wav）
+//   技能：施放特效（eff）在角色身上、飛行物（ball）飛向目標、命中特效（hit）在怪物身上、增益的持續特效（aff）
+//   原著圖朝左；朝右時翻轉。其他玩家的技能也照原著特效顯示（連線訊息多帶技能編號）
+// ==========================================================================
+(function () {
+  var MW = window.MW, F = window.MW_FX; if (!F) return;
+  var X = MW.MSFX = { list: [] }, IM = {};
+  function img(k) { var i = IM[k]; if (!i) { i = IM[k] = new Image(); i.src = F.img[k]; } return i.complete && i.naturalWidth ? i : null; }
+  function dur(s) { var t = 0; s.forEach(function (f) { t += f[3]; }); return t / 1000; }
+  function frameAt(s, t) { var ms = t * 1000; for (var i = 0; i < s.length; i++) { if (ms < s[i][3]) return [s[i], ms / s[i][3]]; ms -= s[i][3]; } return null; }
+  function drawS(c, s, t, x, y, face) { var fp = frameAt(s, t); if (!fp) return; var f = fp[0], im = img(f[0]); if (!im) return; c.save(); c.translate(x, y); if (face === 1) c.scale(-1, 1); if (f.length > 4) c.globalAlpha *= (f[4] + (f[5] - f[4]) * fp[1]) / 255; c.drawImage(im, -f[1], -f[2]); c.restore(); }
+  function G() { return MW.G; }
+  var cur = null;   // 正在施放的技能
+  // 加特效：k＝遊戲原本的特效種類；有原著特效就改畫原著的
+  function add(sk, k, x, y, f, delay, tx) {
+    var S = F.fx[sk]; if (!S) return false; var t0 = G().t + (delay || 0);
+    if (k === 'hit') { if (S.hit) { X.list.push({ s: S.hit, t0: t0, x: x, y: y + 20, f: f }); return true; } return false; }
+    if (k === 'buff') { if (S.eff) X.list.push({ s: S.eff, t0: t0, x: x, y: y, f: f, follow: 1 }); if (S.aff) X.list.push({ s: S.aff, t0: t0 + (S.eff ? dur(S.eff) : 0), x: x, y: y, f: f, follow: 1 }); return !!(S.eff || S.aff); }
+    var any = false; if (S.eff) { X.list.push({ s: S.eff, t0: t0, x: x, y: y, f: f, follow: 1 }); any = true; }
+    if (S.ball) { X.list.push({ s: S.ball, t0: t0 + 0.12, x: x + f * 20, y: y - 40, f: f, tx: tx, ball: 1, loop: 1 }); any = true; }
+    return any || !!S.hit;
+  }
+  // ---------- 掛上遊戲 ----------
+  var hook = setInterval(function () {
+    var g = G(), N = MW.NET; if (!g || !g.attack || !g.fxAdd || !N || !N.handlers || !N.handlers.fx || !MW.R || !MW.R.draw) return; clearInterval(hook);
+    var at = g.attack; g.attack = function (sk) { cur = sk && F.fx[sk] ? sk : null; try { return at.apply(this, arguments); } finally { cur = null; } };
+    var us = g.useSkill; g.useSkill = function (sk) { cur = F.fx[sk] ? sk : null; try { return us.apply(this, arguments); } finally { cur = null; } };
+    var fa = g.fxAdd; g.fxAdd = function (k, x, y, f, delay, tx) { if (cur && add(cur, k, x, y, f, delay, tx)) return; return fa.apply(this, arguments); };
+    var sd = N.send; N.send = function (name, d) { if (name === 'fx' && cur && d && typeof d === 'object') d.s = cur; return sd.apply(this, arguments); };
+    var hf = N.handlers.fx; N.on('fx', function (d) { cur = d && F.fx[d.s] ? d.s : null; try { hf.apply(this, arguments); } finally { cur = null; } });
+    // 畫：在整個畫面畫完後，用世界座標畫特效
+    var d0 = MW.R.draw; MW.R.draw = function (dt) { d0.apply(this, arguments); var c = MW.R.cx, R = MW.R; if (!c || !g.map || !X.list.length) return; c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); c.translate(Math.round(-g.cam.x + R.vw / 2), Math.round(-g.cam.y + R.vh / 2)); c.imageSmoothingEnabled = false;
+      X.list = X.list.filter(function (e) { var t = g.t - e.t0; if (t < 0) return true; var D = dur(e.s);
+        if (e.ball) { var fly = 0.28, p = Math.min(1, t / fly), x = e.x + ((e.tx != null ? e.tx : e.x + e.f * 250) - e.x) * p; if (t > fly) return false; drawS(c, e.s, t % D, x, e.y, e.f); return true; }
+        if (t > D) return false; var x2 = e.follow && e.me ? g.pl.x : e.x; drawS(c, e.s, t, x2, e.y, e.f); return true; });
+      c.restore(); };
+    // 原著音效（有對應的才換；沒有的維持原本的合成音）
+    var SE = { jump: 'se-jump.wav', pick: 'se-pick.wav', click: 'se-click.wav' }, AU = {};
+    var sn = g.snd; g.snd = function (k) { if (g.sfx && SE[k]) { try { var a = AU[k] || (AU[k] = new Audio(SE[k])); a.currentTime = 0; a.volume = 0.6; a.play().catch(function () { }); } catch (e) { } return; } return sn.apply(this, arguments); };
+    // 背景音樂：依地圖播放（跟「音效」開關一起開關）
+    var bgm = null, now = '';
+    function want() { var m = g.mapId || ''; if (/^pq/.test(m)) return 'bgm-4.mp3'; if (m === 'town') return 'bgm-1.mp3'; if (m === 'field1') return 'bgm-2.mp3'; if (MW.MAPS[m] && MW.MAPS[m].ms) return 'bgm-3.mp3'; return 'bgm-1.mp3'; }
+    setInterval(function () { var w = g.sfx ? (g.me && g.mapId ? want() : 'bgm-title.mp3') : ''; if (w === now) return; now = w; if (bgm) { bgm.pause(); bgm = null; } if (!w) return; bgm = new Audio(w); bgm.loop = true; bgm.volume = 0.35; bgm.play().catch(function () { now = ''; }); }, 700);
+    X.gameIn = function () { if (g.sfx) try { new Audio('se-gamein.wav').play().catch(function () { }); } catch (e) { } };
+    setTimeout(X.gameIn, 300);
+  }, 100);
+  // 傷害數字：原著的數字圖（自己打出的一般傷害）；爆擊、被打、其他玩家維持原本畫法
+  var DG = null;
+  X.dmg = function (c, d, x, y, a, sc) {
+    if (d.kind !== 'me' || !F.dig) return false; DG = DG || F.dig.map(function (u) { var i = new Image(); i.src = u; return i; }); if (!DG.every(function (i) { return i.complete && i.naturalWidth; })) return false;
+    var s = String(d.v), w = 0; for (var i = 0; i < s.length; i++) w += DG[+s[i]].width - 6; var px = x - w / 2;
+    c.save(); c.globalAlpha = Math.max(0, a); c.imageSmoothingEnabled = false;
+    for (var j = 0; j < s.length; j++) { var im = DG[+s[j]], dy = j % 2 ? -3 : 0; c.drawImage(im, Math.round(px), Math.round(y - im.height + dy)); px += im.width - 6; }
+    c.restore(); return true;
+  };
+})();

@@ -186,23 +186,27 @@
     hs.forEach(function (x) { cx.drawImage(img(x.l.i), x.x - x0, x.y - y0); }); return cv;
   };
   // ---------- 建立角色：預覽與編輯 ----------
-  AV.CSS = '.avr{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:13px}.avr span{width:36px;flex:none;opacity:.85}.sws{display:flex;flex-wrap:wrap;gap:5px;flex:1}.avr button{background:#2b3754;color:#fff;border:1px solid #8ea4c8;border-radius:5px;width:34px;height:28px}.avr b{flex:1;text-align:center;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.sws i{width:22px;height:22px;border-radius:50%;border:1px solid #0006;cursor:pointer;display:inline-block}.avnote{font-size:12px;opacity:.75;margin-top:6px;line-height:1.5}';
+  AV.CSS = '.avtabs{display:flex;gap:4px;margin:0 0 6px}.avtabs button{flex:1;padding:6px 2px;border-radius:6px;border:1px solid #8ea4c8;background:#2b3754;color:#cdd8ee;font-size:13px}.avtabs button.on{background:#ffd84a;color:#3a2400;border-color:#7a5a00;font-weight:700}.avr{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:13px}.avr span{width:36px;flex:none;opacity:.85}.sws{display:flex;flex-wrap:wrap;gap:5px;flex:1}.avr button{background:#2b3754;color:#fff;border:1px solid #8ea4c8;border-radius:5px;width:34px;height:28px}.avr b{flex:1;text-align:center;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.sws i{width:22px;height:22px;border-radius:50%;border:1px solid #0006;cursor:pointer;display:inline-block}.avnote{font-size:12px;opacity:.75;margin-top:6px;line-height:1.5}';
   AV.editor = function (host, L, g, onChange) {
     var F = AV.fix(L, g); Object.keys(F).forEach(function (k) { L[k] = F[k]; });
     function step(list, cur, d) { var n = list.length, i = list.indexOf(cur); return list[((i < 0 ? 0 : i) + d + n) % n]; }
     function row(k, lab, txt, i, n) { return '<div class="avr"><span>' + lab + '</span><button data-c="' + k + '" data-d="-1">◀</button><b>' + txt + '　<small style="opacity:.6">' + i + '/' + n + '</small></b><button data-c="' + k + '" data-d="1">▶</button></div>'; }
     function paint() {
-      var hs = AV.hairStyles(g), hS = hairStyle(L.hair), fs = AV.faceStyles(g), fS = faceStyle(L.face), H = '';
+      var hs = AV.hairStyles(g), hS = hairStyle(L.hair), fs = AV.faceStyles(g), fS = faceStyle(L.face), H = '', pg = host._pg || 0, PG = { cap: 1, acc: 1, eye: 1, ear: 1, top: 2, bottom: 2, shoes: 2, glove: 2, cape: 2, shield: 3, wp: 3 };
+      H += '<div class="avtabs">' + ['外觀', '頭部飾品', '服裝', '其他'].map(function (t, i) { return '<button data-pg="' + i + '" class="' + (pg === i ? 'on' : '') + '">' + t + '</button>'; }).join('') + '</div>';
+      if (pg === 0) {
       H += row('skin', '膚色', AV.SKIN[L.skin], L.skin + 1, 7);
       H += row('hair', '髮型', AV.itemName(L.hair), hs.indexOf(hS) + 1, hs.length);
       H += '<div class="avr"><span>髮色</span><div class="sws">' + AV.hairColors(hS).map(function (c) { return '<i data-h="' + c + '" title="' + AV.HCOL[c][1] + '" style="background:' + AV.HCOL[c][0] + (nm(L.hair) % 10 === c ? ';outline:2px solid #ffd84a' : '') + '"></i>'; }).join('') + '</div></div>';
       H += row('face', '臉型', AV.itemName(L.face), fs.indexOf(fS) + 1, fs.length);
       H += '<div class="avr"><span>眼睛</span><div class="sws">' + AV.faceColors(fS).map(function (c) { return '<button data-e="' + c + '" style="width:auto;padding:0 6px' + (faceCol(L.face) === c ? ';outline:2px solid #ffd84a' : '') + '">' + (AV.ECOL[c] || c) + '</button>'; }).join('') + '</div></div>';
-      Object.keys(AV.SLOT).forEach(function (sl) { if (sl === 'bottom' && AV.isLong(L.top)) { H += '<div class="avr"><span>褲子</span><b style="opacity:.6">穿套服時不穿褲子</b></div>'; return; }
+      }
+      Object.keys(AV.SLOT).forEach(function (sl) { if (PG[sl] !== pg) return; if (sl === 'bottom' && AV.isLong(L.top)) { H += '<div class="avr"><span>褲子</span><b style="opacity:.6">穿套服時不穿褲子</b></div>'; return; }
         var ls = (NONE_OK[sl] ? [''] : []).concat(AV.list(sl, g)), i = ls.indexOf(L[sl]); H += row(sl, AV.SLOT[sl][1], L[sl] ? AV.itemName(L[sl]) : (sl === 'shoes' ? '赤腳' : '無'), i + 1, ls.length); });
-      H += '<div class="avr"><span>身高</span><input type="range" data-k="h" min="0.9" max="1.08" step="0.01" value="' + L.h + '" style="flex:1"></div><div class="avr"><span>體型</span><input type="range" data-k="w" min="0.88" max="1.15" step="0.01" value="' + L.w + '" style="flex:1"></div>';
-      H += '<div class="avnote">原著的分層紙娃娃：身體、頭、臉、頭髮、帽子、衣服各自一層，用原著掛點拼裝。<br>道具名稱是原著英文名；「典藏」是收藏區未經官方用戶端驗證的道具。<br>武器外觀：裝備武器時，如果外觀支援這種武器就蓋過去。表情：遊戲中按 F1～F7 或點「表情」。<br>身高、體型只改身體，頭的大小照原著固定。<br>穿上有外觀的裝備時，會蓋過這裡選的服裝。</div>';
+      if (pg === 3) H += '<div class="avr"><span>身高</span><input type="range" data-k="h" min="0.9" max="1.08" step="0.01" value="' + L.h + '" style="flex:1"></div><div class="avr"><span>體型</span><input type="range" data-k="w" min="0.88" max="1.15" step="0.01" value="' + L.w + '" style="flex:1"></div>';
+      if (pg === 3) H += '<div class="avnote">原著的分層紙娃娃：身體、頭、臉、頭髮、帽子、衣服各自一層，用原著掛點拼裝。<br>道具名稱是原著英文名；「典藏」是收藏區未經官方用戶端驗證的道具。<br>武器外觀：裝備武器時，如果外觀支援這種武器就蓋過去。表情：遊戲中按 F1～F7 或點「表情」。<br>身高、體型只改身體，頭的大小照原著固定。<br>穿上有外觀的裝備時，會蓋過這裡選的服裝。</div>';
       host.innerHTML = H;
+      Array.prototype.forEach.call(host.querySelectorAll('button[data-pg]'), function (b) { b.onclick = function () { host._pg = +b.getAttribute('data-pg'); paint(); }; });
       function changed() { paint(); AV.need(L).then(function () { onChange && onChange(L); }); onChange && onChange(L); }
       Array.prototype.forEach.call(host.querySelectorAll('button[data-c]'), function (b) { b.onclick = function () { var k = b.getAttribute('data-c'), d = +b.getAttribute('data-d');
         if (k === 'skin') L.skin = (L.skin + d + 7) % 7;

@@ -2,7 +2,7 @@
 // 任務、組隊、組隊任務（做法參考 HeavenMS 私服：Quest.wz 的接取條件／完成條件／獎勵、KerningPQ 的關卡流程）
 //   任務：NPC 對話接取；條件＝等級、前置任務；目標＝擊倒怪物、收集道具、到訪地圖；獎勵＝經驗、楓幣、道具
 //   組隊：最多 6 人；隊員在同一張地圖打怪時，其他隊員另外得到 30% 經驗（點對點連線，隊長負責名單）
-//   組隊任務（照原著墮落城市組隊任務）：3～4 人、21～30 級、30 分鐘、5 關（答題通行券、繩子、平台、木桶、綠水靈王）
+//   組隊任務（照原著墮落城市組隊任務）：3～4 人、21～30 級、30 分鐘、5 關（答題通行券、繩子、平台、木桶、超級綠水靈）
 //   所有對話文字為本遊戲自寫；只沿用原著的流程設計
 // ==========================================================================
 (function () {
@@ -110,12 +110,12 @@
     plat: [plat(720, 604, 40), plat(680, 656, 40), plat(760, 656, 40), plat(640, 708, 40), plat(720, 708, 40), plat(800, 708, 40)], ropes: [], portals: [], npcs: [['pqguide', 200, 760]], deco: [['crate', 1300, 760, 3]] };   // 原著 6 個木桶（金字塔排）
   MW.MAPS.pq5 = { n: '組隊任務・第 5 關', w: 2000, h: 1000, back: 'forest', pq: 5, spawnAt: [120, 860], ground: [[0, 2000, 860]], plat: [[500, 900, 700], [1100, 1500, 700]],
     ropes: [[600, 700, 860, 'rope'], [1400, 700, 860, 'rope']], portals: [], npcs: [['pqguide', 200, 860]], deco: [['skulls', 1800, 860, 3]],
-    spawns: [['pqKing', 1300, 860], ['pqEye', 700, 700], ['pqEye', 1300, 700], ['pqEye', 1000, 860], ['pqNecki', 500, 860], ['pqNecki', 800, 860], ['pqNecki', 1100, 860], ['pqNecki', 1500, 860], ['pqNecki', 1700, 860], ['pqNecki', 1200, 700]] };   // 原著：小青蛇 6、詛咒之眼 3、綠水靈王 1
+    spawns: [['pqKing', 1300, 860], ['pqEye', 700, 700], ['pqEye', 1300, 700], ['pqEye', 1000, 860], ['pqNecki', 500, 860], ['pqNecki', 800, 860], ['pqNecki', 1100, 860], ['pqNecki', 1500, 860], ['pqNecki', 1700, 860], ['pqNecki', 1200, 700]] };   // 原著：小青蛇 6、詛咒之眼 3、超級綠水靈 1
   // 原著組隊任務怪物（HeavenMS Mob.wz 數值）；原著圖附件裡沒有，暫用遊戲現有的圖
   MW.MOBS.pqLig = { n: '鱷魚', id: 9300001, lv: 32, hp: 1000, exp: 120, atk: 110, def: 90, speed: 60, ai: 'walk', art: 'ms_redsnail', resp: 10 };
   MW.MOBS.pqNecki = { n: '小青蛇', id: 9300000, lv: 21, hp: 320, exp: 240, atk: 100, def: 60, speed: 110, ai: 'walk', art: 'frog', resp: 99999 };
   MW.MOBS.pqEye = { n: '詛咒之眼', id: 9300002, lv: 35, hp: 2000, exp: 280, atk: 120, def: 90, speed: 85, ai: 'walk', art: 'slimeR', resp: 99999 };
-  MW.MOBS.pqKing = { n: '綠水靈王', id: 9300003, lv: 40, hp: 8000, exp: 800, atk: 130, def: 160, speed: 80, ai: 'walk', art: 'slimeP', resp: 99999, boss: 1 };
+  MW.MOBS.pqKing = { n: '超級綠水靈', id: 9300003, lv: 40, hp: 8000, exp: 800, atk: 130, def: 160, speed: 80, ai: 'walk', art: 'slimeP', resp: 99999, boss: 1 };
   MW.DROPS.pqLig = { meso: [0, 0], items: [['pqCoupon', 100, 1, 1]] };
   MW.NPCS.pqguide = { n: '組隊任務嚮導 露娜', art: 'q_king', f: -1, look: { g: 'f', skin: 0, hair: '31050', face: '21002', cap: '1007047', top: '1057013', shoes: '1077000', h: 1, w: 1 }, say: ['我負責組隊任務。'] };
   // 原著嚮導在墮落城市（地圖載入後放在出生點旁）
@@ -158,7 +158,7 @@
   }
   function pqHtml() {
     var m = G().mapId, H = '<div class="det" style="margin:6px 0">';
-    if (!/^pq/.test(m)) return H + '<b>組隊任務</b><br>' + PQ_MIN + '～' + PQ_MAX + ' 人、每人 ' + PQ_LV[0] + '～' + PQ_LV[1] + ' 級，限時 30 分鐘，共 5 關。<br>第 1 關：打鱷魚收集通行券，答對問題換通行證。<br>第 2 關：繩子 4 條選 3。第 3 關：平台 5 個選 3。第 4 關：木桶 6 個選 3。<br>第 5 關：擊倒綠水靈王。<br>' + (Q.party ? (isLdr() ? '<button class="btn" data-q="pqstart">報名（隊長）</button>' : '<small>請隊長報名</small>') : '<small>要先在「組隊」視窗組隊</small>') + '</div>';
+    if (!/^pq/.test(m)) return H + '<b>組隊任務</b><br>' + PQ_MIN + '～' + PQ_MAX + ' 人、每人 ' + PQ_LV[0] + '～' + PQ_LV[1] + ' 級，限時 30 分鐘，共 5 關。<br>第 1 關：打鱷魚收集通行券，答對問題換通行證。<br>第 2 關：繩子 4 條選 3。第 3 關：平台 5 個選 3。第 4 關：木桶 6 個選 3。<br>第 5 關：擊倒超級綠水靈。<br>' + (Q.party ? (isLdr() ? '<button class="btn" data-q="pqstart">報名（隊長）</button>' : '<small>請隊長報名</small>') : '<small>要先在「組隊」視窗組隊</small>') + '</div>';
     if (!pq) return H + '目前沒有進行中的組隊任務。<br><button class="btn g" data-q="pqout">離開</button></div>';
     var left = Math.max(0, PQ_TIME - Math.floor((Date.now() - pq.t0) / 1000));
     H += '<b>第 ' + pq.st + ' 關</b>　剩餘 ' + Math.floor(left / 60) + ' 分 ' + (left % 60) + ' 秒<br>';
@@ -168,7 +168,7 @@
     } else if (AREAS[pq.st]) {
       var what = { 2: ['4 條繩子', '抓住繩子（爬到半空）'], 3: ['5 個平台', '站上平台'], 4: ['6 個木桶', '站上木桶'] }[pq.st];
       H += '這裡有' + what[0] + '，其中 3 個是正確的。隊員分別' + what[1] + '，隊長再來問我。<br>' + (isLdr() ? '<button class="btn" data-q="pqcheck">檢查密碼</button>' : '');
-    } else if (m === 'pq5') H += '擊倒綠水靈王就完成了！';
+    } else if (m === 'pq5') H += '擊倒超級綠水靈就完成了！';
     return H + '<br><button class="btn g" data-q="pqout">放棄並離開</button></div>';
   }
   function qHtml() { var me = G().me, qi = me.pqQ != null ? me.pqQ : (me.pqQ = Math.floor(Math.random() * QS.length)); if (count('pqPass')) return '你已經拿到通行證，已通知隊長。'; return '問題：' + QS[qi][0] + '<br>請帶著和答案一樣數量的通行券來。（你有 ' + count('pqCoupon') + ' 張）<br><button class="btn" data-q="pq1ans">回答</button>'; }
@@ -190,7 +190,7 @@
     else if (a === 'pqcheck' && isLdr() && pq && AREAS[pq.st]) check();
     MW.UI.render();
   }
-  // 第 5 關：綠水靈王被擊倒 → 隊長發獎勵；時間到 → 全隊離開
+  // 第 5 關：超級綠水靈被擊倒 → 隊長發獎勵；時間到 → 全隊離開
   setInterval(function () { var g = G(); if (!g || !g.me || !pq) return;
     if ((Date.now() - pq.t0) / 1000 > PQ_TIME) { if (isLdr()) pqSend({ k: 'end', msg: '時間到，組隊任務失敗' }); pqEnd('時間到，組隊任務失敗'); return; }
     var king = Object.keys(g.mobs).filter(function (k) { return g.mobs[k].type === 'pqKing'; });
