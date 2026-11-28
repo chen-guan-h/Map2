@@ -39,6 +39,20 @@
       '.hud .lv.msl{display:flex;align-items:flex-end;gap:0;font-size:0;text-shadow:none}.hud .lv.msl img{image-rendering:pixelated;height:15px;margin-right:-1px;filter:drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)}.hud .lv.msl img.t{height:15px;margin-right:2px}' +
       // 能力值「＋」鈕
       '.win .btn.msup{border:none !important;border-image:none !important;background:' + u('up_normal') + ' center/18px 18px no-repeat !important;width:26px;height:26px;padding:0 !important;color:transparent !important;font-size:0;text-shadow:none;image-rendering:pixelated}.win .btn.msup:active{background-image:' + u('up_pressed') + ' !important}';
+    // 原著固定大小視窗（背包、裝備、能力值）
+    css += '.win.mswin{background:none !important;border:none !important;border-image:none !important;box-shadow:none !important;display:block;max-height:none;transform-origin:50% 50%}' +
+      '.mswin .msbg{position:relative;float:left;background-repeat:no-repeat;image-rendering:pixelated;filter:drop-shadow(0 4px 10px #0009)}.mswin .msbg>*{position:absolute}' +
+      '.mswin .msx{width:13px;height:13px;padding:0;border:none;background:' + u('close_normal') + ' 0 0/13px 13px no-repeat;cursor:pointer}.mswin .msx:active{background-image:' + u('close_pressed') + '}' +
+      '.mswin .mst{cursor:pointer;image-rendering:pixelated}.mswin .mscell{cursor:pointer}.mswin .mscell .ic{position:absolute;left:0;top:0;width:32px;height:32px;image-rendering:pixelated}.mswin .mscell .shd{position:absolute;left:3px;top:26px;opacity:.8}' +
+      '.mswin .mscell em{position:absolute;left:1px;bottom:-2px;font:bold 10px sans-serif;font-style:normal;color:#fff;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000}.mswin .mscell.sel{outline:1px solid #f90;outline-offset:-1px}' +
+      '.mswin .msv{font:11px "Noto Sans TC",sans-serif;color:#555;line-height:13px;white-space:nowrap;overflow:hidden}.mswin .msv.ap{text-align:right;color:#222;font-weight:700}' +
+      '.mswin .msnum{font:11px "Noto Sans TC",sans-serif;color:#222;text-align:right;line-height:13px}' +
+      '.mswin .msvs{width:11px;height:12px;padding:0;border:none;cursor:pointer}.mswin .msvs.up{background:' + u('vs_enabled_prev0') + '}.mswin .msvs.dn{background:' + u('vs_enabled_next0') + '}' +
+      '.mswin .msvt{background:' + u('vs_enabled_base') + ' 0 0/11px 12px repeat-y}.mswin .msvt i{position:absolute;left:0;width:11px;height:26px;background:' + u('vs_enabled_thumb0') + '}' +
+      '.mswin .msdet{width:68px;height:16px;padding:0;border:none;background:' + u('detail_normal') + ';cursor:pointer}.mswin .msdet:active{background-image:' + u('detail_pressed') + '}' +
+      '.mswin .msside{float:left;width:176px;margin:30px 0 0 6px !important;font-size:12px;line-height:1.5;color:#fff;max-height:300px;overflow:auto}.mswin .msside .btn{font-size:11px}' +
+      '.mswin .msauto{width:68px;height:34px;padding:0;border:none;background:' + u('auto_normal') + ' 0 0 no-repeat;cursor:pointer}.mswin .msauto:active{background-image:' + u('auto_pressed') + '}' +
+      '.mswin .msup{background:' + u('up_normal') + ' 0 0/12px 12px no-repeat !important}';
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   });
   // 等級：原著數字圖（2 倍高）；能力值＋鈕換成原著圖

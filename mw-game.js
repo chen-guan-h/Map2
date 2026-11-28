@@ -7,7 +7,7 @@
   var MW = window.MW, A = window.MWA, NET = MW.NET;
   var G = MW.G = {
     me: null, map: null, mapId: null, cam: { x: 0, y: 0 }, t: 0, mobs: {}, drops: {}, others: {}, fx: [], dmg: [], proj: [], keys: {}, touch: {},
-    rates: { exp: 1, drop: 1, meso: 1, ts: 0 }, gm: { god: 0, oneHit: 0, speed: 0, show: 0 }, img: {}, ready: false, chat: [], sfx: 1, auth: false, authT: 0
+    rates: { exp: 1, drop: 100, meso: 1, ts: 0 }, gm: { god: 0, oneHit: 0, speed: 0, show: 0 }, img: {}, ready: false, chat: [], sfx: 1, auth: false, authT: 0
   };
   var VIEW_H = 480, TILE = 48;
   var WALK = 125, JUMP = 555, GRAV = 2000, MAXFALL = 670, CLIMB = 110;

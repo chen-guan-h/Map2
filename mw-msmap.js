@@ -13,6 +13,10 @@
   // 原著狩獵地圖（MapleStory.io 下載的地圖圖；傳送點照原著：弓箭手村 ↔ 狩獵場 I ↔ II ↔ III）
   [['hg1', '104040000', '弓箭手村狩獵場 I'], ['hg2', '104040001', '弓箭手村狩獵場 II'], ['hg3', '104040002', '弓箭手村狩獵場 III'], ['mush', '100000005', '別人的家']].forEach(function (x) {
     MW.MAPS[x[0]] = { n: x[2], ms: x[1], w: 2000, h: 1000, spawnAt: [100, 100], ground: [], plat: [], ropes: [], portals: [], npcs: [], deco: [], spawns: [] }; });
+  // 計程車司機（原著 NPC 1002007／1012000／1032000／1052016；車資照原著 HeavenMS，初心者 1/10）
+  MW.MWA_npcOk = function (k) { var N = MW.NPCS[k]; return !!(N && window.MWA.npcs[N.art]); };
+  [['o1002007', 'lith'], ['o1012000', 'henesys'], ['o1032000', 'ellinia'], ['o1052016', 'kerning']].forEach(function (x) { if (!MW.NPCS[x[0]]) MW.NPCS[x[0]] = { n: '計程車', art: x[0], say: ['要去哪裡呢？我可以載你到維多利亞島上的其他村莊。'] }; MW.NPCS[x[0]].taxi = x[1]; });
+  MW.TAXI = { lith: { henesys: 1000, ellinia: 800, kerning: 1000 }, henesys: { lith: 1000, ellinia: 800, kerning: 1000 }, ellinia: { lith: 1000, henesys: 1000, kerning: 1000 }, kerning: { lith: 1000, henesys: 1000, ellinia: 800 } };
   var MSID = { 100000000: 'henesys', 104040000: 'hg1', 104040001: 'hg2', 104040002: 'hg3', 100000005: 'mush' };
   // 原著怪物編號 → 遊戲怪物（沒有原著圖的妖精、活動怪物不放）
   var MOBID = { 100100: 'frog', 100101: 'opossum', 120100: 'spore', 130101: 'slimeG', 130100: 'stump', 1210102: 'slimeB', 1110100: 'slimeR', 2110200: 'pqHorny', 9300000: 'pqNecki', 9300001: 'pqLig', 9300002: 'pqEye', 9300003: 'pqKing', 6130101: 'slimeP', 1210100: 'pig', 1210101: 'ribbonpig' };
@@ -20,7 +24,7 @@
   var loading = {};
   MS.load = function (id) {
     if (MS.data[id]) return Promise.resolve();
-    if (!loading[id]) loading[id] = new Promise(function (r) { var s = document.createElement('script'); s.src = 'mw-map-' + id + '.js'; s.onload = function () { r(); }; s.onerror = function () { delete loading[id]; r(); }; document.head.appendChild(s); })
+    if (!loading[id]) loading[id] = new Promise(function (r) { var s = document.createElement('script'); s.src = 'mw-map-' + id + '.js?v=19'; s.onload = function () { r(); }; s.onerror = function () { delete loading[id]; r(); }; document.head.appendChild(s); })
       .then(function () { var D = MS.data[id]; if (!D) return; Object.keys(MW.MAPS).forEach(function (k) { if (MW.MAPS[k].ms === id) build(k, D); }); var ks = Object.keys(D.img); return Promise.all(ks.map(function (k) { var i = img(D, k); return i.decode ? i.decode().catch(function () { }) : null; })); });
     return loading[id];
   };
@@ -34,9 +38,12 @@
     D.fh.forEach(function (f) { var x0 = Math.min(f[0], f[2]), x1 = Math.max(f[0], f[2]); if (x1 - x0 < 1) return;
       var dy = Math.abs(f[3] - f[1]), n = Math.max(1, Math.ceil(dy / 2)), w = (x1 - x0) / n;
       for (var i = 0; i < n; i++) { var a = x0 + i * w, b = x0 + (i + 1) * w; segs.push([Math.round(a), Math.round(b) + (i < n - 1 ? 0 : 0), Math.round(sy(f, (a + b) / 2))]); } });
+    // 只保留左半邊的地圖（維多利亞港、弓箭手村）：右半邊的地面、繩子拿掉，地圖寬度砍半
+    var CUT = { lith: 0.5, henesys: 0.5 }[id], cutX = CUT ? Math.round(D.w * CUT) : 0;
+    if (cutX) { segs = segs.filter(function (s) { return s[0] < cutX - 20; }).map(function (s) { return [s[0], Math.min(s[1], cutX), s[2]]; }); M.w = cutX; }
     function below(s) { var cx = (s[0] + s[1]) / 2; return segs.some(function (t) { return t !== s && cx >= t[0] && cx <= t[1] && t[2] > s[2] + 4; }); }
     M.ground = []; M.plat = []; segs.forEach(function (s) { (below(s) ? M.plat : M.ground).push(s); });
-    M.ropes = D.rope.map(function (r) { return [r[0], r[1], r[2], r[3] === 'ladder' ? 'ladder' : 'rope']; });
+    M.ropes = D.rope.filter(function (r) { return !cutX || r[0] < cutX - 10; }).map(function (r) { return [r[0], r[1], r[2], r[3] === 'ladder' ? 'ladder' : 'rope']; });
     // 出入口：兩端最低處附近的踏板
     function edge(dir) { var lo = D.h * 0.45, best = null;
       segs.forEach(function (s) { if (s[2] < lo && segs.some(function (t) { return t[2] >= lo; })) return; var x = dir < 0 ? s[0] + 40 : s[1] - 40; if (s[1] - s[0] < 60) return; if (!best || (dir < 0 ? x < best[0] : x > best[0])) best = [x, s[2]]; });
@@ -53,10 +60,16 @@
       // 菇菇王的家（原著 100000005）：原著出口通往豬的公園 II（遊戲沒有），改回弓箭手村
       if (id === 'mush') L.portals.forEach(function (p) { if (p[0] === 'out00') M.portals.push({ id: 'out00', x: p[4], y: p[5], to: 'henesys', tp: 'mushin' }); });
       M.spawns = L.mobs.filter(function (x) { return MOBID[x[0]]; }).map(function (x) { return [MOBID[x[0]], x[1], x[2]]; });
+      // 怪物密集度：弓箭手村狩獵場 I 的第二層 3 倍、第三層 5 倍（由下往上數；同一個位置左右錯開多放幾隻）
+      var DENS = { hg1: { 1042: 3, 802: 5 } }[id];
+      if (DENS) { var add = []; M.spawns.forEach(function (sp) { var k = DENS[sp[2]] || 1; for (var j = 1; j < k; j++) add.push([sp[0], sp[1] + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 22, sp[2]]); }); M.spawns = M.spawns.concat(add); }
       if (M.pq) { var g = L.npcs.filter(function (n) { return n[0] === (M.pq === 6 ? 9020002 : 9020001); })[0]; if (g) M.npcs = [['pqguide', g[1], g[2]]]; }
       M.safe = 0; }
     // 原著 NPC（mw-ms-npc.js）：放到該城鎮，高度對到下方最近的踏板
-    ((MW.MSNPC || {})[id] || []).forEach(function (n) { if (M.npcs.some(function (q) { return q[0] === n[0]; })) return; var y = n[2], best = null;
+    // 原著計程車（Regular Cab）：位置照原著換算；維多利亞港原著在東半邊（已砍掉），移到左半邊。司機圖要用 mw_dl5 下載，沒圖就先不放
+    var TX = { lith: ['o1002007', 2900, 959], henesys: ['o1012000', 717, 812], ellinia: ['o1032000', 1331, 4510], kerning: ['o1052016', 4296, 1595] }[id];
+    if (TX && MW.MWA_npcOk(TX[0]) && !(MW.MSNPC[id] || []).some(function (q) { return q[0] === TX[0]; })) MW.MSNPC[id] = (MW.MSNPC[id] || []).concat([TX]);
+    ((MW.MSNPC || {})[id] || []).forEach(function (n) { if (M.npcs.some(function (q) { return q[0] === n[0]; })) return; if (!MW.MWA_npcOk(n[0])) return; var y = n[2], best = null;
       segs.forEach(function (s) { if (n[1] >= s[0] && n[1] <= s[1] && s[2] >= y - 40 && (!best || s[2] < best)) best = s[2]; }); M.npcs.push([n[0], n[1], best != null ? best : y]); });
     // 弓箭手村：往狩獵場 I 的傳送點（原著在村子西邊；放在西邊出口旁）
     if (id === 'henesys' && MW.MAPS.hg1 && !M.portals.some(function (p) { return p.to === 'hg1'; })) { var w0 = M.portals[0]; M.portals.push({ id: 'west00', x: w0.x + 160, y: w0.y, to: 'hg1', tp: 'east00' }); }
@@ -70,6 +83,11 @@
       if (M && M.ms && MS.data[M.ms] && MS.data[M.ms].life && !M.pq) (M.spawns || []).forEach(function (s, i) { G.spawnT[i] = G.t; });   // 原著狩獵地圖：進地圖時怪物已經在
       return r; }
     G.enterMap = function (id, portal) { var M = MW.MAPS[id]; if (M && M.ms && !MS.data[M.ms]) { G.sys && G.sys('地圖載入中…'); MS.load(M.ms).then(function () { if (MS.data[M.ms]) go(id, portal); }); return; } return go(id, portal); }; }, 50);
+  // 原著：怪物在整條相連的平台上走動（不是只在一小塊踏板上）；相連且高低差小的踏板合併成活動範圍
+  var hook3 = setInterval(function () { var G = MW.G; if (!G || !G.spawnMob) return; clearInterval(hook3); var s0 = G.spawnMob;
+    G.spawnMob = function () { var m = s0.apply(this, arguments); if (!m || !G.map || !G.map.ms) return m; var x0 = m.x0 - 15, x1 = m.x1 + 15, y = m.y, go = true;
+      while (go) { go = false; G.segs.forEach(function (s) { if (Math.abs(s.y - y) <= 6) { if (s.x1 >= x0 - 2 && s.x0 < x0) { x0 = s.x0; go = true; } if (s.x0 <= x1 + 2 && s.x1 > x1) { x1 = s.x1; go = true; } } }); }
+      m.x0 = x0 + 15; m.x1 = x1 - 15; return m; }; }, 50);
   // 原著的牆：走路時不能穿過牆
   var hook2 = setInterval(function () { var G = MW.G; if (!G || !G.update) return; clearInterval(hook2); var u0 = G.update;
     G.update = function (dt) { var P = G.pl, ox = P.x; u0.apply(this, arguments); var M = G.map, D = M && M.ms && MS.data[M.ms]; if (!D || !P || P.rope || P.x === ox) return;
