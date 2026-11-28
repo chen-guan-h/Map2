@@ -83,16 +83,17 @@ MW.ITEMS = {
 };
 MW.SLOTS = [['weapon', '武器'], ['hat', '帽子'], ['top', '上衣'], ['bottom', '下衣'], ['shoes', '鞋子'], ['gloves', '手套']];
 MW.TABS = [['equip', '裝備'], ['use', '消耗'], ['setup', '裝飾'], ['etc', '其他'], ['cash', '特殊']];
-// 掉寶表：[道具, 機率(百分比), 數量下限, 上限]；meso=[下限, 上限]
+// 掉寶表：[道具, 機率(百分比), 數量下限, 上限]；meso=[下限, 上限]、mesoP＝掉楓幣機率(百分比)
+//   原著怪物的機率、數量、楓幣照 HeavenMS 原著掉寶表；原著物品沒有圖示，先對應到遊戲裡已有的道具
 MW.DROPS = {
-  spore: { meso: [3, 9], items: [['goo', 40, 1, 1], ['potR', 6, 1, 1], ['potB', 4, 1, 1], ['scW60', 0.4, 1, 1]] },
-  stump: { meso: [4, 11], items: [['fur', 40, 1, 1], ['potR', 7, 1, 2], ['potB', 4, 1, 1], ['scW60', 0.5, 1, 1]] },
-  frog: { meso: [2, 6], items: [['frogLeg', 40, 1, 1], ['potR', 6, 1, 1], ['hCap', 0.8, 1, 1], ['scH60', 0.4, 1, 1]] },
-  opossum: { meso: [3, 8], items: [['fur', 40, 1, 1], ['potR', 6, 1, 1], ['potB', 3, 1, 1], ['sShoes', 0.8, 1, 1], ['scW60', 0.4, 1, 1]] },
-  slimeG: { meso: [5, 12], items: [['goo', 45, 1, 1], ['potR', 7, 1, 2], ['potB', 4, 1, 1], ['wSword', 0.8, 1, 1], ['scW60', 0.5, 1, 1], ['scW100', 0.3, 1, 1]] },
-  slimeB: { meso: [8, 18], items: [['goo', 50, 1, 2], ['potO', 5, 1, 1], ['potB', 5, 1, 1], ['hBand', 0.6, 1, 1], ['tVest', 0.6, 1, 1], ['scW10', 0.3, 1, 1], ['scH60', 0.5, 1, 1]] },
-  slimeR: { meso: [12, 26], items: [['goo', 55, 1, 2], ['potO', 6, 1, 1], ['potB', 6, 1, 1], ['sBoots', 0.6, 1, 1], ['gGlove', 0.6, 1, 1], ['scD30', 0.3, 1, 1], ['scChaos', 0.15, 1, 1], ['scWhite', 0.1, 1, 1]] },
-  slimeP: { meso: [300, 600], items: [['crown', 100, 1, 1], ['potW', 60, 3, 5], ['scW10', 30, 1, 1], ['scChaos', 15, 1, 1], ['scWhite', 10, 1, 1], ['wBlade', 10, 1, 1], ['wStaff', 10, 1, 1], ['wBow', 10, 1, 1], ['wClaw', 10, 1, 1], ['wKnuckle', 10, 1, 1]] }
+  spore: { meso: [8, 12], mesoP: 40.0, items: [['goo', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['bPants', 0.24, 1, 1], ['hBand', 0.15, 1, 1]] },
+  stump: { meso: [12, 18], mesoP: 40.0, items: [['fur', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['sBoots', 0.15, 1, 1], ['gGlove', 0.1, 1, 1], ['wBow', 0.05, 1, 1], ['bPants', 0.08, 1, 1], ['tShirt', 0.07, 1, 1], ['wKnuckle', 0.07, 1, 1]] },
+  frog: { meso: [4, 6], mesoP: 40.0, items: [['frogLeg', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['scH60', 0.03, 1, 1], ['hCap', 0.15, 1, 1], ['wSword', 0.07, 1, 1], ['tShirt', 0.07, 1, 1], ['tVest', 0.07, 1, 1]] },
+  opossum: { meso: [8, 12], mesoP: 40.0, items: [['fur', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['tVest', 0.16, 1, 1], ['bPants', 0.16, 1, 1], ['tShirt', 0.15, 1, 1]] },
+  slimeG: { meso: [12, 18], mesoP: 40.0, items: [['goo', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['wBlade', 0.07, 1, 1], ['wStaff', 0.07, 1, 1], ['gGlove', 0.1, 1, 1], ['sBoots', 0.08, 1, 1], ['bPants', 0.15, 1, 1], ['tVest', 0.07, 1, 1], ['wSword', 0.07, 1, 1], ['sShoes', 0.07, 1, 1], ['tShirt', 0.07, 1, 1]] },
+  slimeB: { meso: [16, 24], mesoP: 40.0, items: [['goo', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['sBoots', 0.24, 1, 1], ['hBand', 0.15, 1, 1], ['gGlove', 0.1, 1, 1], ['tVest', 0.07, 1, 1], ['scH60', 0.075, 1, 1]] },
+  slimeR: { meso: [28, 42], mesoP: 40.0, items: [['goo', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['scW10', 0.03, 1, 1], ['potB', 2.0, 1, 1], ['tVest', 0.31, 1, 1], ['bPants', 0.31, 1, 1], ['wBow', 0.17, 1, 1], ['hBand', 0.45, 1, 1], ['wBlade', 0.21, 1, 1], ['potO', 2.0, 1, 1], ['sBoots', 0.08, 1, 1], ['wKnuckle', 0.05, 1, 1], ['scW60', 0.075, 1, 1], ['wStaff', 0.07, 1, 1]] },
+  slimeP: { meso: [800, 1196], mesoP: 40.0, items: [['goo', 60.0, 1, 1], ['scH60', 0.9, 1, 1], ['wStaff', 4.7, 1, 1], ['scW10', 0.3, 1, 1]] }
 };
 MW.SHOPS = {
   general: { n: '雜貨商人 莉莉', items: ['potR', 'potO', 'potB', 'potW', 'wSword', 'tShirt', 'bPants', 'sShoes'] },

@@ -58,7 +58,7 @@
   // 擊倒怪物、到訪地圖
   Q.onKill = function (type) { var S = st(), ch = false; Object.keys(S).forEach(function (id) { var s = S[id], D = Q.LIST[id]; if (!D || s.st !== 'on' || !D.goal.kill || !D.goal.kill[type]) return; s.k[type] = (s.k[type] || 0) + 1; if (s.k[type] <= D.goal.kill[type]) { ch = true; G().sys('「' + D.n + '」' + MW.MOBS[type].n + ' ' + s.k[type] + '/' + D.goal.kill[type], 'exp'); } }); if (ch) G().save(); };
   // 組隊任務關卡：一進地圖怪物就全部出現（原著關卡開始時怪物已在場上）
-  function pqSpawnNow(mid) { var M = MW.MAPS[mid], g = G(); if (!M || !M.pq || !M.spawns) return; M.spawns.forEach(function (s, i) { if (g.spawnT[i] == null) g.spawnT[i] = g.t; }); }
+  function pqSpawnNow(mid) { var M = MW.MAPS[mid], g = G(); if (!M || !M.pq || !M.spawns) return; M.spawns.forEach(function (s, i) { g.spawnT[i] = g.t; }); }   // 進關卡時全部立刻出現（不等重生秒數）
   Q.onMap = function (mid) { pqSpawnNow(mid); var S = st(); Object.keys(S).forEach(function (id) { var s = S[id], D = Q.LIST[id]; if (D && s.st === 'on' && D.goal.visit && D.goal.visit.indexOf(mid) >= 0 && !(s.v || {})[mid]) { (s.v = s.v || {})[mid] = 1; G().sys('「' + D.n + '」到訪 ' + MW.MAPS[mid].n, 'exp'); } }); };
   // NPC 頭上的任務記號：! 可接、… 進行中、? 可交
   Q.mark = function (npc) { var r = ''; Object.keys(Q.LIST).forEach(function (id) { if (Q.LIST[id].npc !== npc) return; var s = Q.state(id); if (s === 'on' && prog(id).ok) r = '?'; else if (!r && canTake(id)) r = '!'; else if (!r && s === 'on') r = '…'; }); if (npc === 'pqguide' && !r) r = '!'; return r; };
@@ -111,12 +111,21 @@
   MW.MAPS.pq5 = { n: '組隊任務・第 5 關', w: 2000, h: 1000, back: 'forest', pq: 5, spawnAt: [120, 860], ground: [[0, 2000, 860]], plat: [[500, 900, 700], [1100, 1500, 700]],
     ropes: [[600, 700, 860, 'rope'], [1400, 700, 860, 'rope']], portals: [], npcs: [['pqguide', 200, 860]], deco: [['skulls', 1800, 860, 3]],
     spawns: [['pqKing', 1300, 860], ['pqEye', 700, 700], ['pqEye', 1300, 700], ['pqEye', 1000, 860], ['pqNecki', 500, 860], ['pqNecki', 800, 860], ['pqNecki', 1100, 860], ['pqNecki', 1500, 860], ['pqNecki', 1700, 860], ['pqNecki', 1200, 700]] };   // 原著：小青蛇 6、詛咒之眼 3、超級綠水靈 1
+  // 獎勵關（原著 103000805：刺菇菇 24、綠菇菇 12，每 15 秒重生；可隨時找嚮導離開，組隊任務時間到就結束）
+  var BX = [250, 380, 520, 660, 800, 940, 1080, 1220, 1360, 1500, 1640, 1780, 1920, 2050];
+  MW.MAPS.pq6 = { n: '組隊任務・獎勵關', w: 2200, h: 1000, back: 'forest', pq: 6, spawnAt: [120, 860], ground: [[0, 2200, 860]], plat: [[400, 1000, 700], [1200, 1800, 700], [700, 1500, 540]],
+    ropes: [[500, 700, 860, 'rope'], [1700, 700, 860, 'rope'], [800, 540, 700, 'ladder'], [1400, 540, 700, 'ladder']], portals: [], npcs: [['pqguide', 200, 860]], deco: [['tree', 60, 860, 3], ['pine', 2150, 860, 3]],
+    spawns: BX.map(function (x) { return ['pqHorny', x, 860]; }).concat([450, 600, 750, 900, 1250, 1400, 1550, 1700, 750, 900, 1050, 1200, 1350, 1450].slice(0, 10).map(function (x, i) { return ['pqHorny', x, i < 4 ? 700 : i < 8 ? 700 : 540]; }))
+      .concat([300, 600, 900, 1150, 1450, 1750, 2000, 500, 850, 1300, 1600, 1000].map(function (x, i) { return ['slimeR', x, i < 7 ? 860 : i < 11 ? 700 : 540]; })) };
   // 原著組隊任務怪物（HeavenMS Mob.wz 數值）；原著圖附件裡沒有，暫用遊戲現有的圖
   MW.MOBS.pqLig = { n: '鱷魚', id: 9300001, lv: 32, hp: 1000, exp: 120, atk: 110, def: 90, speed: 60, ai: 'walk', art: 'ms_redsnail', resp: 10 };
   MW.MOBS.pqNecki = { n: '小青蛇', id: 9300000, lv: 21, hp: 320, exp: 240, atk: 100, def: 60, speed: 110, ai: 'walk', art: 'frog', resp: 99999 };
   MW.MOBS.pqEye = { n: '詛咒之眼', id: 9300002, lv: 35, hp: 2000, exp: 280, atk: 120, def: 90, speed: 85, ai: 'walk', art: 'slimeR', resp: 99999 };
   MW.MOBS.pqKing = { n: '超級綠水靈', id: 9300003, lv: 40, hp: 8000, exp: 800, atk: 130, def: 160, speed: 80, ai: 'walk', art: 'slimeP', resp: 99999, boss: 1 };
   MW.DROPS.pqLig = { meso: [0, 0], items: [['pqCoupon', 100, 1, 1]] };
+  // 刺菇菇（原著 2110200 數值；原著圖附件裡沒有，暫用菇菇仔的原著圖）；掉寶照原著機率，物品對應遊戲現有道具
+  MW.MOBS.pqHorny = { n: '刺菇菇', id: 2110200, lv: 22, hp: 300, exp: 35, atk: 90, def: 30, speed: 80, ai: 'walk', art: 'ms_mush', resp: 15 };
+  MW.DROPS.pqHorny = { meso: [36, 54], mesoP: 40, items: [['goo', 60, 1, 1], ['potO', 2, 1, 1], ['potB', 2, 1, 1], ['hBand', 0.44, 1, 1], ['tVest', 0.3, 1, 1], ['bPants', 0.31, 1, 1], ['wBow', 0.19, 1, 1], ['gGlove', 0.1, 1, 1], ['sBoots', 0.08, 1, 1], ['wBlade', 0.07, 1, 1], ['wStaff', 0.07, 1, 1], ['scW60', 0.075, 1, 1], ['scW10', 0.03, 1, 1]] };
   MW.NPCS.pqguide = { n: '組隊任務嚮導 露娜', art: 'q_king', f: -1, look: { g: 'f', skin: 0, hair: '31050', face: '21002', cap: '1007047', top: '1057013', shoes: '1077000', h: 1, w: 1 }, say: ['我負責組隊任務。'] };
   // 原著嚮導在墮落城市（地圖載入後放在出生點旁）
   if (MW.MAPS.kerning && !MW.MAPS.kerning.npcs.some(function (n) { return n[0] === 'pqguide'; })) MW.MAPS.kerning.npcs.push(['pqguide', 700, 1449]);
@@ -144,8 +153,11 @@
   function next(s) { stageExp(s - 1); pq.st = s; pqSend({ k: 'go', st: s, t0: pq.t0, n: pq.n }); enterPq(s); }
   // 原著獎勵：從卷軸、耳環、帽子、藥水、礦石等抽一樣；這裡換成遊戲裡有的道具
   var REW = [['scW60', 1], ['scH60', 1], ['scW10', 1], ['potW', 80], ['potR', 80], ['potO', 80], ['potB', 50], ['hCap', 1], ['hBand', 1], ['gGlove', 1]];
+  function pqReward() { stageExp(5); var R = REW[Math.floor(Math.random() * REW.length)], it = G().mkItem(R[0]); if (MW.ITEMS[R[0]].type !== 'equip') it.q = R[1]; G().addItem(it); G().announce('組隊任務完成！獎勵：' + MW.ITEMS[R[0]].n + '×' + R[1]); }
+  // 原著：第 5 關過關 → 每人領獎勵 → 進獎勵關（時間沿用組隊任務剩下的時間）
+  function pqBonus() { if (!pq) return; pqReward(); take2('pqCoupon', 999); take2('pqPass', 999); pq.st = 6; G().enterMap('pq6'); setTimeout(function () { G().announce('獎勵關：在時間內盡量狩獵，可以隨時找嚮導離開'); }, 1500); G().save(); }
   function pqEnd(msg, reward) {
-    if (reward) { stageExp(5); var R = REW[Math.floor(Math.random() * REW.length)], it = G().mkItem(R[0]); if (MW.ITEMS[R[0]].type !== 'equip') it.q = R[1]; G().addItem(it); G().announce('組隊任務完成！獎勵：' + MW.ITEMS[R[0]].n + '×' + R[1]); }
+    if (reward) pqReward();
     else if (msg) G().announce(msg);
     take2('pqCoupon', 999); take2('pqPass', 999); pq = null; if (/^pq/.test(G().mapId)) G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); G().save();
   }
@@ -153,12 +165,13 @@
     if (!Q.party || (d.k !== 'pass' && from !== Q.party.ldr)) return;
     if (d.k === 'go') { if (pq && d.st > pq.st) stageExp(pq.st); pq = { st: d.st, t0: d.t0, n: d.n }; if (d.st === 1) { take2('pqCoupon', 999); take2('pqPass', 999); } enterPq(d.st); }
     else if (d.k === 'end') pqEnd(d.msg, d.rew);
+    else if (d.k === 'bonus') pqBonus();
     else if (d.k === 'pass' && isLdr() && pq) { pq.pass++; G().sys('隊員交來通行證（' + pq.pass + '/' + (pq.n - 1) + '）', 'exp'); }
     else if (d.k === 'info') G().sys(d.msg, 'exp');
   }
   function pqHtml() {
     var m = G().mapId, H = '<div class="det" style="margin:6px 0">';
-    if (!/^pq/.test(m)) return H + '<b>組隊任務</b><br>' + PQ_MIN + '～' + PQ_MAX + ' 人、每人 ' + PQ_LV[0] + '～' + PQ_LV[1] + ' 級，限時 30 分鐘，共 5 關。<br>第 1 關：打鱷魚收集通行券，答對問題換通行證。<br>第 2 關：繩子 4 條選 3。第 3 關：平台 5 個選 3。第 4 關：木桶 6 個選 3。<br>第 5 關：擊倒超級綠水靈。<br>' + (Q.party ? (isLdr() ? '<button class="btn" data-q="pqstart">報名（隊長）</button>' : '<small>請隊長報名</small>') : '<small>要先在「組隊」視窗組隊</small>') + '</div>';
+    if (!/^pq/.test(m)) return H + '<b>組隊任務</b><br>' + PQ_MIN + '～' + PQ_MAX + ' 人、每人 ' + PQ_LV[0] + '～' + PQ_LV[1] + ' 級，限時 30 分鐘，共 5 關。<br>第 1 關：打鱷魚收集通行券，答對問題換通行證。<br>第 2 關：繩子 4 條選 3。第 3 關：平台 5 個選 3。第 4 關：木桶 6 個選 3。<br>第 5 關：擊倒超級綠水靈。過關後領獎勵，進入獎勵關。<br>' + (Q.party ? (isLdr() ? '<button class="btn" data-q="pqstart">報名（隊長）</button>' : '<small>請隊長報名</small>') : '<small>要先在「組隊」視窗組隊</small>') + '</div>';
     if (!pq) return H + '目前沒有進行中的組隊任務。<br><button class="btn g" data-q="pqout">離開</button></div>';
     var left = Math.max(0, PQ_TIME - Math.floor((Date.now() - pq.t0) / 1000));
     H += '<b>第 ' + pq.st + ' 關</b>　剩餘 ' + Math.floor(left / 60) + ' 分 ' + (left % 60) + ' 秒<br>';
@@ -169,6 +182,7 @@
       var what = { 2: ['4 條繩子', '抓住繩子（爬到半空）'], 3: ['5 個平台', '站上平台'], 4: ['6 個木桶', '站上木桶'] }[pq.st];
       H += '這裡有' + what[0] + '，其中 3 個是正確的。隊員分別' + what[1] + '，隊長再來問我。<br>' + (isLdr() ? '<button class="btn" data-q="pqcheck">檢查密碼</button>' : '');
     } else if (m === 'pq5') H += '擊倒超級綠水靈就完成了！';
+    else if (m === 'pq6') return H + '這裡是獎勵關，盡量狩獵吧！時間到會自動送你回墮落城市。<br><button class="btn g" data-q="pqout">離開獎勵關</button></div>';
     return H + '<br><button class="btn g" data-q="pqout">放棄並離開</button></div>';
   }
   function qHtml() { var me = G().me, qi = me.pqQ != null ? me.pqQ : (me.pqQ = Math.floor(Math.random() * QS.length)); if (count('pqPass')) return '你已經拿到通行證，已通知隊長。'; return '問題：' + QS[qi][0] + '<br>請帶著和答案一樣數量的通行券來。（你有 ' + count('pqCoupon') + ' 張）<br><button class="btn" data-q="pq1ans">回答</button>'; }
@@ -184,7 +198,7 @@
   function act(a, id) {
     if (a === 'take') take(id); else if (a === 'fin') finish(id);
     else if (a === 'pqstart') pqStart();
-    else if (a === 'pqout') { if (isLdr() && pq) { pqSend({ k: 'end', msg: '隊長放棄了組隊任務' }); pqEnd('放棄了組隊任務'); } else { take2('pqCoupon', 999); take2('pqPass', 999); pq = null; G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); } }
+    else if (a === 'pqout') { if (G().mapId === 'pq6') { pq = null; G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); G().save(); } else if (isLdr() && pq) { pqSend({ k: 'end', msg: '隊長放棄了組隊任務' }); pqEnd('放棄了組隊任務'); } else { take2('pqCoupon', 999); take2('pqPass', 999); pq = null; G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); } }
     else if (a === 'pq1ans') { var me = G().me, qi = me.pqQ || 0; if (count('pqCoupon') === QS[qi][1]) { take2('pqCoupon', 999); me.pqQ = null; if (isLdr()) { pq.pass = pq.n; G().sys('答對了！', 'exp'); } else { G().addItem(G().mkItem('pqPass')); NET().send('pq', { k: 'pass' }, Q.party.ldr); G().sys('答對了！得到通行證，已通知隊長', 'exp'); } } else G().sys('數量不對，要剛好和答案一樣多的通行券'); }
     else if (a === 'pqnext' && isLdr() && pq && pq.st === 1) next(2);
     else if (a === 'pqcheck' && isLdr() && pq && AREAS[pq.st]) check();
@@ -192,10 +206,10 @@
   }
   // 第 5 關：超級綠水靈被擊倒 → 隊長發獎勵；時間到 → 全隊離開
   setInterval(function () { var g = G(); if (!g || !g.me || !pq) return;
-    if ((Date.now() - pq.t0) / 1000 > PQ_TIME) { if (isLdr()) pqSend({ k: 'end', msg: '時間到，組隊任務失敗' }); pqEnd('時間到，組隊任務失敗'); return; }
+    if ((Date.now() - pq.t0) / 1000 > PQ_TIME) { var tm = pq.st === 6 ? '獎勵關時間到，回到墮落城市' : '時間到，組隊任務失敗'; if (isLdr()) pqSend({ k: 'end', msg: tm }); pqEnd(tm); return; }
     var king = Object.keys(g.mobs).filter(function (k) { return g.mobs[k].type === 'pqKing'; });
     if (g.mapId === 'pq5' && king.length) pq.boss = 1;
-    if (isLdr() && g.mapId === 'pq5' && pq.boss && !king.some(function (k) { return !g.mobs[k].dead; })) { pqSend({ k: 'end', rew: 1 }); pqEnd(null, 1); } }, 1000);
+    if (isLdr() && g.mapId === 'pq5' && pq.boss && !king.some(function (k) { return !g.mobs[k].dead; })) { pqSend({ k: 'bonus' }); pqBonus(); } }, 1000);
   // ---------- 視窗：任務、組隊 ----------
   function winHtml(w) {
     var me = G().me, H = '';

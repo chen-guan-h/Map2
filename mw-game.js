@@ -254,7 +254,7 @@
     // 掉寶（擁有者＝傷害最高的人，15 秒內只有他能撿）
     var T = MW.DROPS[m.type]; if (!T) { delete G.mobs[m.id]; return; }
     var items = [], R = G.rates;
-    if (Math.random() < 0.8) items.push({ meso: Math.round((T.meso[0] + Math.random() * (T.meso[1] - T.meso[0])) * R.meso) });
+    if (Math.random() * 100 < (T.mesoP || 80)) items.push({ meso: Math.round((T.meso[0] + Math.random() * (T.meso[1] - T.meso[0])) * R.meso) });
     T.items.forEach(function (d) { if (Math.random() * 100 < d[1] * R.drop) { var it = G.mkItem(d[0], true); if (MW.ITEMS[d[0]].type !== 'equip') it.q = d[2] + Math.floor(Math.random() * (d[3] - d[2] + 1)); items.push({ item: it }); } });
     var adds = items.map(function (x, i) { var id = 'd' + (NET.me || 'x').slice(0, 4) + (++mobSeq); var dr = { id: id, x: m.x + (i - (items.length - 1) / 2) * 28, y: m.y, owner: top, t0: G.t, meso: x.meso, item: x.item, pop: 0 }; G.drops[id] = dr; return dr; });
     if (adds.length) NET.send('dr', { m: G.mapId, add: adds.map(function (d) { return { id: d.id, x: d.x, y: d.y, owner: d.owner, meso: d.meso, item: d.item }; }) });
