@@ -51,7 +51,38 @@
     k28183: { n: '嚴格的修行 3', npc: 'o9201121', o: 28183, need: { job: ['arcane'] }, goal: { kill: { stump: 30 } }, rew: { exp: 600 },
       say: ['魔法師也要鍛鍊實戰。', '去打倒 30 隻木妖。'], done: '魔力控制得不錯。' },
     k28184: { n: '嚴格的修行 4', npc: 'o9201121', o: 28184, need: { job: ['arcane'] }, goal: { item: { o4000003: 20 } }, rew: { exp: 600 },
-      say: ['帶 20 根樹枝回來。'], done: '修行完成！' }
+      say: ['帶 20 根樹枝回來。'], done: '修行完成！' },
+    // 原著任務（第二批：勇士之部落、各職業一轉後的訓練；條件、目標、獎勵照 Quest.wz，名稱與對話是我寫的中文）
+    k2082: { n: '木妖的恐怖傳說', npc: 'o1022007', o: 2082, need: { lv: 10 }, goal: { kill: { stump: 50 } }, rew: { exp: 300 },
+      say: ['村子外面的木妖越來越多，晚上還會發出怪聲。', '幫我打倒 50 隻木妖好嗎？'], done: '這下可以安心睡覺了。' },
+    k2122: { n: '曼吉與秘密組織', npc: 'o1022002', o: 2122, need: { lv: 18 }, goal: { kill: { darkaxe: 10 } }, rew: { exp: 1400 },
+      say: ['……你想知道我們的事？', '先去西部岩山打倒 10 隻黑斧木妖，證明你的實力。'], done: '還不錯，我記住你了。' },
+    k28280: { n: '【討伐】掃蕩蝸牛', npc: 'o1022007', o: 28280, need: { job: ['sword', 'arcane', 'ranger', 'shade', 'brawler'] }, goal: { kill: { opossum: 10, slimeG: 10 } }, rew: { exp: 800 },
+      say: ['蝸牛把田裡的菜都吃光了。', '幫我打倒藍寶、紅寶各 10 隻。'], done: '田裡總算安靜了，謝謝！' },
+    k2128: { n: '初心劍士的訓練 1', npc: 'o1022000', o: 2128, need: { job: ['sword'] }, goal: { kill: { stump: 20 } }, rew: { exp: 590, items: [['potR', 30], ['potB', 30]] },
+      say: ['成為劍士只是開始。', '先去打倒 20 隻木妖。'], done: '很好，繼續保持。' },
+    k2129: { n: '初心劍士的訓練 2', npc: 'o1022000', o: 2129, need: { job: ['sword'], pre: 'k2128' }, goal: { kill: { stump: 50 } }, rew: { exp: 610, items: [['potO', 30], ['potB', 30]] },
+      say: ['這次要打倒 50 隻木妖。'], done: '力量漸漸跟上了。' },
+    k2130: { n: '初心劍士的訓練 3', npc: 'o1022000', o: 2130, need: { job: ['sword'], pre: 'k2129' }, goal: { kill: { stump: 80 } }, rew: { exp: 645, items: [['potW', 30], ['potB', 50]] },
+      say: ['耐力也很重要，打倒 80 隻木妖。'], done: '不錯的耐力。' },
+    k2131: { n: '初心劍士的最後訓練', npc: 'o1022000', o: 2131, need: { job: ['sword'], pre: 'k2130' }, goal: { kill: { darkstump: 15 } }, rew: { exp: 840, items: [['potW', 50], ['potB', 50]] },
+      say: ['最後的訓練：打倒 15 隻黑木妖。'], done: '你已經是合格的劍士了。' },
+    k28162: { n: '拜見訓練教官', npc: 'o1022000', end: 'o9201119', o: 28162, need: { job: ['sword'], pre: 'k2131' }, goal: {}, rew: { exp: 200 },
+      say: ['村裡有位叫「沉默之狼」的教官，去找他吧。'], done: '……你就是新來的？' },
+    k28163: { n: '進階訓練 1', npc: 'o9201119', o: 28163, need: { job: ['sword'], pre: 'k28162' }, goal: { kill: { darkstump: 30 } }, rew: { exp: 1200 },
+      say: ['……打倒 30 隻黑木妖再來。'], done: '……還可以。' },
+    k2140: { n: '初心盜賊的訓練 1', npc: 'o1052001', o: 2140, need: { job: ['shade'] }, goal: { kill: { stump: 20 } }, rew: { exp: 590, items: [['potR', 30], ['potB', 30]] },
+      say: ['盜賊靠的是速度和準度。', '先去打倒 20 隻木妖。'], done: '動作還算俐落。' },
+    k2141: { n: '初心盜賊的訓練 2', npc: 'o1052001', o: 2141, need: { job: ['shade'], pre: 'k2140' }, goal: { kill: { stump: 50 } }, rew: { exp: 610, items: [['potO', 30], ['potB', 30]] },
+      say: ['這次打倒 50 隻木妖。'], done: '越來越快了。' },
+    k2142: { n: '初心盜賊的訓練 3', npc: 'o1052001', o: 2142, need: { job: ['shade'], pre: 'k2141' }, goal: { kill: { stump: 80 } }, rew: { exp: 645, items: [['potW', 30], ['potB', 50]] },
+      say: ['打倒 80 隻木妖，訓練就告一段落。'], done: '你已經是合格的盜賊了。' },
+    k2193: { n: '初心海盜的訓練 1', npc: 'o1090000', o: 2193, need: { job: ['brawler'] }, goal: { kill: { pig: 11 } }, rew: { exp: 590, items: [['potR', 30], ['potB', 30]] },
+      say: ['海盜要先學會實戰。', '去打倒 11 隻肥肥。'], done: '拳頭有力！' },
+    k2194: { n: '初心海盜的訓練 2', npc: 'o1090000', o: 2194, need: { job: ['brawler'], pre: 'k2193' }, goal: { kill: { pig: 26 } }, rew: { exp: 610, items: [['potO', 30], ['potB', 30]] },
+      say: ['這次打倒 26 隻肥肥。'], done: '進步很快。' },
+    k2195: { n: '初心海盜的訓練 3', npc: 'o1090000', o: 2195, need: { job: ['brawler'], pre: 'k2194' }, goal: { kill: { pig: 43 } }, rew: { exp: 645, items: [['potW', 30], ['potB', 50]] },
+      say: ['最後打倒 43 隻肥肥。'], done: '你已經是合格的海盜了。' }
   };
   function st() { var me = G().me; return me.quests || (me.quests = {}); }
   Q.state = function (id) { var s = st()[id]; return s ? s.st : null; };
@@ -65,7 +96,7 @@
   function rewTxt(R) { var L = []; if (R.exp) L.push('經驗 ' + R.exp * Q.EXP_K); if (R.meso) L.push('楓幣 ' + R.meso); (R.items || []).forEach(function (x) { L.push(MW.ITEMS[x[0]].n + '×' + x[1]); }); return L.join('、'); }
   function take(id) { if (!canTake(id)) return; st()[id] = { st: 'on', k: {}, v: {} }; var D = Q.LIST[id]; if (D.goal.visit && D.goal.visit.indexOf(G().mapId) >= 0) st()[id].v[G().mapId] = 1; G().sys('接受任務「' + D.n + '」', 'exp'); G().snd && G().snd('ok'); G().save(); }
   function finish(id) {
-    var D = Q.LIST[id], S = st()[id]; if (!S || S.st !== 'on' || !prog(id).ok) return; var me = G().me;
+    var D = Q.LIST[id], S = st()[id]; if (!S || S.st !== 'on' || !prog(id).ok) return; var me = G().me; if (D.done) G().sys((MW.NPCS[D.end || D.npc] || {}).n + '：' + D.done);
     Object.keys(D.goal.item || {}).forEach(function (it) { take2(it, D.goal.item[it]); });
     S.st = 'done'; if (D.rew.meso) me.meso = (me.meso || 0) + D.rew.meso; (D.rew.items || []).forEach(function (x) { var it = G().mkItem(x[0]); if (MW.ITEMS[x[0]].type !== 'equip') it.q = x[1]; G().addItem(it); });
     if (D.rew.exp) G().gainExp(D.rew.exp * Q.EXP_K / (G().rates ? G().rates.exp : 1), false);   // 任務經驗 10 倍
@@ -78,13 +109,13 @@
   function pqSpawnNow(mid) { var M = MW.MAPS[mid], g = G(); if (!M || !M.pq || !M.spawns) return; M.spawns.forEach(function (s, i) { g.spawnT[i] = g.t; }); }   // 進關卡時全部立刻出現（不等重生秒數）
   Q.onMap = function (mid) { pqSpawnNow(mid); var S = st(); Object.keys(S).forEach(function (id) { var s = S[id], D = Q.LIST[id]; if (D && s.st === 'on' && D.goal.visit && D.goal.visit.indexOf(mid) >= 0 && !(s.v || {})[mid]) { (s.v = s.v || {})[mid] = 1; G().sys('「' + D.n + '」到訪 ' + MW.MAPS[mid].n, 'exp'); } }); };
   // NPC 頭上的任務記號：! 可接、… 進行中、? 可交
-  Q.mark = function (npc) { var r = ''; Object.keys(Q.LIST).forEach(function (id) { if (Q.LIST[id].npc !== npc) return; var s = Q.state(id); if (s === 'on' && prog(id).ok) r = '?'; else if (!r && canTake(id)) r = '!'; else if (!r && s === 'on') r = '…'; }); if (npc === 'pqguide' && !r) r = '!'; return r; };
+  Q.mark = function (npc) { var r = ''; Object.keys(Q.LIST).forEach(function (id) { var D = Q.LIST[id], s = Q.state(id), fin = (D.end || D.npc) === npc; if (s === 'on' && fin && prog(id).ok) r = '?'; else if (!r && D.npc === npc && canTake(id)) r = '!'; else if (!r && s === 'on' && fin) r = '…'; }); if (npc === 'pqguide' && !r) r = '!'; return r; };
   // NPC 對話裡的任務按鈕
   Q.npcHtml = function (npc) {
     var H = '';
-    Object.keys(Q.LIST).forEach(function (id) { var D = Q.LIST[id], s = Q.state(id); if (D.npc !== npc) return;
-      if (s === 'on') { var p = prog(id); H += '<div class="det" style="margin:6px 0"><b>【進行中】' + esc(D.n) + '</b><br>' + esc(p.txt) + (p.ok ? '<br><button class="btn" data-q="fin" data-id="' + id + '">完成任務</button>' : '') + '</div>'; }
-      else if (canTake(id)) H += '<div class="det" style="margin:6px 0"><b>【可接】' + esc(D.n) + '</b><br>' + D.say.map(esc).join('<br>') + '<br><small>獎勵：' + esc(rewTxt(D.rew)) + '</small><br><button class="btn" data-q="take" data-id="' + id + '">接受任務</button></div>';
+    Object.keys(Q.LIST).forEach(function (id) { var D = Q.LIST[id], s = Q.state(id); if (D.npc !== npc && D.end !== npc) return;   // 原著有些任務找另一位 NPC 完成（end）
+      if (s === 'on' && (D.end || D.npc) === npc) { var p = prog(id); H += '<div class="det" style="margin:6px 0"><b>【進行中】' + esc(D.n) + '</b><br>' + esc(p.txt) + (p.ok ? '<br><button class="btn" data-q="fin" data-id="' + id + '">完成任務</button>' : '') + '</div>'; }
+      else if (D.npc === npc && canTake(id)) H += '<div class="det" style="margin:6px 0"><b>【可接】' + esc(D.n) + '</b><br>' + D.say.map(esc).join('<br>') + '<br><small>獎勵：' + esc(rewTxt(D.rew)) + '</small><br><button class="btn" data-q="take" data-id="' + id + '">接受任務</button></div>';
     });
     if (npc === 'pqguide') H += pqHtml();
     return H;
@@ -245,7 +276,7 @@
     var me = G().me, H = '';
     if (w === 'quest') {
       var on = Object.keys(Q.LIST).filter(function (id) { return Q.state(id) === 'on'; }), can = Object.keys(Q.LIST).filter(canTake), dn = Object.keys(Q.LIST).filter(function (id) { return Q.state(id) === 'done'; });
-      H += '<b style="color:#ffd84a">進行中（' + on.length + '）</b>' + on.map(function (id) { var D = Q.LIST[id], p = prog(id); return '<div class="det" style="margin:4px 0"><b>' + esc(D.n) + '</b>' + (p.ok ? ' <span style="color:#7f7">可完成（找 ' + esc(MW.NPCS[D.npc].n) + '）</span>' : '') + '<br><small>' + esc(p.txt) + '</small></div>'; }).join('');
+      H += '<b style="color:#ffd84a">進行中（' + on.length + '）</b>' + on.map(function (id) { var D = Q.LIST[id], p = prog(id); return '<div class="det" style="margin:4px 0"><b>' + esc(D.n) + '</b>' + (p.ok ? ' <span style="color:#7f7">可完成（找 ' + esc(MW.NPCS[D.end || D.npc].n) + '）</span>' : '') + '<br><small>' + esc(p.txt) + '</small></div>'; }).join('');
       H += '<b style="color:#b8f0ff">可接（' + can.length + '）</b>' + can.map(function (id) { var D = Q.LIST[id]; return '<div class="det" style="margin:4px 0">' + esc(D.n) + '　<small>找 ' + esc(MW.NPCS[D.npc].n) + '</small></div>'; }).join('');
       H += '<b style="color:#aaa">已完成（' + dn.length + '／' + Object.keys(Q.LIST).length + '）</b><div class="det" style="margin:4px 0"><small>' + dn.map(function (id) { return esc(Q.LIST[id].n); }).join('、') + '</small></div>';
       return win('任務', H);
