@@ -14,7 +14,7 @@
     return loading[b];
   }
   C.load = function () { return bun('c0'); };
-  C.need = function (id) { return C.load().then(function () { var x = C.idx && C.idx[id]; return x ? bun(x[3]) : null; }); };
+  C.need = function (id) { if (MW.AV && MW.AV.isFx && MW.AV.isFx(id)) return MW.AV.needId(id); return C.load().then(function () { var x = C.idx && C.idx[id]; return x ? bun(x[3]) : null; }); };
   var IM = {};
   function img(k) { var i = IM[k]; if (!i) { if (!S.img[k]) return null; i = IM[k] = new Image(); i.src = S.img[k]; } return i.complete && i.naturalWidth ? i : null; }
   var asked = {};
@@ -29,16 +29,18 @@
   }
   function drawSeq(c, seq, t, x, y, face) { if (!seq || !seq.length) return null; var fp = frame(seq, t); drawF(c, fp[0], fp[1], x, y, face); return fp[0]; }
   // 選單分類
-  C.TABS = [['pet', '寵物'], ['peq', '寵物裝備'], ['chair', '椅子'], ['mount', '坐騎'], ['namering', '名牌戒指'], ['chatring', '聊天戒指'], ['medal', '勳章'], ['title', '稱號'], ['eff', '特效'], ['merch', '擺攤']];
-  C.list = function (k) { if (!C.idx) return []; var CO = { c: 0, r: 1, a: 2 }; return Object.keys(C.idx).filter(function (i) { return C.idx[i][0] === k; }).sort(function (a, b) { return (CO[C.idx[a][2]] - CO[C.idx[b][2]]) || (a < b ? -1 : 1); }); };
-  C.name = function (id) { var x = C.idx && C.idx[id]; return x ? x[1] + (x[2] === 'a' ? '（典藏）' : '') : ''; };
+  C.TABS = [['pet', '寵物'], ['peq', '寵物裝備'], ['chair', '椅子'], ['mount', '坐騎'], ['namering', '名牌戒指'], ['chatring', '聊天戒指'], ['medal', '勳章'], ['title', '稱號'], ['eff', '特效'], ['merch', '擺攤'], ['look', '華麗外觀']];
+  // 華麗外觀：特效較誇張的外觀裝備（mw-doll.js 的 AV.FX），從捏角色選單移過來
+  function lookSlot(id) { var AV = MW.AV, x = window.MW_MS.idx[id]; if (!x) return null; for (var sl in AV.SLOT) if (AV.SLOT[sl][0] === x[0]) return sl; return null; }
+  C.list = function (k) { if (k === 'look') { var g0 = (G().me || {}).g || 'm', IX = window.MW_MS.idx; return (MW.AV && MW.AV.FX || []).filter(function (i) { return IX[i] && (IX[i][2] === 'u' || IX[i][2] === g0); }); } if (!C.idx) return []; var CO = { c: 0, r: 1, a: 2 }; return Object.keys(C.idx).filter(function (i) { return C.idx[i][0] === k; }).sort(function (a, b) { return (CO[C.idx[a][2]] - CO[C.idx[b][2]]) || (a < b ? -1 : 1); }); };
+  C.name = function (id) { if (MW.AV && MW.AV.isFx && MW.AV.isFx(id)) return MW.AV.itemName(id); var x = C.idx && C.idx[id]; return x ? x[1] + (x[2] === 'a' ? '（典藏）' : '') : ''; };
   C.fix = function (cs) { cs = cs && typeof cs === 'object' ? cs : {}; var o = {}; ['chair', 'mount', 'namering', 'chatring', 'medal', 'title', 'eff', 'merch', 'peq'].forEach(function (k) { if (typeof cs[k] === 'string' && cs[k].length < 40) o[k] = cs[k]; }); if (cs.ride) o.ride = 1; if (cs.shop) o.shop = 1; return o; };
   // ---------- 寵物（原著寵物：type＝'ms:編號'） ----------
-  var PA = { stand: 'stand0', move: 'move', jump: 'jump', sit: 'rest0' };
+  var PA = { stand: 'stand0', move: 'move', jump: 'jump', sit: 'rest0', hang: 'hang' };
   C.isPet = function (type) { return typeof type === 'string' && type.indexOf('ms:') === 0; };
   C.drawPet = function (c, type, x, y, face, anim, t, peq) {
     var id = type.slice(3), d = get(id); if (!d) return true;
-    var sk = PA[anim] || 'stand0', seq = d.s[sk] || d.s.stand0 || d.s.stand1 || d.s[Object.keys(d.s)[0]];
+    var sk = PA[anim] || 'stand0', seq = d.s[sk] || (anim === 'hang' && d.s.jump) || d.s.stand0 || d.s.stand1 || d.s[Object.keys(d.s)[0]];
     drawSeq(c, seq, t, x, y + 1, face);
     var e = get(peq); if (e) { var es = e.s[id + '/' + sk] || e.s[id + '/stand0'] || e.s[id + '/stand1']; if (es) drawSeq(c, es, t, x, y + 1, face); }
     return true;
@@ -98,7 +100,7 @@
   };
   // ---------- 視窗 ----------
   var st = { tab: 'pet', i: 0 }, prevRaf = 0;
-  function cur(k) { var me = G().me, cs = me.cash || {}; return k === 'pet' ? (me.pet && C.isPet(me.pet.type) ? me.pet.type.slice(3) : '') : cs[k] || ''; }
+  function cur(k) { var me = G().me, cs = me.cash || {}; if (k === 'look') { var sl0 = lookSlot(C.list('look')[st.i]); return sl0 && me.look && MW.AV.isFx(me.look[sl0]) ? me.look[sl0] : ''; } return k === 'pet' ? (me.pet && C.isPet(me.pet.type) ? me.pet.type.slice(3) : '') : cs[k] || ''; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
   C.open = function () {
     var host = document.getElementById('winhost'); if (!host) return; MW.UI.st.win = 'cash';
@@ -111,24 +113,27 @@
     var H = '<div class="tabs">' + C.TABS.map(function (t) { return '<button data-cash="tab" data-t="' + t[0] + '" class="' + (st.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
     H += '<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><button class="btn g" data-cash="mv" data-d="-1">◀</button><b style="flex:1;text-align:center">' + esc(C.name(sel)) + '　<small style="opacity:.6">' + (L.indexOf(sel) + 1) + '/' + L.length + '</small></b><button class="btn g" data-cash="mv" data-d="1">▶</button></div>';
     H += '<div style="display:flex;gap:10px;align-items:center"><canvas id="cashpv" width="220" height="150" style="background:radial-gradient(#9fd3ff,#5f9ed8);border-radius:8px;max-width:50%"></canvas><div style="flex:1;font-size:12px;line-height:1.6">' + esc((C.idx[sel] || [])[4] || '') + '<br>目前：' + esc(cv ? C.name(cv) : '無') + '</div></div><div style="margin-top:6px">';
-    var acts = { pet: [['use', '帶這隻寵物'], ['back', '換回原本寵物']], peq: [['use', '戴上'], ['off', '拿下']], chair: [['sit', '坐這張椅子'], ['off', '不用椅子']], mount: [['ride', '騎乘'], ['off', '下來']], namering: [['use', '戴上'], ['off', '拿下']], chatring: [['use', '戴上'], ['off', '拿下']], medal: [['use', '戴上'], ['off', '拿下']], title: [['use', '使用'], ['off', '取消']], eff: [['use', '開啟'], ['off', '關閉']], merch: [['shop', '擺攤'], ['off', '收攤']] }[st.tab];
+    var acts = { pet: [['use', '帶這隻寵物'], ['back', '換回原本寵物']], peq: [['use', '戴上'], ['off', '拿下']], chair: [['sit', '坐這張椅子'], ['off', '不用椅子']], mount: [['ride', '騎乘'], ['off', '下來']], namering: [['use', '戴上'], ['off', '拿下']], chatring: [['use', '戴上'], ['off', '拿下']], medal: [['use', '戴上'], ['off', '拿下']], title: [['use', '使用'], ['off', '取消']], eff: [['use', '開啟'], ['off', '關閉']], merch: [['shop', '擺攤'], ['off', '收攤']], look: [['wear', '穿上'], ['unwear', '脫下']] }[st.tab];
     H += acts.map(function (a) { return '<button class="btn" data-cash="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div><div class="det" style="margin-top:6px;font-size:11px;opacity:.75">原著英文名稱；名牌與聊天框是用原著的樣本圖拉伸。坐椅子：選好後按「坐這張椅子」，移動就會站起來。</div>';
     b.innerHTML = H; C.need(sel); preview(sel);
   }
   function preview(id) {
     cancelAnimationFrame(prevRaf); var t0 = performance.now();
     (function loop() { var cv = document.getElementById('cashpv'); if (!cv) return; var x = cv.getContext('2d'), t = (performance.now() - t0) / 1000, d = C.d[id]; x.clearRect(0, 0, cv.width, cv.height);
-      if (d) { var k = st.tab, me = G().me;
+      if (st.tab === 'look' && MW.AV) { var me0 = G().me, L0 = {}, sl1 = lookSlot(id); for (var q0 in me0.look) L0[q0] = me0.look[q0]; if (sl1) L0[sl1] = id; MW.AV.preview(x.canvas, L0, me0.g, t); }
+      else if (d) { var k = st.tab, me = G().me;
         if (k === 'pet') drawSeq(x, d.s.move || d.s.stand0, t, 110, 120, 1);
         else if (k === 'peq') { var pid = me.pet && C.isPet(me.pet.type) ? me.pet.type.slice(3) : Object.keys(d.s)[0].split('/')[0], ps = C.d[pid]; if (ps) drawSeq(x, ps.s.stand0, t, 110, 120, 1); else C.need(pid); drawSeq(x, d.s[pid + '/stand0'] || d.s[Object.keys(d.s)[0]], t, 110, 120, 1); }
         else if (k === 'chair' || k === 'merch') Object.keys(d.s).forEach(function (q) { drawSeq(x, d.s[q], t, 110, 115, 1); });
         else if (k === 'mount') { var sq = d.s.stand1 || d.s[Object.keys(d.s)[0]], f = sq && sq[0], sc = f && img(f[0]) ? Math.min(1, 140 / img(f[0]).height, 210 / img(f[0]).width) : 1; x.save(); x.translate(110, 140); x.scale(sc, sc); drawSeq(x, sq, t, 0, 0, 1); x.restore(); }
         else if (k === 'eff') Object.keys(d.s).forEach(function (q) { drawSeq(x, d.s[q], t, 110, 100, 1); });
+        else if (k === 'look') {}
         else if (d.sm) { var im = img(d.sm[0]); if (im) { var s = Math.min(2, 200 / im.width); x.drawImage(im, 110 - im.width * s / 2, 75 - im.height * s / 2, im.width * s, im.height * s); } }
       } prevRaf = requestAnimationFrame(loop); })();
   }
   function act(a) {
     var me = G().me, L = C.list(st.tab), id = L[st.i] || L[0]; me.cash = me.cash || {};
+    if (a === 'wear' || a === 'unwear') { var sl = lookSlot(id); if (sl && me.look) { me.look[sl] = a === 'wear' ? id : (MW.AV.defLook(me.g)[sl] || ''); MW.AV.need(me.look); } G().save(); paint(); return; }
     if (a === 'off') { delete me.cash[st.tab]; if (st.tab === 'mount') delete me.cash.ride; if (st.tab === 'merch') delete me.cash.shop; }
     else if (st.tab === 'pet') { if (me.pet) { if (!C.isPet(me.pet.type)) me.pet.orig = me.pet.type; me.pet.type = a === 'back' ? (me.pet.orig || 'fox') : 'ms:' + id; } }
     else if (a === 'sit') { me.cash.chair = id; C.need(id); var P = G().pl; if (P.seg && !P.rope && !P.dead) { P.sit = true; P.vx = 0; } MW.UI.close(); }

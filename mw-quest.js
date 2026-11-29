@@ -6,7 +6,7 @@
 //   所有對話文字為本遊戲自寫；只沿用原著的流程設計
 // ==========================================================================
 (function () {
-  var MW = window.MW, Q = MW.QUEST = { EXP_K: 10 };   // 任務、組隊任務的經驗倍率
+  var MW = window.MW, Q = MW.QUEST = { EXP_K: 3 };   // 任務、組隊任務的經驗倍率
   function G() { return MW.G; } function NET() { return MW.NET; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // ---------- 道具（組隊任務用） ----------

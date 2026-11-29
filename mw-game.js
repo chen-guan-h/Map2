@@ -331,6 +331,10 @@
     var me = G.me, C = me.pet, Q = G.pet, P = G.pl; Q.t += dt; if (!C || P.dead) return;
     G.petLootT = (G.petLootT || 0) - dt;
     if (C.loot && G.petLootT <= 0) { G.petLootT = 0.25; var best = null, bd = 1e9; Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; if (!G.canPick(d)) return; var dist = Math.hypot(d.x - P.x, (d.y - P.y) * 1.3); if (dist <= C.range && dist < bd) { bd = dist; best = d; } }); Q.tgt = best ? best.id : null; }
+    // 原著：主人爬繩子／梯子時，寵物也掛在同一條繩子上，跟在主人下面
+    if (P.rope) { Q.tgt = null; Q.x = P.rope.x; Q.y = Math.min(P.rope.y1, P.y + 32); Q.vx = Q.vy = 0; Q.seg = null; Q.onRope = 1; Q.anim = 'hang'; Q.stuck = 0; }
+    else {
+    if (Q.onRope) { Q.onRope = 0; var g0 = G.groundBelow(Q.x, Q.y - 2); if (g0 && Math.abs(g0.y - Q.y) < 8) { Q.y = g0.y; Q.seg = g0; } }
     var tg = Q.tgt && G.drops[Q.tgt], tx = tg ? tg.x : P.x - P.face * 45, ty = tg ? tg.y : P.y;
     if (tg && Math.abs(Q.x - tg.x) < 22 && Math.abs(Q.y - tg.y) < 30) { G.pickDrop(tg); Q.tgt = null; }
     var dx = tx - Q.x, far = Math.hypot(dx, ty - Q.y);
@@ -347,6 +351,7 @@
     if (!Q.seg) { Q.vy = Math.min(MAXFALL, Q.vy + GRAV * dt); Q.y += Q.vy * dt; if (Q.vy > 0) { G.segs.forEach(function (s) { if (s === Q.drop) return; if (Q.x >= s.x0 && Q.x <= s.x1 && py <= s.y + 0.5 && Q.y >= s.y && (!Q.seg || s.y < Q.seg.y)) Q.seg = s; }); if (Q.seg) { Q.y = Q.seg.y; Q.vy = 0; } } if (Q.y > G.map.h + 200) { Q.stuck = 9; } }
     Q.anim = !Q.seg ? 'jump' : Math.abs(Q.vx) > 5 ? 'move' : (P.sit || P.prone ? 'sit' : 'stand');
     if (Math.abs(dx) > 30 || Math.abs(ty - Q.y) > 40) Q.stuck += dt; else Q.stuck = 0;
+    }
     // 自動吃藥
     G.potT = (G.potT || 0) - dt;
     if (G.potT <= 0) { G.potT = 0.5; [['hp', G.hpMax()], ['mp', G.mpMax()]].forEach(function (x) { var c = C[x[0]]; if (c && c.on && c.id && me[x[0]] / x[1] * 100 < c.th && MW.UI && MW.UI.useItemId) MW.UI.useItemId(c.id, true); }); }

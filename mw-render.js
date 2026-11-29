@@ -162,7 +162,7 @@
   function drawPet(c, type, x, y, face, anim, t, name, peq) {
     if (MW.CASH && MW.CASH.isPet(type)) { MW.CASH.drawPet(c, type, x, y, face, anim, t, peq); petName(c, name, x, y); return; }
     var art = A.pets && A.pets[(MW.PETS[type] || {}).art || type], I = G.img.pet && G.img.pet[(MW.PETS[type] || {}).art || type]; if (!art || !I) return;
-    if (!I[anim]) anim = 'stand'; var fp = (MW.PETS[type] || {}).fps || [6, 12], n = art.anims[anim].n, fi = anim === 'jump' ? (n > 1 ? 1 : 0) : Math.floor(t * (anim === 'move' ? fp[1] : fp[0])) % n, sc = art.scale;
+    if (!I[anim]) anim = anim === 'hang' && I.jump ? 'jump' : 'stand'; var fp = (MW.PETS[type] || {}).fps || [6, 12], n = art.anims[anim].n, fi = anim === 'jump' ? (n > 1 ? 1 : 0) : Math.floor(t * (anim === 'move' ? fp[1] : fp[0])) % n, sc = art.scale;
     c.save(); c.translate(x, y + 1); c.scale(face || 1, 1); c.imageSmoothingEnabled = !!art.smooth; c.drawImage(I[anim], fi * art.w, 0, art.w, art.h, -art.w * sc / 2, -art.h * sc, art.w * sc, art.h * sc); c.restore(); c.imageSmoothingEnabled = true;
     petName(c, name, x, y);
   }

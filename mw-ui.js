@@ -318,6 +318,10 @@
     } else if (w === 'eq') {
       H = MW.SLOTS.map(function (s) { var it = me.eq[s[0]]; return '<div class="row"><div style="width:44px;color:#b8c8e6">' + s[1] + '</div>' + (it ? '<img src="' + ICON.url(it.id) + '"><div class="f">' + esc(G.itemName(it)) + '<br><small>' + stline(it.s) + '　可衝 ' + (it.upg || 0) + '</small></div><button class="btn g" data-a="unequip" data-s="' + s[0] + '">脫下</button>' : '<div class="f" style="opacity:.5">（空）</div>') + '</div>'; }).join('');
       H = win('裝備', H);
+    } else if (w === 'gift') {
+      var J4 = MW.JOBS[me.job] || {}, WL = Object.keys(MW.ITEMS).filter(function (k) { var D4 = MW.ITEMS[k], rq = D4.req || {}; return D4.slot === 'weapon' && (rq.lv || 0) >= 8 && (rq.lv || 0) <= 10 && (rq.job === me.job || (!rq.job && D4.wt === J4.wt)); });
+      H = me.giftPend ? '<div class="say">轉職禮物：武器攻擊卷軸 10% ×30，再選一種 10 等以下的武器送你 10 把。</div>' + WL.map(function (k) { var D4 = MW.ITEMS[k]; return '<button class="btn" data-a="gift" data-id="' + k + '">' + D4.n + '（Lv.' + ((D4.req || {}).lv || 0) + '，攻擊 ' + (D4.s.watk || 0) + (D4.s.matk ? '、魔攻 ' + D4.s.matk : '') + '）×10</button>'; }).join('') : '禮物已經領過了。';
+      H = win('轉職禮物', H + '<button class="btn g" data-a="close">之後再領</button>');
     } else if (w === 'stat' && MW.UI2 && MW.UI2.bg_stat) {
       // 原著能力值（CHARACTER STAT）：NAME、CLASS、GUILD、FAME、DAMAGE、HP、MP、AP、STR、DEX、INT、LUK（數值位置照原著）
       var r2 = G.atkRange(G.job().magic ? { magic: 1 } : null), V = [[esc(me.name), 32], [G.job().n, 50], ['-', 68], ['0', 86], [Math.round(r2[0]) + ' ~ ' + Math.round(r2[1]), 104], [me.hp + ' / ' + G.hpMax(), 122], [me.mp + ' / ' + G.mpMax(), 140]], T2 = '';
@@ -352,6 +356,7 @@
       if (N.shop) H += '<button class="btn" data-a="shop" data-s="' + N.shop + '">看看商品</button>';
       if (N.storage) H += '<button class="btn" data-a="storage">打開倉庫</button>';
       if (N.job) H += jobPanel(N);
+      if (N.job && me.giftPend) H += '<button class="btn" data-a="open" data-w="gift">領取轉職禮物</button>';
       if (N.taxi) { var TF = MW.TAXI[N.taxi] || {}; H += '<div class="say">計程車（原著：初心者車資打 1 折）</div>' + Object.keys(TF).map(function (to) { var fee = me.job === 'beginner' ? TF[to] / 10 : TF[to]; return '<button class="btn" data-a="taxi" data-to="' + to + '" data-fee="' + fee + '">' + MW.MAPS[to].n + '（' + fee + ' 葉幣）</button>'; }).join(''); }
       H += '<button class="btn g" data-a="close">離開</button>';
       H = win(N.n, H);
@@ -421,7 +426,7 @@
     var me = G.me, J = MW.JOBS[j], st = J.stat || ['str', 0]; if (me.job !== 'beginner' || me.lv < J.req || me[st[0]] < st[1]) return;
     function rnd(a) { return a[0] + Math.floor(Math.random() * (a[1] - a[0] + 1)); }   // 原著：轉職加 HP／MP（劍士 HP 200～250、法師 MP 100～150、其他 HP 100～150＋MP 25～50）、SP＋1
     me.job = j; me.sp += 1; me.hpMax += rnd(J.jobHp || [0, 0]); me.mpMax += rnd(J.jobMp || [0, 0]); me.hp = G.hpMax(); me.mp = G.mpMax();
-    var w = G.mkItem(JOB_WEAPON[j]); if (w) G.addItem(w);
+    var w = G.mkItem(JOB_WEAPON[j]); if (w) G.addItem(w); me.giftPend = 1; setTimeout(function () { UI.open('gift'); }, 600);
     G.fxAdd('levelup', G.pl.x, G.pl.y, 1, 0); G.snd('levelup'); G.announce('轉職成功！你現在是「' + J.n + '」'); G.sys('職業武器已放進背包，記得穿上'); NET.send('ch', { n: '系統', t: me.name + ' 轉職為「' + J.n + '」！', sys: 1 }); G.save();
   }
   // ---------- 卷軸（衝裝備） ----------
@@ -449,6 +454,8 @@
     var R = G.rates, me = G.me;
     var opt = function (o, sel) { return Object.keys(o).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(o[k].n) + '</option>'; }).join(''); };
     return '<div class="gm"><small style="opacity:.75">倍率會同步給同房間所有人（含之後進房的人）；其他功能只影響自己。召喚／清怪由該地圖的判定者執行。</small>' +
+      '<h4>傳送地圖</h4><select id="gmMap">' + opt(MW.MAPS, G.mapId) + '</select><button class="btn g" data-a="gmMap">傳送</button>' +
+      '<h4>各地圖配樂（只存在這支手機）</h4>' + (function () { var set = {}; try { set = JSON.parse(localStorage.getItem('mw_bgmset') || '{}'); } catch (e) {} return Object.keys(MW.MAPS).map(function (k) { var cur = set[k] || ''; return '<label style="display:block">' + esc(MW.MAPS[k].n) + ' <select data-bgm="' + k + '"><option value="">預設（' + (MW.bgmOf ? MW.bgmOf(k).replace(/^bgm-|\.mp3$/g, '') : '') + '）</option>' + (MW.BGMS || []).map(function (f) { return '<option value="' + f + '"' + (f === cur ? ' selected' : '') + '>' + f.replace(/^bgm-|\.mp3$/g, '') + '</option>'; }).join('') + '</select></label>'; }).join(''); })() +
       '<h4>遊戲倍率（最高 1000 倍）</h4><label>經驗 ×<input id="gmExp" type="number" step="1" min="0.1" max="1000" value="' + R.exp + '"></label><label>掉寶 ×<input id="gmDrop" readonly title="掉寶固定 100 倍" type="number" step="1" min="0" max="1000" value="' + R.drop + '"></label><label>葉幣 ×<input id="gmMeso" type="number" step="1" min="0" max="1000" value="' + R.meso + '"></label><br>' +
       '<button class="btn" data-a="gmRates">套用到全房間</button>' + [1, 10, 100, 1000].map(function (v) { return '<button class="btn g" data-a="gmPreset" data-v="' + v + '">全部 ×' + v + '</button>'; }).join('') +
       '<h4>角色</h4><label>等級 <input id="gmLv" type="number" min="1" max="200" value="' + me.lv + '"></label><button class="btn g" data-a="gmLv">設定</button>　<label>葉幣 <input id="gmMs" type="number" value="10000"></label><button class="btn g" data-a="gmMeso">給予</button><br>' +
@@ -456,7 +463,6 @@
       '<h4>道具</h4><select id="gmItem">' + opt(MW.ITEMS) + '</select> <label>數量 <input id="gmQ" type="number" min="1" value="1" style="width:56px"></label><button class="btn g" data-a="gmItem">給予</button>' +
       '<h4>開關</h4>' + [['god', '無敵'], ['oneHit', '一擊必殺'], ['show', '顯示網路資訊']].map(function (x) { return '<button class="btn ' + (G.gm[x[0]] ? '' : 'g') + '" data-a="gmTog" data-k="' + x[0] + '">' + x[1] + '：' + (G.gm[x[0]] ? '開' : '關') + '</button>'; }).join('') +
       '<label>移速加成 <select id="gmSpd">' + [0, 30, 60, 100].map(function (v) { return '<option' + (G.gm.speed === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select>%</label>' +
-      '<h4>地圖</h4><select id="gmMap">' + opt(MW.MAPS, G.mapId) + '</select><button class="btn g" data-a="gmMap">瞬移</button>' +
       '<h4>怪物</h4><select id="gmMob">' + opt(MW.MOBS) + '</select> <label>數量 <input id="gmMn" type="number" min="1" max="20" value="3" style="width:56px"></label><button class="btn g" data-a="gmSpawn">在身邊召喚</button><button class="btn r" data-a="gmClear">清除本圖怪物</button>' +
       '<h4>其他</h4><button class="btn g" data-a="gmBoss">頭目立刻出現</button><button class="btn r" data-a="gmLock">隱藏開發者按鈕</button></div>';
   }
@@ -480,6 +486,7 @@
   };
   // ---------- 點擊處理 ----------
   function onChange(e) { var t = e.target; if (t.id === 'gmSpd') { G.gm.speed = +t.value; }
+    if (t.getAttribute('data-bgm')) { var set = {}; try { set = JSON.parse(localStorage.getItem('mw_bgmset') || '{}'); } catch (e2) {} if (t.value) set[t.getAttribute('data-bgm')] = t.value; else delete set[t.getAttribute('data-bgm')]; try { localStorage.setItem('mw_bgmset', JSON.stringify(set)); } catch (e3) {} }
     if (t.getAttribute('data-c') === 'pet') { var f = t.getAttribute('data-f').split('.'), o = f.length > 1 ? G.me.pet[f[0]] : G.me.pet, v = t.value; o[f[f.length - 1]] = /^\d+$/.test(v) ? +v : v; G.save(); } }
   function slotsOf(t, id) { var L = []; (G.me.quick || []).forEach(function (x, i) { if (x && x.t === t && x.id === id) L.push(SLOT_LAB[i]); }); return L.length ? '<small style="color:#ffd84a">（' + L.join('、') + '）</small>' : ''; }
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
@@ -525,6 +532,7 @@
       case 'storage': S.storage = 1; S.win = 'storage'; break;
       case 'buy': { var bid = b.getAttribute('data-id'), bn = +b.getAttribute('data-n'), D = MW.ITEMS[bid], cost = D.price * bn; if (me.meso < cost) { G.sys('葉幣不足'); G.snd('fail'); return; } var it2 = G.mkItem(bid); if (D.type !== 'equip') it2.q = bn; if (G.addItem(it2)) { me.meso -= cost; G.sys('購買「' + D.n + '」×' + bn); G.snd('pick'); } break; }
       case 'job': doJob(b.getAttribute('data-j')); break;
+      case 'gift': { if (!me.giftPend) break; var gid = b.getAttribute('data-id'), ok = 0; for (var gi = 0; gi < 10; gi++) { var gw = G.mkItem(gid); if (gw && G.addItem(gw)) ok++; } var sc = G.mkItem('scW10'); sc.q = 30; G.addItem(sc); me.giftPend = 0; G.sys('已收到 ' + MW.ITEMS[gid].n + ' ×' + ok + '、武器攻擊卷軸 10% ×30' + (ok < 10 ? '（裝備欄滿了，少了 ' + (10 - ok) + ' 把）' : '')); G.save(); break; }
       case 'taxi': { var fee2 = +b.getAttribute('data-fee'); if (me.meso < fee2) { G.sys('葉幣不夠'); break; } me.meso -= fee2; UI.close(); G.enterMap(b.getAttribute('data-to')); G.sys('搭計程車到了' + MW.MAPS[b.getAttribute('data-to')].n); return; }
       case 'doScroll': doScroll(b.getAttribute('data-w'), b.getAttribute('data-k')); return;
       case 'sfx': G.sfx = G.sfx ? 0 : 1; lsSet('mw_sfx', G.sfx); break;

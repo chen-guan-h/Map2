@@ -24,7 +24,7 @@
   var loading = {};
   MS.load = function (id) {
     if (MS.data[id]) return Promise.resolve();
-    if (!loading[id]) loading[id] = new Promise(function (r) { var s = document.createElement('script'); s.src = 'mw-map-' + id + '.js?v=19'; s.onload = function () { r(); }; s.onerror = function () { delete loading[id]; r(); }; document.head.appendChild(s); })
+    if (!loading[id]) loading[id] = new Promise(function (r) { var s = document.createElement('script'); s.src = 'mw-map-' + id + '.js?v=20'; s.onload = function () { r(); }; s.onerror = function () { delete loading[id]; r(); }; document.head.appendChild(s); })
       .then(function () { var D = MS.data[id]; if (!D) return; Object.keys(MW.MAPS).forEach(function (k) { if (MW.MAPS[k].ms === id) build(k, D); }); var ks = Object.keys(D.img); return Promise.all(ks.map(function (k) { var i = img(D, k); return i.decode ? i.decode().catch(function () { }) : null; })); });
     return loading[id];
   };
@@ -39,7 +39,7 @@
       var dy = Math.abs(f[3] - f[1]), n = Math.max(1, Math.ceil(dy / 2)), w = (x1 - x0) / n;
       for (var i = 0; i < n; i++) { var a = x0 + i * w, b = x0 + (i + 1) * w; segs.push([Math.round(a), Math.round(b) + (i < n - 1 ? 0 : 0), Math.round(sy(f, (a + b) / 2))]); } });
     // 只保留左半邊的地圖（維多利亞港、弓箭手村）：右半邊的地面、繩子拿掉，地圖寬度砍半
-    var CUT = { lith: 0.5, henesys: 0.5 }[id], cutX = CUT ? Math.round(D.w * CUT) : 0;
+    var CUT = { lith: 0.5, henesys: 0.5, ellinia: 0.5, kerning: 0.5 }[id], cutX = CUT ? Math.round(D.w * CUT) : 0;
     if (cutX) { segs = segs.filter(function (s) { return s[0] < cutX - 20; }).map(function (s) { return [s[0], Math.min(s[1], cutX), s[2]]; }); M.w = cutX; }
     function below(s) { var cx = (s[0] + s[1]) / 2; return segs.some(function (t) { return t !== s && cx >= t[0] && cx <= t[1] && t[2] > s[2] + 4; }); }
     M.ground = []; M.plat = []; segs.forEach(function (s) { (below(s) ? M.plat : M.ground).push(s); });
@@ -67,7 +67,7 @@
       M.safe = 0; }
     // 原著 NPC（mw-ms-npc.js）：放到該城鎮，高度對到下方最近的踏板
     // 原著計程車（Regular Cab）：位置照原著換算；維多利亞港原著在東半邊（已砍掉），移到左半邊。司機圖要用 mw_dl5 下載，沒圖就先不放
-    var TX = { lith: ['o1002007', 2900, 959], henesys: ['o1012000', 717, 812], ellinia: ['o1032000', 1331, 4510], kerning: ['o1052016', 4296, 1595] }[id];
+    var TX = { lith: ['o1002007', 2900, 959], henesys: ['o1012000', 717, 812], ellinia: ['o1032000', 1331, 4510], kerning: ['o1052016', 2300, 1595] }[id];   // 墮落城市原著 4296 在砍掉的右半邊，移到左半邊
     if (TX && MW.MWA_npcOk(TX[0]) && !(MW.MSNPC[id] || []).some(function (q) { return q[0] === TX[0]; })) MW.MSNPC[id] = (MW.MSNPC[id] || []).concat([TX]);
     ((MW.MSNPC || {})[id] || []).forEach(function (n) { if (M.npcs.some(function (q) { return q[0] === n[0]; })) return; if (!MW.MWA_npcOk(n[0])) return; var y = n[2], best = null;
       segs.forEach(function (s) { if (n[1] >= s[0] && n[1] <= s[1] && s[2] >= y - 40 && (!best || s[2] < best)) best = s[2]; }); M.npcs.push([n[0], n[1], best != null ? best : y]); });

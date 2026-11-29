@@ -42,7 +42,9 @@
     var bgm = null, now = '', miss = {};
     // 原著：每張地圖有自己的音樂設定，同一首就不會重播（村莊和附近原野多半同一首）；原著音樂檔還沒放進來時，先用原本的音樂
     var ORIG = { town: 'bgm-florallife.mp3', field1: 'bgm-florallife.mp3', lith: 'bgm-abovethetreetops.mp3', henesys: 'bgm-florallife.mp3', ellinia: 'bgm-whenthemorningcomes.mp3', kerning: 'bgm-badguys.mp3' };
-    function want() { var w = want0(); var o = ORIG[g.mapId || '']; return o && !miss[o] ? o : w; }
+    MW.BGMS = ['bgm-florallife.mp3', 'bgm-abovethetreetops.mp3', 'bgm-whenthemorningcomes.mp3', 'bgm-badguys.mp3', 'bgm-cavabien.mp3', 'bgm-junglebook.mp3', 'bgm-sleepywood.mp3', 'bgm-1.mp3', 'bgm-2.mp3', 'bgm-3.mp3', 'bgm-4.mp3', 'bgm-title.mp3'];
+    MW.bgmOf = function (m) { var o = ORIG[m]; return o && !miss[o] ? o : (function () { var k = g.mapId; g.mapId = m; var r = want0(); g.mapId = k; return r; })(); };
+    function want() { var set = {}; try { set = JSON.parse(localStorage.getItem('mw_bgmset') || '{}'); } catch (e) {} if (set[g.mapId] && !miss[set[g.mapId]]) return set[g.mapId]; var w = want0(); var o = ORIG[g.mapId || '']; return o && !miss[o] ? o : w; }
     function want0() { var m = g.mapId || ''; if (MW.MAPS[m] && MW.MAPS[m].bgm) return MW.MAPS[m].bgm; if (/^pq/.test(m)) return 'bgm-4.mp3'; if (m === 'town') return 'bgm-1.mp3'; if (m === 'field1') return 'bgm-2.mp3'; if (MW.MAPS[m] && MW.MAPS[m].ms) return 'bgm-3.mp3'; return 'bgm-1.mp3'; }
     setInterval(function () { var w = g.sfx ? (g.me && g.mapId ? want() : 'bgm-title.mp3') : ''; if (w === now) return; now = w; if (bgm) { bgm.pause(); bgm = null; } if (!w) return; bgm = new Audio(w); bgm.onerror = function () { miss[w] = 1; now = ''; }; bgm.loop = true; bgm.volume = 0.35; bgm.play().catch(function () { now = ''; }); }, 700);
     X.gameIn = function () { if (g.sfx) try { new Audio('se-gamein.wav').play().catch(function () { }); } catch (e) { } };
