@@ -19,7 +19,7 @@
     var P = G.camFollow || G.pl, M = G.map, tx = P.x, ty = P.y - 60;   // 控制電腦隊員時鏡頭跟著它
     G.cam.x += (tx - G.cam.x) * Math.min(1, dt * 6); G.cam.y += (ty - G.cam.y) * Math.min(1, dt * 5);
     var hw = R.vw / 2, hh = R.vh / 2;
-    G.cam.x = M.w < R.vw ? M.w / 2 : Math.max(hw, Math.min(M.w - hw, G.cam.x)); G.cam.y = Math.max(hh - 200, Math.min(M.h - hh, G.cam.y));
+    G.cam.x = M.w < R.vw ? M.w / 2 : Math.max(hw, Math.min(M.w - hw, G.cam.x)); G.cam.y = Math.max(M.y0 ? M.y0 + hh : hh - 200, Math.min(M.h - hh, G.cam.y));   // 砍掉上半部的地圖：鏡頭不往上看
   }
   // ---------- 背景 ----------
   function drawBack(c) {

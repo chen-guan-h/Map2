@@ -13,11 +13,11 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var LV = 21, WALK = 125, JUMP = 555, GRAV = 2000, MAXFALL = 670, CLIMB = 110;
   // 21 級各職業（一轉後照主屬性配點、拿該職業 10 等武器的大約數值）
-  var JOB = { sword: { hp: 950, def: 45, atk: [95, 190], rng: 80, cd: 0.8, anim: 'slash', fx: 'slash', wp: 'wBlade' },
-    arcane: { hp: 420, def: 20, atk: [110, 200], rng: 300, cd: 0.9, anim: 'cast', fx: 'bolt', wp: 'wStaff' },
-    ranger: { hp: 560, def: 30, atk: [90, 175], rng: 380, cd: 0.7, anim: 'shoot', fx: 'arrow', wp: 'wBow' },
-    shade: { hp: 560, def: 30, atk: [85, 170], rng: 320, cd: 0.6, anim: 'throw', fx: 'star', wp: 'wClaw' },
-    brawler: { hp: 760, def: 40, atk: [95, 185], rng: 75, cd: 0.7, anim: 'punch', fx: 'slash', wp: 'wKnuckle' } };
+  var JOB = { sword: { hp: 950, def: 45, atk: [95, 190], rng: 80, cd: 0.8, anim: 'slash', fx: 'slash', wp: 'e1302007' },
+    arcane: { hp: 420, def: 20, atk: [110, 200], rng: 300, cd: 0.9, anim: 'cast', fx: 'bolt', wp: 'e1382000' },
+    ranger: { hp: 560, def: 30, atk: [90, 175], rng: 380, cd: 0.7, anim: 'shoot', fx: 'arrow', wp: 'e1452002' },
+    shade: { hp: 560, def: 30, atk: [85, 170], rng: 320, cd: 0.6, anim: 'throw', fx: 'star', wp: 'e1472000' },
+    brawler: { hp: 760, def: 40, atk: [95, 185], rng: 75, cd: 0.7, anim: 'punch', fx: 'slash', wp: 'e1482000' } };
   var MODE = { auto: '自主', wait: '待命', hunt: '自主打怪', follow: '跟隨護駕', spot: '站位' };
   var seq = 0;
   function isLdr() { var p = Q().party; return !p || p.ldr === me(); }

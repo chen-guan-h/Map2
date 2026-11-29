@@ -66,18 +66,24 @@
       var dy = Math.abs(f[3] - f[1]), n = Math.max(1, Math.ceil(dy / 2)), w = (x1 - x0) / n;
       for (var i = 0; i < n; i++) { var a = x0 + i * w, b = x0 + (i + 1) * w; segs.push([Math.round(a), Math.round(b) + (i < n - 1 ? 0 : 0), Math.round(sy(f, (a + b) / 2))]); } });
     // 只保留左半邊的地圖（維多利亞港、弓箭手村）：右半邊的地面、繩子拿掉，地圖寬度砍半
-    var CUT = { lith: 0.5, henesys: 0.5, ellinia: 0.5, kerning: 0.5, perion: 0.5 }[id], cutX = CUT ? Math.round(D.w * CUT) : 0;
+    var CUT = { lith: 0.5, henesys: 0.5, kerning: 0.5 }[id], cutX = CUT ? Math.round(D.w * CUT) : 0;
+    // 很高的地圖（魔法森林、勇士之部落）改砍高度：上半部的地面、繩子拿掉，只留下半部
+    var cutY = { ellinia: 2550, perion: 1300 }[id] || 0; M.y0 = cutY;
+    if (cutY) segs = segs.filter(function (s) { return s[2] >= cutY + 20; });
     if (cutX) { segs = segs.filter(function (s) { return s[0] < cutX - 20; }).map(function (s) { return [s[0], Math.min(s[1], cutX), s[2]]; }); M.w = cutX; }
     function below(s) { var cx = (s[0] + s[1]) / 2; return segs.some(function (t) { return t !== s && cx >= t[0] && cx <= t[1] && t[2] > s[2] + 4; }); }
     M.ground = []; M.plat = []; segs.forEach(function (s) { (below(s) ? M.plat : M.ground).push(s); });
-    M.ropes = D.rope.filter(function (r) { return !cutX || r[0] < cutX - 10; }).map(function (r) { return [r[0], r[1], r[2], r[3] === 'ladder' ? 'ladder' : 'rope']; });
+    M.ropes = D.rope.filter(function (r) { return (!cutX || r[0] < cutX - 10) && r[2] > cutY + 30; }).map(function (r) { return [r[0], Math.max(r[1], cutY + 20), r[2], r[3] === 'ladder' ? 'ladder' : 'rope']; });
     // 出入口：兩端最低處附近的踏板
-    function edge(dir) { var lo = D.h * 0.45, best = null;
+    function edge(dir) { var lo = cutY ? D.h - 600 : D.h * 0.45, best = null;
       segs.forEach(function (s) { if (s[2] < lo && segs.some(function (t) { return t[2] >= lo; })) return; var x = dir < 0 ? s[0] + 40 : s[1] - 40; if (s[1] - s[0] < 60) return; if (!best || (dir < 0 ? x < best[0] : x > best[0])) best = [x, s[2]]; });
       return best || [D.spawn[0], D.spawn[1]]; }
-    var W = edge(-1), E = edge(1); M.portals = [{ id: 'west', x: W[0], y: W[1], to: M.prev, tp: 'east' }];
+    var W = edge(-1), E = edge(1);
+    if (id === 'ellinia') { W = [90, 4856]; E = [2690, 4858]; }   // 魔法森林砍高度後：出入口放在最下層地面的兩端
+    M.portals = [{ id: 'west', x: W[0], y: W[1], to: M.prev, tp: 'east' }];
     if (M.next) M.portals.push({ id: 'east', x: E[0], y: E[1], to: M.next, tp: 'west' });
     M.spawnAt = [D.spawn[0], D.spawn[1]];
+    if (D.spawn[1] < cutY) { var sp0 = { perion: [990, 2474] }[id] || [W[0], W[1]]; M.spawnAt = sp0; }   // 原著出生點在砍掉的上半部
     if (D.bgm) M.bgm = 'bgm-' + D.bgm.split('/').pop().toLowerCase() + '.mp3';
     // 下載的原著地圖：傳送點、怪物、嚮導照原著位置
     if (D.life) { var L = D.life; M.sp = {};
@@ -92,8 +98,8 @@
       if (M.pq) { var g = L.npcs.filter(function (n) { return n[0] === (M.pq === 6 ? 9020002 : 9020001); })[0]; if (g) M.npcs = [['pqguide', g[1], g[2]]]; }
       M.safe = M.town ? 1 : 0; if (M.town) M.spawns = [];
       // 改接的通道：有原著傳送點就用原著位置，'西' 放在西邊出口
-      (LINK[id] || []).forEach(function (k) { var xy = M.sp[k[0]] || W; if (cutX && xy[0] > cutX - 40) xy = W; M.portals = M.portals.filter(function (p) { return p.id !== k[0]; }); M.portals.push({ id: k[0], x: xy[0], y: xy[1], to: k[1], tp: k[2] }); M.sp[k[0]] = [xy[0], xy[1]]; });
-      if (cutX) M.portals = M.portals.filter(function (p) { return p.x < cutX - 20; }); }
+      (LINK[id] || []).forEach(function (k) { var xy = M.sp[k[0]] || W; if ((cutX && xy[0] > cutX - 40) || xy[1] < cutY) xy = W; M.portals = M.portals.filter(function (p) { return p.id !== k[0]; }); M.portals.push({ id: k[0], x: xy[0], y: xy[1], to: k[1], tp: k[2] }); M.sp[k[0]] = [xy[0], xy[1]]; });
+      if (cutX) M.portals = M.portals.filter(function (p) { return p.x < cutX - 20; }); if (cutY) M.portals = M.portals.filter(function (p) { return p.y >= cutY; }); }
     // 原著 NPC（mw-ms-npc.js）：放到該城鎮，高度對到下方最近的踏板
     // 原著計程車（Regular Cab）：位置照原著換算；維多利亞港原著在東半邊（已砍掉），移到左半邊。司機圖要用 mw_dl5 下載，沒圖就先不放
     var TX = { lith: ['o1002007', 560, 1129], perion: ['o1022001', 990, 2474], henesys: ['o1012000', 717, 812], ellinia: ['o1032000', 1331, 4510], kerning: ['o1052016', 2300, 1595] }[id];   // 墮落城市原著 4296 在砍掉的右半邊，移到左半邊

@@ -266,9 +266,9 @@
   function itemDet(it, where) {
     var D = MW.ITEMS[it.id], h = '<b>' + esc(G.itemName(it)) + '</b>';
     if (D.type === 'equip') {
-      var me = G.me, req = D.req || {}, okLv = me.lv >= (req.lv || 0), okJob = !req.job || req.job === me.job;
+      var me = G.me, req = D.req || {}, okLv = me.lv >= (req.lv || 0), okJob = !req.job || req.job === me.job || (Array.isArray(req.job) && req.job.indexOf(me.job) >= 0);
       h += '<br>部位：' + (MW.SLOTS.filter(function (s) { return s[0] === D.slot; })[0] || ['', ''])[1] + (D.wt ? '　類型：' + { sword: '劍', staff: '法杖', bow: '弓', claw: '拳刃', knuckle: '指虎', any: '武器' }[D.wt] : '');
-      h += '<br><span class="' + (okLv ? '' : 'bad') + '">需求等級 ' + (req.lv || 0) + '</span>' + (req.job ? '　<span class="' + (okJob ? '' : 'bad') + '">需求職業 ' + MW.JOBS[req.job].n + '</span>' : '');
+      h += '<br><span class="' + (okLv ? '' : 'bad') + '">需求等級 ' + (req.lv || 0) + '</span>' + (req.job ? '　<span class="' + (okJob ? '' : 'bad') + '">需求職業 ' + [].concat(req.job).map(function (j) { return MW.JOBS[j].n; }).join('、') + '</span>' : '');
       h += '<br>' + (stline(it.s) || '無屬性') + '<br>可衝次數：' + (it.upg || 0) + (it.fail ? '　（失敗 ' + it.fail + ' 次）' : '');
     } else { if (D.d) h += '<br>' + esc(D.d); if (it.q > 1) h += '<br>數量：' + it.q; }
     if (D.price) h += '<br><span style="opacity:.7">賣價 ' + sellPrice(it.id) + ' 葉幣</span>';
@@ -319,7 +319,7 @@
       H = MW.SLOTS.map(function (s) { var it = me.eq[s[0]]; return '<div class="row"><div style="width:44px;color:#b8c8e6">' + s[1] + '</div>' + (it ? '<img src="' + ICON.url(it.id) + '"><div class="f">' + esc(G.itemName(it)) + '<br><small>' + stline(it.s) + '　可衝 ' + (it.upg || 0) + '</small></div><button class="btn g" data-a="unequip" data-s="' + s[0] + '">脫下</button>' : '<div class="f" style="opacity:.5">（空）</div>') + '</div>'; }).join('');
       H = win('裝備', H);
     } else if (w === 'gift') {
-      var J4 = MW.JOBS[me.job] || {}, WL = Object.keys(MW.ITEMS).filter(function (k) { var D4 = MW.ITEMS[k], rq = D4.req || {}; return D4.slot === 'weapon' && (rq.lv || 0) >= 8 && (rq.lv || 0) <= 10 && (rq.job === me.job || (!rq.job && D4.wt === J4.wt)); });
+      var J4 = MW.JOBS[me.job] || {}, WL = Object.keys(MW.ITEMS).filter(function (k) { var D4 = MW.ITEMS[k], rq = D4.req || {}; return D4.slot === 'weapon' && (rq.lv || 0) >= 8 && (rq.lv || 0) <= 10 && ([].concat(rq.job || []).indexOf(me.job) >= 0 || (!rq.job && D4.wt === J4.wt)); });
       H = me.giftPend ? '<div class="say">轉職禮物：武器攻擊卷軸 10% ×30，再選一種 10 等以下的武器送你 10 把。</div>' + WL.map(function (k) { var D4 = MW.ITEMS[k]; return '<button class="btn" data-a="gift" data-id="' + k + '">' + D4.n + '（Lv.' + ((D4.req || {}).lv || 0) + '，攻擊 ' + (D4.s.watk || 0) + (D4.s.matk ? '、魔攻 ' + D4.s.matk : '') + '）×10</button>'; }).join('') : '禮物已經領過了。';
       H = win('轉職禮物', H + '<button class="btn g" data-a="close">之後再領</button>');
     } else if (w === 'stat' && MW.UI2 && MW.UI2.bg_stat) {
@@ -547,8 +547,10 @@
   function equip(it, idx) {
     if (!it) return; var me = G.me, D = MW.ITEMS[it.id], req = D.req || {};
     if (me.lv < (req.lv || 0)) { G.sys('等級不足'); G.snd('fail'); return; }
-    if (req.job && req.job !== me.job) { G.sys('職業不符'); G.snd('fail'); return; }
+    if (req.job && [].concat(req.job).indexOf(me.job) < 0) { G.sys('職業不符'); G.snd('fail'); return; }
     var old = me.eq[D.slot]; me.inv.equip.splice(idx, 1); me.eq[D.slot] = it; if (old) me.inv.equip.splice(idx, 0, old);
+    // 原著：套服（長袍）佔上衣＋褲子，穿套服就脫褲子，穿褲子就脫套服
+    var off = D.set ? 'bottom' : (D.slot === 'bottom' && me.eq.top && (MW.ITEMS[me.eq.top.id] || {}).set ? 'top' : null); if (off && me.eq[off]) { if (me.inv.equip.length >= 48) { G.sys('背包滿了，無法換下' + (off === 'top' ? '套服' : '褲子')); } else { me.inv.equip.push(me.eq[off]); me.eq[off] = null; } }
     UI.st.sel = null; G.snd('click'); G.sys('穿上「' + G.itemName(it) + '」');
   }
   G.sfx = lsGet('mw_sfx') === '0' ? 0 : 1;
