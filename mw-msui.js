@@ -27,21 +27,22 @@
     x.strokeStyle = '#c9a36b'; x.lineWidth = 1; (M.ropes || []).forEach(function (r) { x.beginPath(); x.moveTo(r[0] * k, r[1] * k); x.lineTo(r[0] * k, r[2] * k); x.stroke(); });
     return (U.mini[key] = { img: c.toDataURL(), w: c.width, h: c.height, sx: k, sy: k }); }
   // 原著小地圖（只在原著地圖顯示；點一下縮小／放大）
-  var big = 1, FR = null;
+  var big = 0, FR = null;   // 預設縮小（手機畫面小，避免擋到按鍵）；點一下放大
   // 原著小地圖外框素材（mw-ms-ui2.js；沒有的話維持簡單外框）
   function frm() { var A = window.MW_UI2; if (!A) return null; if (!FR) { FR = {}; ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se'].forEach(function (k) { FR[k] = Object.assign(new Image(), { src: A['mm_' + k] }); }); }
     for (var k in FR) if (!FR[k].complete || !FR[k].naturalWidth) return null; return FR; }
   setInterval(function () {
     var G = MW.G, M = G && G.map, mi = document.getElementById('mapinfo'); if (!mi) return;
     var cv = document.getElementById('msmini'), I = M && (M.ms ? U.mini[M.ms] : schem(G.mapId, M));
-    if (!I) { if (cv) cv.style.display = 'none'; return; }
+    var chatOpen = (document.getElementById('chatin') || {}).style && document.getElementById('chatin').style.display === 'flex';
+    if (!I || chatOpen) { if (cv) cv.style.display = 'none'; return; }   // 打開聊天輸入時先藏起來，避免重疊
     if (!cv) { cv = document.createElement('canvas'); cv.id = 'msmini'; cv.onclick = function () { big = big ? 0 : 1; }; mi.parentNode.appendChild(cv); }
     cv.style.display = ''; cv.style.top = (mi.offsetTop + mi.offsetHeight + 4) + 'px';
     var im = I._im || (I._im = Object.assign(new Image(), { src: I.img })); if (!im.complete) return;
-    var k = Math.min(big ? 1 : 0.5, 200 / I.w, 150 / I.h), F = frm(), mw2 = Math.round(I.w * k), mh2 = Math.round(I.h * k);
+    var k = Math.min(big ? 1 : 0.5, big ? 200 / I.w : 120 / I.w, big ? 150 / I.h : 80 / I.h), F = frm(), mw2 = Math.round(I.w * k), mh2 = Math.round(I.h * k);
     // 原著小地圖外框（UIWindow2 MiniMap）：上方標題列 61、左右 9、下方 9；地圖畫在框裡
     var L = F ? 9 : 0, T = F ? 61 : 0, W = Math.max(mw2 + L * 2, F ? 140 : 0), H = mh2 + T + (F ? 9 : 0), ox = Math.round((W - mw2) / 2);
-    cv.width = W; cv.height = H; cv.className = F ? 'f' : '';
+    cv.width = W; cv.height = H; cv.className = F ? 'f' : ''; cv.style.width = Math.round(W * (big ? 0.85 : 0.65)) + 'px';
     var x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
     if (F) { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(L, T, W - L * 2, mh2); }
     x.drawImage(im, ox, T, mw2, mh2);

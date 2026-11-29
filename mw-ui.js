@@ -238,7 +238,7 @@
     $('hlv').textContent = 'Lv.' + me.lv; $('hnm').innerHTML = '<b>' + esc(me.name) + '</b><i>' + G.job().n + '</i>';
     setBar('hhp', me.hp, hm, 'HP'); setBar('hmp', me.mp, mm, 'MP');
     $('xp').firstChild.style.width = Math.min(100, me.exp / need * 100) + '%'; $('xp').lastChild.textContent = 'EXP ' + me.exp + ' / ' + need + ' (' + (me.exp / need * 100).toFixed(2) + '%)';
-    var rate = G.rates.exp !== 1 || G.rates.drop !== 1 || G.rates.meso !== 1 ? ' · 倍率 經驗×' + G.rates.exp + ' 掉寶×' + G.rates.drop : '';
+    var rate = G.rates.exp !== 1 || G.rates.drop !== 100 || G.rates.meso !== 1 ? ' · 倍率 經驗×' + G.rates.exp + ' 掉寶×' + G.rates.drop : '';
     $('mapinfo').innerHTML = '<b>' + esc(G.map.n) + '</b><br>' + esc(NET.ready ? NET.status + ' · ' + NET.count() + '/6 人' : NET.status) + esc(rate);
     var badge = function (id, v) { var b = $('mb_' + id); if (!b) return; var e = b.querySelector('em'); if (v && !e) { e = document.createElement('em'); b.appendChild(e); } if (e) { if (v) e.textContent = v; else e.remove(); } };
     badge('stat', me.ap || 0); badge('skill', me.sp || 0);
@@ -324,19 +324,23 @@
       V.forEach(function (v) { T2 += '<div class="msv" style="' + at(72, v[1], 120) + '">' + v[0] + '</div>'; });
       T2 += '<div class="msv ap" style="' + at(73, 181, 22) + '">' + me.ap + '</div>';
       ['str', 'dex', 'int', 'luk'].forEach(function (k, i) { var b2 = G.total(k) - me[k]; T2 += '<div class="msv" style="' + at(72, 210 + i * 18, 110) + '">' + me[k] + (b2 ? ' <span style="color:#3a8a1a">(+' + b2 + ')</span>' : '') + '</div>' + (me.ap > 0 ? '<button class="btn msup" data-a="ap" data-k="' + k + '" style="position:absolute;' + at(187, 208 + i * 18) + ';width:12px;height:12px"></button>' : ''); });
-      T2 += '<button class="msdet" data-a="statdet" style="' + at(132, 288) + '"></button>';
-      H = msWin('stat', 212, 318, 190, T2, S.statDet ? '<b>詳細能力值</b><br>防禦 ' + (G.total('def') + G.buff('pdd')) + '<br>命中 ' + Math.round(G.acc()) + '<br>爆擊率 ' + G.critRate() + '%<br>移動速度 ' + Math.round(G.speedK() * 100) + '%<br>跳躍力 ' + Math.round(G.jumpK() * 100) + '%' : '');
+      T2 += '<button class="msdet" data-a="statdet" style="' + at(132, 288) + '"></button>' + (me.ap > 0 ? '<button class="msauto" data-a="apauto" style="' + at(128, 162) + '"></button>' : '');
+      // 自動配點（原著 AUTO-ASSIGN）：轉職後全部加到主屬性；初心者先選要轉的職業，先補足轉職條件再加主屬性
+      var side2 = (S.statDet ? '<b>詳細能力值</b><br>防禦 ' + (G.total('def') + G.buff('pdd')) + '<br>命中 ' + Math.round(G.acc()) + '<br>爆擊率 ' + G.critRate() + '%<br>移動速度 ' + Math.round(G.speedK() * 100) + '%<br>跳躍力 ' + Math.round(G.jumpK() * 100) + '%<br>' : '') +
+        (S.autoPick && me.ap > 0 ? '<b>自動配點：要轉哪個職業？</b><br>' + ['sword', 'arcane', 'ranger', 'shade', 'brawler'].map(function (j) { return '<button class="btn" data-a="apauto2" data-j="' + j + '">' + MW.JOBS[j].n + '</button>'; }).join('') + '<br>' : '') +
+        '<button class="btn g" data-a="apreset">返還能力點數</button>';
+      H = msWin('stat', 212, 318, 190, T2, side2);
     } else if (w === 'stat') {
       var r = G.atkRange(G.job().magic ? { magic: 1 } : null);
       H = '<div class="row"><div class="f">名字</div><b>' + esc(me.name) + '</b></div><div class="row"><div class="f">職業</div>' + G.job().n + '</div><div class="row"><div class="f">等級</div>' + me.lv + '</div>' +
         '<div class="row"><div class="f">HP / MP</div>' + me.hp + '/' + G.hpMax() + '　' + me.mp + '/' + G.mpMax() + '</div>' +
         '<div class="row"><div class="f">攻擊力</div>' + Math.round(r[0]) + ' ~ ' + Math.round(r[1]) + '</div><div class="row"><div class="f">防禦</div>' + G.total('def') + '</div><div class="row"><div class="f">爆擊率</div>' + G.critRate() + '%</div><div class="row"><div class="f">移動速度</div>' + Math.round(G.speedK() * 100) + '%</div>' +
         '<div class="row"><div class="f"><b style="color:#ffd84a">能力點數 AP：' + me.ap + '</b></div></div>' +
-        ['str', 'dex', 'int', 'luk'].map(function (k) { var main = G.job().main === k; return '<div class="row"><div class="f">' + k.toUpperCase() + (main ? ' <small style="color:#ffd84a">主屬性</small>' : '') + '</div><span>' + me[k] + (G.total(k) - me[k] ? ' <small class="gd" style="color:#9fe09f">(+' + (G.total(k) - me[k]) + ')</small>' : '') + '</span>' + (me.ap > 0 ? '<button class="btn" data-a="ap" data-k="' + k + '">＋</button>' : '') + '</div>'; }).join('');
+        ['str', 'dex', 'int', 'luk'].map(function (k) { var main = G.job().main === k && me.job !== 'beginner'; return '<div class="row"><div class="f">' + k.toUpperCase() + (main ? ' <small style="color:#ffd84a">主屬性</small>' : '') + '</div><span>' + me[k] + (G.total(k) - me[k] ? ' <small class="gd" style="color:#9fe09f">(+' + (G.total(k) - me[k]) + ')</small>' : '') + '</span>' + (me.ap > 0 ? '<button class="btn" data-a="ap" data-k="' + k + '">＋</button>' : '') + '</div>'; }).join('');
       H = win('能力值', H);
     } else if (w === 'skill') {
       var jobs = ['beginner']; if (me.job !== 'beginner') jobs.push(me.job);
-      H = '<div style="margin-bottom:6px"><b style="color:#ffd84a">技能點數 SP：' + me.sp + '</b>　<small>學會的攻擊、增益技能可以放到任一格快捷欄</small></div>' + jobs.map(function (j) { return '<div style="margin:6px 0 2px;color:#b8c8e6">' + MW.JOBS[j].n + '</div>' + Object.keys(MW.SKILLS).filter(function (id) { return MW.SKILLS[id].job === j; }).map(function (id) { var S2 = MW.SKILLS[id], l = G.skillLv(id);
+      H = '<div style="margin-bottom:6px"><b style="color:#ffd84a">技能點數 SP：' + me.sp + '</b> <button class="btn g" data-a="spreset" style="font-size:11px;padding:2px 4px">返還技能點數</button>　<small>學會的攻擊、增益技能可以放到任一格快捷欄</small></div>' + jobs.map(function (j) { return '<div style="margin:6px 0 2px;color:#b8c8e6">' + MW.JOBS[j].n + '</div>' + Object.keys(MW.SKILLS).filter(function (id) { return MW.SKILLS[id].job === j; }).map(function (id) { var S2 = MW.SKILLS[id], l = G.skillLv(id);
         var l1 = Math.max(1, l), info = S2.t === 'attack' ? (S2.fix ? '固定傷害 ' + S2.fix(l1) : S2.magic ? '魔攻 ' + S2.mad(l1) : '傷害 ' + S2.dmg(l1) + '%') + '×' + S2.hits + ((S2.mobsT ? S2.mobsT(l1) : S2.mobs) > 1 ? '，最多 ' + (S2.mobsT ? S2.mobsT(l1) : S2.mobs) + ' 隻' : '') + '，MP ' + S2.mp(l1) + (S2.hpCon ? '、HP ' + S2.hpCon(l1) : '') : S2.t === 'buff' || S2.t === 'debuff' ? '持續 ' + S2.dur(l1) + ' 秒，MP ' + S2.mp(l1) : '被動';
         if (S2.req) info += '；先學 ' + Object.keys(S2.req).map(function (k) { return MW.SKILLS[k].n + ' Lv.' + S2.req[k]; }).join('、');
         var q = me.quick || []; var si2 = ICON.skill && ICON.skill(id); return '<div class="row">' + (si2 ? '<img src="' + si2 + '" style="width:32px;height:32px;margin-right:6px;image-rendering:pixelated">' : '') + '<div class="f"><b>' + S2.n + '</b> Lv.' + l + '/' + S2.max + '<br><small>' + esc(S2.d) + '（' + info + '）</small></div>' + (me.sp > 0 && l < S2.max ? '<button class="btn" data-a="sp" data-id="' + id + '">＋</button>' : '') +
@@ -348,6 +352,7 @@
       if (N.shop) H += '<button class="btn" data-a="shop" data-s="' + N.shop + '">看看商品</button>';
       if (N.storage) H += '<button class="btn" data-a="storage">打開倉庫</button>';
       if (N.job) H += jobPanel(N);
+      if (N.taxi) { var TF = MW.TAXI[N.taxi] || {}; H += '<div class="say">計程車（原著：初心者車資打 1 折）</div>' + Object.keys(TF).map(function (to) { var fee = me.job === 'beginner' ? TF[to] / 10 : TF[to]; return '<button class="btn" data-a="taxi" data-to="' + to + '" data-fee="' + fee + '">' + MW.MAPS[to].n + '（' + fee + ' 葉幣）</button>'; }).join(''); }
       H += '<button class="btn g" data-a="close">離開</button>';
       H = win(N.n, H);
     } else if (w === 'shop') {
@@ -444,7 +449,7 @@
     var R = G.rates, me = G.me;
     var opt = function (o, sel) { return Object.keys(o).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(o[k].n) + '</option>'; }).join(''); };
     return '<div class="gm"><small style="opacity:.75">倍率會同步給同房間所有人（含之後進房的人）；其他功能只影響自己。召喚／清怪由該地圖的判定者執行。</small>' +
-      '<h4>遊戲倍率（最高 1000 倍）</h4><label>經驗 ×<input id="gmExp" type="number" step="1" min="0.1" max="1000" value="' + R.exp + '"></label><label>掉寶 ×<input id="gmDrop" type="number" step="1" min="0" max="1000" value="' + R.drop + '"></label><label>葉幣 ×<input id="gmMeso" type="number" step="1" min="0" max="1000" value="' + R.meso + '"></label><br>' +
+      '<h4>遊戲倍率（最高 1000 倍）</h4><label>經驗 ×<input id="gmExp" type="number" step="1" min="0.1" max="1000" value="' + R.exp + '"></label><label>掉寶 ×<input id="gmDrop" readonly title="掉寶固定 100 倍" type="number" step="1" min="0" max="1000" value="' + R.drop + '"></label><label>葉幣 ×<input id="gmMeso" type="number" step="1" min="0" max="1000" value="' + R.meso + '"></label><br>' +
       '<button class="btn" data-a="gmRates">套用到全房間</button>' + [1, 10, 100, 1000].map(function (v) { return '<button class="btn g" data-a="gmPreset" data-v="' + v + '">全部 ×' + v + '</button>'; }).join('') +
       '<h4>角色</h4><label>等級 <input id="gmLv" type="number" min="1" max="200" value="' + me.lv + '"></label><button class="btn g" data-a="gmLv">設定</button>　<label>葉幣 <input id="gmMs" type="number" value="10000"></label><button class="btn g" data-a="gmMeso">給予</button><br>' +
       '<button class="btn g" data-a="gmAp">AP +10</button><button class="btn g" data-a="gmSp">SP +10</button><button class="btn g" data-a="gmHeal">全回復</button><label>職業 <select id="gmJob">' + opt(MW.JOBS, me.job) + '</select></label><button class="btn g" data-a="gmJob">設定職業</button>' +
@@ -457,8 +462,8 @@
   }
   function num(id, d) { var v = parseFloat(($(id) || {}).value); return isFinite(v) ? v : d; }
   var GM = {
-    gmRates: function () { G.rates = { exp: Math.max(0.1, Math.min(1000, num('gmExp', 1))), drop: Math.max(0, Math.min(1000, num('gmDrop', 1))), meso: Math.max(0, Math.min(1000, num('gmMeso', 1))), ts: Date.now() }; NET.send('gm', G.rates); G.sys('已套用倍率：經驗 ×' + G.rates.exp + '、掉寶 ×' + G.rates.drop + '、葉幣 ×' + G.rates.meso + '（全房間）'); },
-    gmPreset: function (b) { var v = b.getAttribute('data-v'); $('gmExp').value = $('gmDrop').value = $('gmMeso').value = v; GM.gmRates(); },
+    gmRates: function () { G.rates = { exp: Math.max(0.1, Math.min(1000, num('gmExp', 1))), drop: 100, meso: Math.max(0, Math.min(1000, num('gmMeso', 1))), ts: Date.now() }; NET.send('gm', G.rates); G.sys('已套用倍率：經驗 ×' + G.rates.exp + '、掉寶 ×' + G.rates.drop + '、葉幣 ×' + G.rates.meso + '（全房間）'); },
+    gmPreset: function (b) { var v = b.getAttribute('data-v'); $('gmExp').value = $('gmMeso').value = v; GM.gmRates(); },
     gmLv: function () { var me = G.me, n = Math.max(1, Math.min(200, Math.round(num('gmLv', me.lv)))); if (n > me.lv) { while (me.lv < n) G.levelUp(); } else { me.lv = n; } me.exp = 0; G.sys('等級設為 ' + n); },
     gmMeso: function () { G.me.meso += Math.round(num('gmMs', 0)); G.sys('葉幣 → ' + G.me.meso); },
     gmAp: function () { G.me.ap += 10; }, gmSp: function () { G.me.sp += 10; },
@@ -501,6 +506,10 @@
       case 'invsc': S.invSc = (S.invSc || 0) + (+b.getAttribute('data-d')); break;
       case 'eqsel': S.eqSel = S.eqSel === b.getAttribute('data-s') ? null : b.getAttribute('data-s'); break;
       case 'statdet': S.statDet = !S.statDet; break;
+      case 'apauto': if (me.job === 'beginner') S.autoPick = !S.autoPick; else { var mk = G.job().main; me[mk] += me.ap; if (mk === 'int') me.mpMax += me.ap; me.ap = 0; G.sys('能力點數已全部加到 ' + mk.toUpperCase()); } break;
+      case 'apauto2': { var J3 = MW.JOBS[b.getAttribute('data-j')], st3 = J3.stat, need = Math.max(0, st3[1] - me[st3[0]]), put = Math.min(need, me.ap); me[st3[0]] += put; me.ap -= put; if (st3[0] === 'int') me.mpMax += put; me[J3.main] += me.ap; if (J3.main === 'int') me.mpMax += me.ap; me.ap = 0; S.autoPick = false; G.sys('已依「' + J3.n + '」自動配點'); break; }
+      case 'apreset': { var BASE = { str: 12, dex: 5, int: 4, luk: 4 }, back = 0; Object.keys(BASE).forEach(function (k) { var d = Math.max(0, me[k] - BASE[k]); back += d; if (k === 'int') me.mpMax = Math.max(5, me.mpMax - d); me[k] = BASE[k]; }); me.ap += back; me.mp = Math.min(me.mp, G.mpMax()); G.sys('已返還能力點數 ' + back + ' 點'); break; }
+      case 'spreset': { var back2 = 0; Object.keys(me.skills || {}).forEach(function (k) { back2 += me.skills[k]; }); me.skills = {}; me.sp += back2; me.buffs = []; me.quick = (me.quick || []).map(function (x) { return x && x.t === 'skill' ? null : x; }); UI.slotDirty = 1; G.sys('已返還技能點數 ' + back2 + ' 點'); break; }
       case 'ap': { var k = b.getAttribute('data-k'); if (me.ap > 0) { me.ap--; me[k]++; if (k === 'int') me.mpMax += 1; } break; }
       case 'sp': { var id = b.getAttribute('data-id'), Sk = MW.SKILLS[id], rq = Sk.req || {}, bad = Object.keys(rq).filter(function (k) { return G.skillLv(k) < rq[k]; }); if (bad.length) { G.sys('要先把「' + bad.map(function (k) { return MW.SKILLS[k].n + '」學到 Lv.' + rq[k]; }).join('、「')); break; } if (me.sp > 0 && G.skillLv(id) < Sk.max) { me.sp--; me.skills[id] = G.skillLv(id) + 1; } break; }
       case 'toSlot': S.assign = { t: b.getAttribute('data-t'), id: b.getAttribute('data-id') }; S.win = 'slots'; break;
@@ -516,6 +525,7 @@
       case 'storage': S.storage = 1; S.win = 'storage'; break;
       case 'buy': { var bid = b.getAttribute('data-id'), bn = +b.getAttribute('data-n'), D = MW.ITEMS[bid], cost = D.price * bn; if (me.meso < cost) { G.sys('葉幣不足'); G.snd('fail'); return; } var it2 = G.mkItem(bid); if (D.type !== 'equip') it2.q = bn; if (G.addItem(it2)) { me.meso -= cost; G.sys('購買「' + D.n + '」×' + bn); G.snd('pick'); } break; }
       case 'job': doJob(b.getAttribute('data-j')); break;
+      case 'taxi': { var fee2 = +b.getAttribute('data-fee'); if (me.meso < fee2) { G.sys('葉幣不夠'); break; } me.meso -= fee2; UI.close(); G.enterMap(b.getAttribute('data-to')); G.sys('搭計程車到了' + MW.MAPS[b.getAttribute('data-to')].n); return; }
       case 'doScroll': doScroll(b.getAttribute('data-w'), b.getAttribute('data-k')); return;
       case 'sfx': G.sfx = G.sfx ? 0 : 1; lsSet('mw_sfx', G.sfx); break;
       case 'export': $('codebox').innerHTML = '<textarea style="width:100%;height:70px;font-size:11px" readonly>' + esc(G.exportCode()) + '</textarea><small>長按全選後複製，存到別的地方</small>'; return;
