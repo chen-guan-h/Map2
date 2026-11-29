@@ -18,7 +18,7 @@
     ranger: { hp: 560, def: 30, atk: [90, 175], rng: 380, cd: 0.7, anim: 'shoot', fx: 'arrow', wp: 'e1452002' },
     shade: { hp: 560, def: 30, atk: [85, 170], rng: 320, cd: 0.6, anim: 'throw', fx: 'star', wp: 'e1472000' },
     brawler: { hp: 760, def: 40, atk: [95, 185], rng: 75, cd: 0.7, anim: 'punch', fx: 'slash', wp: 'e1482000' } };
-  var MODE = { auto: '自主', wait: '待命', hunt: '自主打怪', follow: '跟隨護駕', spot: '站位' };
+  var MODE = { auto: '自主', wait: '待命', hunt: '自主打怪', follow: '跟隨護駕', spot: '站位', gather: '集合' };
   var seq = 0;
   function isLdr() { var p = Q().party; return !p || p.ldr === me(); }
   function bots() { return B.list; }
@@ -55,6 +55,10 @@
   }
   function msg(to, t) { if (to === me()) G().sys(t, 'exp'); else NET().send('pt', { k: 'bm', t: t }, to); }
   B.cmd = function (id, c, i) { if (isLdr() && find(id)) apply(id, c, i, me()); else if (Q().party) NET().send('pt', { k: 'bc', b: id, c: c, i: i }, Q().party.ldr); if (c === 'rel' && B.myCtrl === id) B.myCtrl = null; MW.UI.render(); };
+  // 全體指令：對所有電腦隊員下同一個指令（集合＝走到下指令的人旁邊待命；收集通行證＝回到自主，第 1 關自己打鱷魚收通行券）
+  var ALL = [['gather', '全員集合'], ['pass', '全員交出通行證'], ['auto', '出發收集通行證／全員自主'], ['hunt', '全員自主打怪'], ['follow', '全員跟隨護駕'], ['wait', '全員待命']];
+  B.cmdAll = function (c) { var p = Q().party; if (!p) return; p.mem.filter(function (m) { return /^bot:/.test(m[0]); }).forEach(function (m) { B.cmd(m[0], c); }); };
+  function allHtml() { return botsShown().length ? '<div style="margin:6px 0"><small>全體指令：</small><br>' + ALL.map(function (x) { return '<button class="btn g" data-b="all" data-id="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' : ''; }
   function spotName() { var s = G().mapId; return s === 'pq2' ? '繩子' : s === 'pq3' ? '平台' : s === 'pq4' ? '木桶' : '位置'; }
   function givePass(b) { var pq = Q().pq(); if (!pq || pq.st !== 1) return; b.pass = 0; b.gave = 1; pq.pass = (pq.pass || 0) + 1; G().sys(b.n + ' 交出通行證（' + pq.pass + '/' + Q().passNeed() + '）', 'exp'); MW.UI.st.win === 'npc' && MW.UI.render(); }
   // ---------- 物理（和玩家一樣：走路、跳、爬繩、下跳、重力） ----------
@@ -167,6 +171,7 @@
     var g = G(), pq = Q().pq(), st = /^pq\d$/.test(g.mapId) && pq ? +g.mapId.slice(2) : 0, md = b.mode;
     if (md === 'wait') return {};
     if (md === 'spot') { var t0 = spotTarget(b.cmd); return t0 ? (goTo(b, t0, dt) || {}) : {}; }
+    if (md === 'gather') { var w0 = b.who === me() ? g.pl : g.others[b.who]; if (!w0 || (w0.m && w0.m !== g.mapId)) return {}; return goTo(b, { x: w0.x + (B.list.indexOf(b) % 2 ? 1 : -1) * (30 + 18 * B.list.indexOf(b)), y: w0.y, tol: 14 }, dt) || {}; }
     if (md === 'follow') { var w = b.who === me() ? g.pl : g.others[b.who]; if (!w || w.m && w.m !== g.mapId) return {};
       var h = hunt(b, dt, w.x, 260); if (h) return h; return Math.abs(w.x - b.x) > 70 || Math.abs(w.y - b.y) > 40 ? (goTo(b, { x: w.x - 40 * (b.face || 1), y: w.y, tol: 40 }, dt) || {}) : {}; }
     if (md === 'auto' && st === 1 && pq && !b.gave) {
@@ -231,6 +236,7 @@
     var p = Q().party, H = '<div style="margin-top:8px"><b>電腦隊員（Lv.' + LV + '）</b>', L = botsShown();
     H += L.length ? L.map(function (x) { var o = x[2], c = o.ct; return '<div class="row"><div class="f">' + esc(x[1]) + '　<small>HP ' + (o.hp || 0) + '/' + (o.hm || 0) + '・' + (MODE[o.md] || '自主') + (c ? '・' + (c === me() ? '你在控制' : '有人在控制') : '') + '</small></div>' +
       '<button class="btn g" data-b="win" data-id="' + x[0] + '">指令</button><button class="btn' + (B.myCtrl === x[0] ? '' : ' g') + '" data-b="' + (B.myCtrl === x[0] ? 'rel' : 'take') + '" data-id="' + x[0] + '">' + (B.myCtrl === x[0] ? '交還' : '遠端控制') + '</button></div>'; }).join('') : '<div class="det">目前沒有電腦隊員</div>';
+    H += allHtml();
     if (isLdr()) H += '<div style="margin-top:4px"><small>加入電腦隊員（隊伍最多 12 人）：</small><br>' + ['sword', 'arcane', 'ranger', 'shade', 'brawler'].map(function (j) { return '<button class="btn g" data-b="add" data-id="' + j + '">' + MW.JOBS[j].n + '</button>'; }).join('') + '</div>';
     return H + '</div>';
   };
@@ -240,13 +246,14 @@
     var H = '<div class="det">' + esc(o.n) + '（' + (MW.JOBS[o.j] || {}).n + ' Lv.' + o.l + '）　HP ' + o.hp + '/' + o.hm + '<br>目前：' + (MODE[o.md] || '自主') + (o.ct ? '・' + (o.ct === me() ? '你在控制' : '有人在控制') : '') + (mid === 'pq1' ? '<br>通行券 ' + (o.cp || 0) + ' 張' + (o.ps ? '・有通行證' : '') : '') + '</div>';
     H += '<div style="margin:6px 0">' + [['auto', '自主'], ['hunt', '自主打怪'], ['follow', '跟隨護駕'], ['wait', '待命'], ['pass', '丟出通行證']].map(function (x) { return '<button class="btn' + (o.md === x[0] ? '' : ' g') + '" data-b="' + x[0] + '" data-id="' + id + '">' + x[1] + '</button>'; }).join('') + '</div>';
     if (nSpot) H += '<div style="margin:6px 0"><small>站到第幾個' + spotName() + '：</small><br>' + Array.apply(null, Array(nSpot)).map(function (_, i) { return '<button class="btn g" data-b="spot" data-i="' + i + '" data-id="' + id + '">' + (i + 1) + '</button>'; }).join('') + '</div>';
+    H += allHtml();
     H += '<button class="btn" data-b="' + (mine ? 'rel' : 'take') + '" data-id="' + id + '">' + (mine ? '交還電腦控制' : '手動控制（用你的方向鍵）') + '</button>' + (isLdr() && find(id) ? '<button class="btn g" data-b="del" data-id="' + id + '">移除</button>' : '');
     H += '<div class="det" style="margin-top:6px;font-size:11px;opacity:.75">自主：自己判斷要做什麼。自主打怪：只打怪。跟隨護駕：跟在下指令的人旁邊，打他附近的怪。待命：站著不動。控制中你的角色不會動，畫面跟著電腦隊員。</div>';
     return '<div class="win" style="width:min(96vw,420px)"><h3><span>電腦隊員指令</span><button data-a="close">✕</button></h3><div class="wb">' + H + '</div></div>';
   }
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('[data-b]'); if (!t) return; var a = t.getAttribute('data-b'), id = t.getAttribute('data-id');
-    if (a === 'add') B.add(id); else if (a === 'win') { MW.UI.st.bot = id; MW.UI.st.win = 'botw'; MW.UI.render(); return; }
+    if (a === 'all') B.cmdAll(id); else if (a === 'add') B.add(id); else if (a === 'win') { MW.UI.st.bot = id; MW.UI.st.win = 'botw'; MW.UI.render(); return; }
     else B.cmd(id, a, a === 'spot' ? +t.getAttribute('data-i') : null);
     MW.UI.render();
   });

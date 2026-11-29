@@ -240,7 +240,7 @@
     $('hlv').textContent = 'Lv.' + me.lv; $('hnm').innerHTML = '<b>' + esc(me.name) + '</b><i>' + G.job().n + '</i>';
     setBar('hhp', me.hp, hm, 'HP'); setBar('hmp', me.mp, mm, 'MP');
     $('xp').firstChild.style.width = Math.min(100, me.exp / need * 100) + '%'; $('xp').lastChild.textContent = 'EXP ' + me.exp + ' / ' + need + ' (' + (me.exp / need * 100).toFixed(2) + '%)';
-    var rate = G.rates.exp !== 1 || G.rates.drop !== 100 || G.rates.meso !== 1 ? ' · 倍率 經驗×' + G.rates.exp + ' 掉寶×' + G.rates.drop : '';
+    var rate = G.rates.exp !== 1 || G.rates.drop !== 20 || G.rates.meso !== 1 ? ' · 倍率 經驗×' + G.rates.exp + ' 掉寶×' + G.rates.drop : '';
     $('mapinfo').innerHTML = '<b>' + esc(G.map.n) + '</b><br>' + esc(NET.ready ? NET.status + ' · ' + NET.count() + '/6 人' : NET.status) + esc(rate);
     var badge = function (id, v) { var b = $('mb_' + id); if (!b) return; var e = b.querySelector('em'); if (v && !e) { e = document.createElement('em'); b.appendChild(e); } if (e) { if (v) e.textContent = v; else e.remove(); } };
     badge('stat', me.ap || 0); badge('skill', me.sp || 0);
@@ -488,7 +488,7 @@
   }
   function num(id, d) { var v = parseFloat(($(id) || {}).value); return isFinite(v) ? v : d; }
   var GM = {
-    gmRates: function () { G.rates = { exp: Math.max(0.1, Math.min(1000, num('gmExp', 1))), drop: 100, meso: Math.max(0, Math.min(1000, num('gmMeso', 1))), ts: Date.now() }; NET.send('gm', G.rates); G.sys('已套用倍率：經驗 ×' + G.rates.exp + '、掉寶 ×' + G.rates.drop + '、葉幣 ×' + G.rates.meso + '（全房間）'); },
+    gmRates: function () { G.rates = { exp: Math.max(0.1, Math.min(1000, num('gmExp', 1))), drop: 20, meso: Math.max(0, Math.min(1000, num('gmMeso', 1))), ts: Date.now() }; NET.send('gm', G.rates); G.sys('已套用倍率：經驗 ×' + G.rates.exp + '、掉寶 ×' + G.rates.drop + '、葉幣 ×' + G.rates.meso + '（全房間）'); },
     gmPreset: function (b) { var v = b.getAttribute('data-v'); $('gmExp').value = $('gmMeso').value = v; GM.gmRates(); },
     gmLv: function () { var me = G.me, n = Math.max(1, Math.min(200, Math.round(num('gmLv', me.lv)))); if (n > me.lv) { while (me.lv < n) G.levelUp(); } else { me.lv = n; } me.exp = 0; G.sys('等級設為 ' + n); },
     gmMeso: function () { G.me.meso += Math.round(num('gmMs', 0)); G.sys('葉幣 → ' + G.me.meso); },
@@ -512,6 +512,7 @@
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
   function onClick(e) {
     var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), S = UI.st, me = G.me;
+    if (UI.suppressClick && Date.now() - UI.suppressClick < 350 && (a === 'sel' || a === 'eqsel')) return;   // 剛拖曳完卷軸
     if (GM[a]) { if (lsGet('mw_gm') !== '1') return; GM[a](b); G.snd('click'); G.save(); UI.render(); return; }
     switch (a) {
       case 'close': UI.close(); return;
@@ -587,11 +588,19 @@
   }
   G.sfx = lsGet('mw_sfx') === '0' ? 0 : 1;
   // ---------- 原著：視窗可以拖曳標題列移動（每種視窗記住自己的位置） ----------
-  var dragHook = setInterval(function () { if (!$('winhost')) return; clearInterval(dragHook); var css = document.createElement('style'); css.textContent = '.mswin .mscell.scok{box-shadow:inset 0 0 0 2px #ffe14a;background:rgba(255,225,74,.18)}.mswin .mscell.scno{opacity:.35}.mswin .mscell.msel{box-shadow:inset 0 0 0 2px #4af;background:rgba(68,170,255,.25)}.mswin .mscell.msel:after{content:"✓";position:absolute;right:1px;top:-2px;color:#4af;font:bold 13px sans-serif;text-shadow:0 0 2px #000}#winhost .win h3,#winhost .mswin .msbg:before{cursor:move;touch-action:none}#winhost .mswin .msbg:before{content:"";position:absolute;left:0;right:22px;top:0;height:22px}';
+  var dragHook = setInterval(function () { if (!$('winhost')) return; clearInterval(dragHook); var css = document.createElement('style'); css.textContent = '.mswin .mscell.scok{box-shadow:inset 0 0 0 2px #ffe14a;background:rgba(255,225,74,.18)}.mswin .mscell.scno{opacity:.35}.mswin .mscell.msel{box-shadow:inset 0 0 0 2px #4af;background:rgba(68,170,255,.25)}.mswin .mscell.msel:after{content:"✓";position:absolute;right:1px;top:-2px;color:#4af;font:bold 13px sans-serif;text-shadow:0 0 2px #000}#winhost .win h3,#winhost .mswin .msbg:before{cursor:move;touch-action:none}#winhost .mswin .msbg:before{content:"";position:absolute;left:0;right:22px;top:0;height:22px}' +
+      '.say.npco{max-height:62vh;overflow:auto}.say.npco *:not(button):not(canvas){background:none!important;background-image:none!important;color:#222!important;border:0!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important}.say.npco *:not(button):not(canvas):before,.say.npco *:not(button):not(canvas):after{display:none!important}.say.npco>div,.say.npco .det{padding:2px 0!important;margin:4px 0!important}.say.npco .opt{display:block;width:auto;min-width:0;height:auto;margin:2px 0;padding:3px 4px;background:none!important;border:0!important;box-shadow:none!important;color:#1b4fd6!important;font-weight:bold;text-align:left;text-shadow:none!important;font-size:15px;line-height:1.4}.say.npco .opt:before{content:"▸ ";color:#1b4fd6}.say.npco .opt:active{background:#dfe8ff!important}.btn.endchat{float:left}' +
+      '.mswin .mscell{touch-action:none}.mswin img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}.scrghost{position:fixed;z-index:9999;width:40px;height:40px;pointer-events:none;image-rendering:pixelated;transform:translate(-50%,-50%) rotate(-12deg);filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}';
     document.head.appendChild(css);
     UI.wpos = {}; try { UI.wpos = JSON.parse(lsGet('mw_wpos') || '{}') || {}; } catch (e) {}
     var host = $('winhost'); function key() { return UI.st.win || ''; }
-    function apply() { var el = host.firstElementChild, p = UI.wpos[key()]; if (el && el.classList.contains('win')) el.style.translate = p ? p[0] + 'px ' + p[1] + 'px' : ''; }
+    function apply() { var el = host.firstElementChild, p = UI.wpos[key()]; if (el && el.classList.contains('win')) el.style.translate = p ? p[0] + 'px ' + p[1] + 'px' : ''; if (el && UI.st.win === 'npc') npcOrig(el); }
+    // 原著 NPC 對話框：所有內容在同一個白色對話框裡，選項是藍色文字（原著 #L 選項），下面只有「結束對話」
+    function npcOrig(el) { var wb = el.querySelector('.wb'); if (!wb || wb.getAttribute('data-orig')) return; wb.setAttribute('data-orig', '1'); var box = wb.querySelector('.say'); if (!box) return;
+      var cl = [].slice.call(wb.querySelectorAll(':scope > [data-a="close"]')).pop();
+      [].slice.call(wb.children).forEach(function (ch) { if (ch !== box && ch !== cl) box.appendChild(ch); });
+      box.classList.add('npco'); [].slice.call(box.querySelectorAll('button')).forEach(function (b) { b.classList.add('opt'); });
+      if (cl) { cl.textContent = '結束對話'; cl.classList.add('endchat'); } }
     new MutationObserver(apply).observe(host, { childList: true });
     var drag = null;
     host.addEventListener('pointerdown', function (e) { var w = e.target.closest && e.target.closest('.win'); if (!w || e.target.closest('button,input,select,textarea,[data-a],[data-q],[data-b]')) return;
@@ -601,5 +610,18 @@
       p[0] = Math.max(-innerWidth * 0.6, Math.min(innerWidth * 0.6, p[0])); p[1] = Math.max(-innerHeight * 0.6, Math.min(innerHeight * 0.6, p[1])); UI.wpos[drag.k] = p; drag.el.style.translate = p[0] + 'px ' + p[1] + 'px'; });
     function end() { if (!drag) return; drag = null; try { localStorage.setItem('mw_wpos', JSON.stringify(UI.wpos)); } catch (e) {} }
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
+    // 原著衝卷：在背包「消耗」分頁按住卷軸拖到要衝的裝備上（拖曳時背包自動切到「裝備」分頁）
+    var sd = null, ghost = null;
+    host.addEventListener('pointerdown', function (e) { var c = e.target.closest && e.target.closest('.mscell[data-i]'); if (!c || UI.st.win !== 'inv' || UI.st.tab !== 'use' || UI.st.multi) return;
+      var i = +c.getAttribute('data-i'), it = G.me.inv.use[i]; if (!it || !MW.ITEMS[it.id].scroll) return; sd = { i: i, x: e.clientX, y: e.clientY, on: 0, src: ICON.url(it.id) }; e.preventDefault(); });   // 不要讓瀏覽器開始拖曳圖片
+    document.addEventListener('pointermove', function (e) { if (!sd) return;
+      if (!sd.on && Math.hypot(e.clientX - sd.x, e.clientY - sd.y) > 10) { sd.on = 1; var S = UI.st; S.scroll = sd.i; S.scrollMode = 1; S.scrConf = null; S.tab = 'equip'; S.sel = null; UI.render();
+        ghost = document.createElement('img'); ghost.className = 'scrghost'; ghost.src = sd.src; document.body.appendChild(ghost); }
+      if (sd.on && ghost) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; e.preventDefault(); } }, { passive: false });
+    document.addEventListener('pointerup', function (e) { if (!sd) return; var d = sd; sd = null; if (!d.on) return; if (ghost) { ghost.remove(); ghost = null; }
+      var el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest && el.closest('.mscell'), S = UI.st, it = null, w = null, k = null;
+      if (c && c.hasAttribute('data-i') && S.win === 'inv') { w = 'inv'; k = +c.getAttribute('data-i'); it = G.me.inv.equip[k]; } else if (c && c.hasAttribute('data-s')) { w = 'eq'; k = c.getAttribute('data-s'); it = G.me.eq[k]; }
+      if (it && canScroll(it)) { S.scrConf = { w: w, k: k }; G.snd('click'); } else { if (it) { G.sys('這件裝備不能用這張卷軸'); G.snd('fail'); } else { S.scrollMode = 0; S.tab = 'use'; } }
+      UI.suppressClick = Date.now(); UI.render(); });
   }, 100);
 })();

@@ -38,6 +38,12 @@
     // 原著音效（有對應的才換；沒有的維持原本的合成音）
     var SE = { jump: 'se-jump.wav', pick: 'se-pick.wav', click: 'se-click.wav' }, AU = {};
     var sn = g.snd; g.snd = function (k) { if (g.sfx && SE[k]) { try { var a = AU[k] || (AU[k] = new Audio(SE[k])); a.currentTime = 0; a.volume = 0.6; a.play().catch(function () { }); } catch (e) { } return; } return sn.apply(this, arguments); };
+    X.gameIn = function () { if (g.sfx) try { new Audio('se-gamein.wav').play().catch(function () { }); } catch (e) { } };
+    setTimeout(X.gameIn, 300);
+  }, 100);
+  // 背景音樂另外掛：一打開網頁就能播（登入、建角色畫面播原著登入音樂 Title；以前要等進入遊戲才開始，所以登入畫面沒聲音）
+  var hookB = setInterval(function () {
+    var g = G(); if (!g) return; clearInterval(hookB);
     // 背景音樂：依地圖播放（跟「音效」開關一起開關）
     var bgm = null, now = '', miss = {};
     // 原著：每張地圖有自己的音樂設定，同一首就不會重播（村莊和附近原野多半同一首）；原著音樂檔還沒放進來時，先用原本的音樂
@@ -49,9 +55,7 @@
     function want() { var set = {}; try { set = JSON.parse(localStorage.getItem('mw_bgmset') || '{}'); } catch (e) {} if (set[g.mapId] && !miss[set[g.mapId]]) return set[g.mapId]; var w = want0(); var o = ORIG[g.mapId || '']; return o && !miss[o] ? o : w; }
     function want0() { var m = g.mapId || ''; if (MW.MAPS[m] && MW.MAPS[m].bgm) return MW.MAPS[m].bgm; if (/^pq/.test(m)) return 'bgm-4.mp3'; if (m === 'town') return 'bgm-1.mp3'; if (m === 'field1') return 'bgm-2.mp3'; if (MW.MAPS[m] && MW.MAPS[m].ms) return 'bgm-3.mp3'; return 'bgm-1.mp3'; }
     setInterval(function () { var w = g.sfx ? (g.me && g.mapId ? want() : 'bgm-title.mp3') : ''; if (w === now) return; now = w; if (bgm) { bgm.pause(); bgm = null; } if (!w) return; bgm = new Audio(w); bgm.onerror = function () { miss[w] = 1; now = ''; }; bgm.loop = true; bgm.volume = 0.35; bgm.play().catch(function () { now = ''; }); }, 700);
-    X.gameIn = function () { if (g.sfx) try { new Audio('se-gamein.wav').play().catch(function () { }); } catch (e) { } };
-    setTimeout(X.gameIn, 300);
-  }, 100);
+  }, 50);
   // 傷害數字：原著的數字圖（自己打出的一般傷害）；爆擊、被打、其他玩家維持原本畫法
   var DG = null;
   X.dmg = function (c, d, x, y, a, sc) {
