@@ -51,7 +51,6 @@
       '.mswin .msvt{background:' + u('vs_enabled_base') + ' 0 0/11px 12px repeat-y}.mswin .msvt i{position:absolute;left:0;width:11px;height:26px;background:' + u('vs_enabled_thumb0') + '}' +
       '.mswin .msdet{width:68px;height:16px;padding:0;border:none;background:' + u('detail_normal') + ';cursor:pointer}.mswin .msdet:active{background-image:' + u('detail_pressed') + '}' +
       '.mswin .msside{float:left;width:176px;margin:30px 0 0 6px !important;font-size:12px;line-height:1.5;color:#fff;max-height:300px;overflow:auto}.mswin .msside .btn{font-size:11px}' +
-      '.mswin .msauto{width:68px;height:34px;padding:0;border:none;background:' + u('auto_normal') + ' 0 0 no-repeat;cursor:pointer}.mswin .msauto:active{background-image:' + u('auto_pressed') + '}' +
       '.mswin .msup{background:' + u('up_normal') + ' 0 0/12px 12px no-repeat !important}';
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   });

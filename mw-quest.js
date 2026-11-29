@@ -6,7 +6,7 @@
 //   所有對話文字為本遊戲自寫；只沿用原著的流程設計
 // ==========================================================================
 (function () {
-  var MW = window.MW, Q = MW.QUEST = { EXP_K: 10 };   // 任務、組隊任務的經驗倍率
+  var MW = window.MW, Q = MW.QUEST = {};
   function G() { return MW.G; } function NET() { return MW.NET; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // ---------- 道具（組隊任務用） ----------
@@ -29,8 +29,8 @@
       say: ['最近原野上方出現大量菇菇仔，村民都不敢出門。', '請你擊倒 25 隻菇菇仔。'], done: '村子又恢復平靜了，謝謝你！' },
     q7: { n: '綠菇菇的威脅', npc: 'chief', need: { lv: 10, pre: 'q6' }, goal: { kill: { slimeR: 30 } }, rew: { exp: 1600, meso: 2500, items: [['sBoots', 1]] },
       say: ['菇菇仔少了，綠菇菇卻跑出來了。', '牠們更強，擊倒 30 隻綠菇菇，小心行事。'], done: '了不起！這雙皮靴給你，跑得更快。' },
-    q8: { n: '頭目討伐', npc: 'iron', need: { lv: 50, pre: 'q3' }, goal: { kill: { slimeP: 1 } }, rew: { exp: 3000, meso: 5000, items: [['hBand', 1]] },
-      say: ['弓箭手村旁邊的「別人的家」住著菇菇王，每 30 分鐘出現一次。', '找幾個夥伴組隊，把牠打倒。'], done: '真的打倒了！這條頭巾是勇者的證明。' },
+    q8: { n: '頭目討伐', npc: 'iron', off: 1, need: { lv: 50, pre: 'q3' }, goal: { kill: { slimeP: 1 } }, rew: { exp: 3000, meso: 5000, items: [['hBand', 1]] },
+      say: ['原野深處每隔一段時間會出現菇菇王。', '找幾個夥伴組隊，把牠打倒。'], done: '真的打倒了！這條頭巾是勇者的證明。' },
     q9: { n: '送信到弓箭手村', npc: 'lily', need: { lv: 3 }, goal: { visit: ['henesys'] }, rew: { exp: 200, meso: 500 },
       say: ['我有一封信要給弓箭手村的朋友。', '往東經過嫩葉原野、維多利亞港就到了。到了弓箭手村再回來告訴我。'], done: '謝謝你跑這一趟！' },
     q10: { n: '旅行者', npc: 'keeper', need: { lv: 5, pre: 'q9' }, goal: { visit: ['lith', 'henesys', 'ellinia', 'kerning'] }, rew: { exp: 1000, meso: 2000, items: [['potW', 10]] },
@@ -62,13 +62,13 @@
     Object.keys(D.goal.item || {}).forEach(function (it) { var c = Math.min(count(it), D.goal.item[it]); if (c < D.goal.item[it]) ok = false; L.push(MW.ITEMS[it].n + ' ' + c + '/' + D.goal.item[it]); });
     (D.goal.visit || []).forEach(function (m) { var v = (S.v || {})[m]; if (!v) ok = false; L.push((MW.MAPS[m] ? MW.MAPS[m].n : m) + (v ? ' ✓' : ' 未到訪')); });
     return { ok: ok, txt: L.join('、') }; }
-  function rewTxt(R) { var L = []; if (R.exp) L.push('經驗 ' + R.exp * Q.EXP_K); if (R.meso) L.push('楓幣 ' + R.meso); (R.items || []).forEach(function (x) { L.push(MW.ITEMS[x[0]].n + '×' + x[1]); }); return L.join('、'); }
+  function rewTxt(R) { var L = []; if (R.exp) L.push('經驗 ' + R.exp); if (R.meso) L.push('楓幣 ' + R.meso); (R.items || []).forEach(function (x) { L.push(MW.ITEMS[x[0]].n + '×' + x[1]); }); return L.join('、'); }
   function take(id) { if (!canTake(id)) return; st()[id] = { st: 'on', k: {}, v: {} }; var D = Q.LIST[id]; if (D.goal.visit && D.goal.visit.indexOf(G().mapId) >= 0) st()[id].v[G().mapId] = 1; G().sys('接受任務「' + D.n + '」', 'exp'); G().snd && G().snd('ok'); G().save(); }
   function finish(id) {
     var D = Q.LIST[id], S = st()[id]; if (!S || S.st !== 'on' || !prog(id).ok) return; var me = G().me;
     Object.keys(D.goal.item || {}).forEach(function (it) { take2(it, D.goal.item[it]); });
     S.st = 'done'; if (D.rew.meso) me.meso = (me.meso || 0) + D.rew.meso; (D.rew.items || []).forEach(function (x) { var it = G().mkItem(x[0]); if (MW.ITEMS[x[0]].type !== 'equip') it.q = x[1]; G().addItem(it); });
-    if (D.rew.exp) G().gainExp(D.rew.exp * Q.EXP_K / (G().rates ? G().rates.exp : 1), false);   // 任務經驗 10 倍
+    if (D.rew.exp) G().gainExp(D.rew.exp / (G().rates ? G().rates.exp : 1), false);
     G().announce('任務完成「' + D.n + '」：' + rewTxt(D.rew)); G().fxAdd && G().fxAdd('buff', G().pl.x, G().pl.y, 1, 0); G().snd && G().snd('ok'); G().save();
   }
   function take2(id, n) { var me = G().me; ['etc', 'use', 'setup'].forEach(function (t) { var L = me.inv[t] || []; for (var i = L.length - 1; i >= 0 && n > 0; i--) if (L[i].id === id) { var d = Math.min(n, L[i].q || 1); L[i].q = (L[i].q || 1) - d; n -= d; if (L[i].q <= 0) L.splice(i, 1); } }); }
@@ -172,8 +172,7 @@
     pqSend({ k: 'go', st: 1, t0: pq.t0, n: pq.n }); enterPq(1);
   }
   function enterPq(s) { G().enterMap('pq' + s); G().announce('組隊任務 第 ' + s + ' 關'); }
-  // 組隊任務過關經驗：原著數值 × 10
-  function stageExp(s) { var e = PQ_EXP[s - 1] * Q.EXP_K; if (e) { G().gainExp(e / (G().rates ? G().rates.exp : 1), false); G().sys('過關獎勵：經驗 +' + e, 'exp'); } }
+  function stageExp(s) { var e = PQ_EXP[s - 1]; if (e) { G().gainExp(e / (G().rates ? G().rates.exp : 1), false); G().sys('過關獎勵：經驗 +' + e, 'exp'); } }
   function next(s) { stageExp(s - 1); pq.st = s; pqSend({ k: 'go', st: s, t0: pq.t0, n: pq.n }); enterPq(s); }
   // 原著獎勵（KerningPQ.js）：從卷軸、耳環、帽子、藥水、礦石等抽一樣，數量照原著；遊戲沒有的耳環、其他部位卷軸、萬能藥水等略過
   var REW = [['scH60', 1], ['hBand', 1], ['hBand', 1], ['hBand', 1], ['potB', 80], ['potO', 80], ['potW', 80], ['o4003000', 30], ['o4010000', 15], ['o4010001', 15], ['o4010002', 15], ['o4010003', 15], ['o4010004', 8], ['o4010005', 8], ['o4010006', 8], ['o4010007', 8],
