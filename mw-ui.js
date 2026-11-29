@@ -217,7 +217,9 @@
   UI.useItemId = function (id, silent) { var i = G.me.inv.use.findIndex(function (x) { return x.id === id; }); if (i < 0) { if (!silent) G.sys('「' + (MW.ITEMS[id] || { n: id }).n + '」用完了'); return false; } var D = MW.ITEMS[id]; if (D.scroll) return false; UI.useItem(i); return true; };
   UI.useItem = function (idx) {
     var me = G.me, it = me.inv.use[idx]; if (!it) return; var D = MW.ITEMS[it.id];
-    if (D.scroll) { UI.st.scroll = idx; UI.open('scroll'); return; }
+    if (D.scroll) { if (!MW.UI2 || !MW.UI2.bg_inv) { UI.st.scroll = idx; UI.open('scroll'); return; }
+      // 原著：用卷軸後游標變成卷軸，再點背包或身上要衝的裝備
+      UI.st.scroll = idx; UI.st.scrollMode = 1; UI.st.scrConf = null; UI.st.tab = 'equip'; UI.st.sel = null; UI.st.multi = null; UI.open('inv'); G.sys('請點要使用「' + D.n + '」的裝備（背包或身上的裝備）'); return; }
     if (G.pl.dead) return;
     if (D.hp) me.hp = Math.min(G.hpMax(), me.hp + D.hp); if (D.mp) me.mp = Math.min(G.mpMax(), me.mp + D.mp);
     it.q--; if (it.q <= 0) me.inv.use.splice(idx, 1); G.snd('pick'); UI.slotDirty = 1; if (UI.st.win === 'inv') UI.render();
@@ -254,7 +256,7 @@
 
   // ======================= 視窗 =======================
   UI.open = function (w, o) { UI.st.win = w; if (o) Object.keys(o).forEach(function (k) { UI.st[k] = o[k]; }); if (w === 'inv' && UI.st.sel && UI.st.sel.tab !== UI.st.tab) UI.st.sel = null; G.snd('click'); UI.render(); };
-  UI.close = function () { if (UI.st.win === 'dead') return; UI.st.win = null; UI.st.sel = null; UI.st.npc = null; UI.st.shop = null; UI.st.storage = 0; $('winhost').innerHTML = ''; };
+  UI.close = function () { if (UI.st.win === 'dead') return; UI.st.scrollMode = 0; UI.st.scrConf = null; UI.st.multi = null; UI.st.win = null; UI.st.sel = null; UI.st.npc = null; UI.st.shop = null; UI.st.storage = 0; $('winhost').innerHTML = ''; };
   UI.talk = function (id) { var D = MW.NPCS[id]; if (!D) return; UI.st.shop = null; UI.st.storage = 0; UI.open('npc', { npc: id, step: 0 }); };
   // 原著視窗：整張原著底圖（固定大小，依螢幕縮放），內容用絕對位置疊上去
   function msWin(kind, W, H, cx, inner, side) { var A = MW.UI2, av = innerHeight - 76, k = Math.max(0.75, Math.min(1.35, av / H, (innerWidth - 16) / (W + 190)));   // 上方選單與下方狀態列之間置中
@@ -274,6 +276,16 @@
     if (D.price) h += '<br><span style="opacity:.7">賣價 ' + sellPrice(it.id) + ' 葉幣</span>';
     return h;
   }
+  function canScroll(it) { var sc = G.me.inv.use[UI.st.scroll]; if (!sc || !it) return false; var F = MW.ITEMS[sc.id].scroll, D = MW.ITEMS[it.id]; if (!F || !D || D.type !== 'equip') return false; if (F.for !== 'any' && D.slot !== F.for) return false; return F.white ? (it.fail || 0) > 0 : (it.upg || 0) > 0; }
+  function scrSide() { var S = UI.st, sc = G.me.inv.use[S.scroll]; if (!sc) return ''; var SD = MW.ITEMS[sc.id], c = S.scrConf, it = c ? (c.w === 'eq' ? G.me.eq[c.k] : G.me.inv.equip[c.k]) : null;
+    var h = '<b style="color:#ffd84a">使用卷軸中</b><br>' + esc(SD.n) + '（成功率 ' + SD.scroll.rate + '%）<br>' + esc(SD.d || '') + '<br>';
+    if (it) h += '<br>要對「' + esc(G.itemName(it)) + '」使用嗎？<br><small>' + stline(it.s) + '　可衝 ' + (it.upg || 0) + '</small><br><button class="btn" data-a="scrOk">確定</button><button class="btn g" data-a="scrNo">取消</button>';
+    else h += '<br>請點一件可以衝的裝備（亮的格子）。<br>' + (UI.st.win === 'inv' ? '<button class="btn g" data-a="open" data-w="eq">改點身上的裝備</button>' : '<button class="btn g" data-a="open" data-w="inv">改點背包的裝備</button>') + '<button class="btn g" data-a="scrEnd">不用了</button>';
+    return h; }
+  // 原著裝備欄的 CASH 分頁：穿在身上的造型（點數商城、捏角色）裝備，可以脫下
+  var CSL = [['cap', '帽子'], ['acc', '臉飾'], ['eye', '眼飾'], ['ear', '耳環'], ['top', '上衣'], ['bottom', '褲裙'], ['shoes', '鞋子'], ['glove', '手套'], ['cape', '披風'], ['shield', '盾牌'], ['wp', '武器']];
+  function cashSide() { var L = G.me.look || {}, D0 = MW.AV.defLook(G.me.g || L.g || 'm'), IX = (window.MW_MS || {}).idx || {}, rows = CSL.filter(function (c) { return L[c[0]] && L[c[0]] !== D0[c[0]]; });
+    return '<div style="margin-top:6px"><b>造型裝備（CASH）</b>' + (rows.length ? rows.map(function (c) { var nm = (IX[L[c[0]]] || [])[1] || L[c[0]]; return '<div class="row"><div class="f"><small>' + c[1] + '</small> ' + esc(nm) + '</div><button class="btn g" data-a="cashOff" data-s="' + c[0] + '">脫下</button></div>'; }).join('') : '<br><small>沒有穿造型裝備</small>') + '</div>'; }
   function sellPrice(id) { var D = MW.ITEMS[id]; return D.type === 'etc' ? D.price : Math.max(1, Math.floor(D.price / 2)); }
   UI.render = function () {
     var S = UI.st, me = G.me, w = S.win, H = '';
@@ -283,7 +295,8 @@
       var tab = me.inv[S.tab] || [], A2 = MW.UI2, TI = { equip: 0, use: 1, etc: 2, setup: 3, cash: 4 }, rows = Math.max(6, Math.ceil(tab.length / 4)), sc = Math.max(0, Math.min(S.invSc || 0, rows - 6)); S.invSc = sc;
       var I2 = MW.TABS.map(function (t) { var n = TI[t[0]], on = S.tab === t[0]; return '<img class="mst" data-a="tab" data-t="' + t[0] + '" src="' + A2[(on ? 'itab_on_' : 'itab_off_') + n] + '" style="' + at(9 + 31 * n, on ? 26 : 28) + '" title="' + t[1] + '">'; }).join('');
       for (var i = 0; i < 24; i++) { var ii = i + sc * 4, it = tab[ii], x = 10 + (i % 4) * 36, y = 51 + Math.floor(i / 4) * 35;
-        I2 += '<div class="mscell' + (S.sel && S.sel.tab === S.tab && S.sel.i === ii ? ' sel' : '') + '" style="' + at(x, y, 33, 33) + '"' + (it ? ' data-a="sel" data-i="' + ii + '"' : '') + '>' + (it ? '<img class="shd" src="' + A2.ishadow + '"><img class="ic" src="' + ICON.url(it.id) + '">' + (it.q > 1 ? '<em>' + it.q + '</em>' : '') : '') + '</div>'; }
+        var scm = S.scrollMode && S.tab === 'equip' && it ? (canScroll(it) ? ' scok' : ' scno') : '', mul = S.multi && S.multi[S.tab + ':' + ii] ? ' msel' : '';
+        I2 += '<div class="mscell' + scm + mul + (S.sel && S.sel.tab === S.tab && S.sel.i === ii ? ' sel' : '') + '" style="' + at(x, y, 33, 33) + '"' + (it ? ' data-a="sel" data-i="' + ii + '"' : '') + '>' + (it ? '<img class="shd" src="' + A2.ishadow + '"><img class="ic" src="' + ICON.url(it.id) + '">' + (it.q > 1 ? '<em>' + it.q + '</em>' : '') : '') + '</div>'; }
       I2 += '<button class="msvs up" data-a="invsc" data-d="-1" style="' + at(152, 51) + '"></button><div class="msvt" style="' + at(152, 63, 11, 183) + '"><i style="top:' + Math.round(sc / Math.max(1, rows - 6) * 157) + 'px"></i></div><button class="msvs dn" data-a="invsc" data-d="1" style="' + at(152, 246) + '"></button>';
       I2 += '<div class="msnum" style="' + at(49, 270, 79) + '">' + me.meso.toLocaleString() + '</div>';
       var sel = S.sel && S.sel.tab === S.tab ? tab[S.sel.i] : null, side = '';
@@ -294,6 +307,11 @@
         if (S.storage) side += '<button class="btn g" data-a="deposit">存入倉庫</button>';
         side += '<button class="btn r" data-a="discard">丟棄</button>'; }
       else if (S.shop || S.storage) side = S.shop ? '商店開啟中：點道具可賣出' : '倉庫開啟中：點道具可存入';
+      // 商店開啟中：多選賣出
+      if (S.shop && !S.scrollMode) { if (S.multi) { var ks = Object.keys(S.multi), tot = 0; ks.forEach(function (k) { var q = k.split(':'), x = me.inv[q[0]][+q[1]]; if (x) tot += sellPrice(x.id) * (x.q || 1); });
+          side = '<b>多選賣出</b><br>已選 ' + ks.length + ' 件，共 ' + tot.toLocaleString() + ' 葉幣<br>點格子選取／取消<br><button class="btn" data-a="mSell">賣出選取的道具</button><button class="btn g" data-a="mAll">全選這一頁</button><button class="btn g" data-a="mOff">結束多選</button>'; }
+        else side += '<br><button class="btn g" data-a="mOn">多選賣出</button>'; }
+      if (S.scrollMode) side = scrSide();
       H = msWin('inv', 172, 335, 150, I2, side);
     } else if (w === 'inv') {
       var tab = me.inv[S.tab] || [];
@@ -313,8 +331,10 @@
     } else if (w === 'eq' && MW.UI2 && MW.UI2.bg_eq) {
       // 原著裝備欄（EQUIPMENT INVENTORY）：帽子 CAP、上衣 CLOTHES、褲裙 PANTS、鞋子 SHOES、手套 GLOVES、武器 WEAPON 放在原著格子
       var POS = { hat: [1, 0], top: [1, 3], bottom: [1, 4], shoes: [2, 5], gloves: [0, 4], weapon: [3, 3] }, E2 = '', esel = S.eqSel && me.eq[S.eqSel] ? me.eq[S.eqSel] : null;
-      MW.SLOTS.forEach(function (sl) { var it = me.eq[sl[0]], q = POS[sl[0]]; if (!q || !it) return; E2 += '<div class="mscell eqc' + (S.eqSel === sl[0] ? ' sel' : '') + '" data-a="eqsel" data-s="' + sl[0] + '" style="' + at(10 + q[0] * 33, 27 + q[1] * 33, 32, 32) + '"><img class="ic" src="' + ICON.url(it.id) + '"></div>'; });
-      H = msWin('eq', 184, 290, 162, E2, esel ? itemDet(esel) + '<br><button class="btn g" data-a="unequip" data-s="' + S.eqSel + '">脫下</button>' : '');
+      MW.SLOTS.forEach(function (sl) { var it = me.eq[sl[0]], q = POS[sl[0]]; if (!q || !it) return; E2 += '<div class="mscell eqc' + (S.scrollMode ? (canScroll(it) ? ' scok' : ' scno') : '') + (S.eqSel === sl[0] ? ' sel' : '') + '" data-a="eqsel" data-s="' + sl[0] + '" style="' + at(10 + q[0] * 33, 27 + q[1] * 33, 32, 32) + '"><img class="ic" src="' + ICON.url(it.id) + '"></div>'; });
+      var eside = S.scrollMode ? scrSide() : esel ? itemDet(esel) + '<br><button class="btn g" data-a="unequip" data-s="' + S.eqSel + '">脫下</button>' : '';
+      if (!S.scrollMode) eside += cashSide();
+      H = msWin('eq', 184, 290, 162, E2, eside);
     } else if (w === 'eq') {
       H = MW.SLOTS.map(function (s) { var it = me.eq[s[0]]; return '<div class="row"><div style="width:44px;color:#b8c8e6">' + s[1] + '</div>' + (it ? '<img src="' + ICON.url(it.id) + '"><div class="f">' + esc(G.itemName(it)) + '<br><small>' + stline(it.s) + '　可衝 ' + (it.upg || 0) + '</small></div><button class="btn g" data-a="unequip" data-s="' + s[0] + '">脫下</button>' : '<div class="f" style="opacity:.5">（空）</div>') + '</div>'; }).join('');
       H = win('裝備', H);
@@ -362,7 +382,7 @@
       H = win(N.n, H);
     } else if (w === 'shop') {
       var SH = MW.SHOPS[S.shop];
-      H = '<div style="margin-bottom:4px">持有 ' + me.meso.toLocaleString() + ' 葉幣　<button class="btn g" data-a="open" data-w="inv">打開背包賣東西</button></div>' + SH.items.map(function (id) { var D = MW.ITEMS[id]; return '<div class="row"><img src="' + ICON.url(id) + '"><div class="f">' + D.n + '<br><small>' + (D.type === 'equip' ? stline(D.s) + (D.req && D.req.lv ? '　Lv.' + D.req.lv : '') + (D.req && D.req.job ? '　' + MW.JOBS[D.req.job].n : '') : esc(D.d || '')) + '</small></div><span style="color:#ffd84a">' + D.price + '</span><button class="btn" data-a="buy" data-id="' + id + '" data-n="1">買</button>' + (D.type !== 'equip' ? '<button class="btn" data-a="buy" data-id="' + id + '" data-n="10">×10</button>' : '') + '</div>'; }).join('');
+      H = '<div style="margin-bottom:4px">持有 ' + me.meso.toLocaleString() + ' 葉幣　<button class="btn g" data-a="open" data-w="inv">打開背包賣東西</button></div>' + SH.items.map(function (id) { var D = MW.ITEMS[id]; return '<div class="row"><img src="' + ICON.url(id) + '"><div class="f">' + D.n + '<br><small>' + (D.type === 'equip' ? stline(D.s) + (D.req && D.req.lv ? '　Lv.' + D.req.lv : '') + (D.req && D.req.job ? '　' + MW.JOBS[D.req.job].n : '') : esc(D.d || '')) + '</small></div><span style="color:#ffd84a">' + ((SH.price && SH.price[id]) || D.price) + '</span><button class="btn" data-a="buy" data-id="' + id + '" data-n="1">買</button>' + (D.type !== 'equip' ? '<button class="btn" data-a="buy" data-id="' + id + '" data-n="10">×10</button>' : '') + '</div>'; }).join('');
       H = win(SH.n, H);
     } else if (w === 'storage') {
       var st = me.store; H = '<div>倉庫葉幣：' + st.meso.toLocaleString() + '　<input class="t" id="stm" type="number" min="1" placeholder="數量"><button class="btn g" data-a="stMeso" data-d="1">存</button><button class="btn g" data-a="stMeso" data-d="-1">領</button></div><div style="margin:6px 0">存放中的道具（' + st.items.length + '/24）：<button class="btn g" data-a="open" data-w="inv">打開背包存入</button></div>' +
@@ -501,7 +521,19 @@
       case 'talk': UI.talk(b.getAttribute('data-n')); return;
       case 'revive': $('winhost').innerHTML = ''; UI.st.win = null; G.revive(); return;
       case 'tab': S.tab = b.getAttribute('data-t'); S.sel = null; S.invSc = 0; break;
-      case 'sel': S.sel = { tab: S.tab, i: +b.getAttribute('data-i') }; G.snd('click'); break;
+      case 'sel': { var si = +b.getAttribute('data-i');
+        if (S.scrollMode && S.tab === 'equip') { if (canScroll(me.inv.equip[si])) { S.scrConf = { w: 'inv', k: si }; G.snd('click'); } else { G.sys('這件裝備不能用這張卷軸'); G.snd('fail'); } break; }
+        if (S.multi) { var mk = S.tab + ':' + si; if (S.multi[mk]) delete S.multi[mk]; else S.multi[mk] = 1; G.snd('click'); break; }
+        S.sel = { tab: S.tab, i: si }; G.snd('click'); break; }
+      case 'cashOff': { var cs = b.getAttribute('data-s'), D0 = MW.AV.defLook(me.g || (me.look || {}).g || 'm'); me.look[cs] = D0[cs] || ''; G.sys('脫下造型裝備'); G.snd('click'); G.save(); break; }
+      case 'scrOk': { var cf = S.scrConf; S.scrollMode = 0; S.scrConf = null; if (cf) doScroll(cf.w, cf.k); return; }
+      case 'scrNo': S.scrConf = null; break;
+      case 'scrEnd': S.scrollMode = 0; S.scrConf = null; break;
+      case 'mOn': S.multi = {}; S.sel = null; break;
+      case 'mOff': S.multi = null; break;
+      case 'mAll': me.inv[S.tab].forEach(function (x, i) { S.multi[S.tab + ':' + i] = 1; }); break;
+      case 'mSell': { var ks = Object.keys(S.multi || {}), got = 0, n = 0; ks.map(function (k) { var q = k.split(':'); return [q[0], +q[1]]; }).sort(function (a, c) { return c[1] - a[1]; }).forEach(function (q) { var x = me.inv[q[0]][q[1]]; if (!x) return; got += sellPrice(x.id) * (x.q || 1); me.inv[q[0]].splice(q[1], 1); n++; });
+        me.meso += got; S.multi = {}; if (n) { G.sys('賣出 ' + n + ' 件，得到 ' + got.toLocaleString() + ' 葉幣'); G.snd('pick'); G.save(); } break; }
       case 'equip': equip(me.inv.equip[S.sel.i], S.sel.i); break;
       case 'unequip': { var s = b.getAttribute('data-s'), it = me.eq[s]; if (it && G.addItem(it)) { me.eq[s] = null; S.eqSel = null; G.snd('click'); } break; }
       case 'use': UI.useItem(S.sel.i); if (UI.st.win !== 'inv') return; if (!me.inv.use[S.sel.i]) S.sel = null; break;
@@ -511,7 +543,7 @@
       case 'withdraw': { var i2 = +b.getAttribute('data-i'), w2 = me.store.items[i2]; if (w2 && G.addItem(w2)) me.store.items.splice(i2, 1); break; }
       case 'stMeso': { var d = +b.getAttribute('data-d'), v = Math.max(0, Math.floor(num('stm', 0))); if (d > 0) v = Math.min(v, me.meso); else v = Math.min(v, me.store.meso); me.meso -= v * d; me.store.meso += v * d; break; }
       case 'invsc': S.invSc = (S.invSc || 0) + (+b.getAttribute('data-d')); break;
-      case 'eqsel': S.eqSel = S.eqSel === b.getAttribute('data-s') ? null : b.getAttribute('data-s'); break;
+      case 'eqsel': { var es = b.getAttribute('data-s'); if (S.scrollMode) { if (canScroll(me.eq[es])) { S.scrConf = { w: 'eq', k: es }; G.snd('click'); } else { G.sys('這件裝備不能用這張卷軸'); G.snd('fail'); } break; } S.eqSel = S.eqSel === es ? null : es; break; }
       case 'statdet': S.statDet = !S.statDet; break;
       case 'apauto': if (me.job === 'beginner') S.autoPick = !S.autoPick; else { var mk = G.job().main; me[mk] += me.ap; if (mk === 'int') me.mpMax += me.ap; me.ap = 0; G.sys('能力點數已全部加到 ' + mk.toUpperCase()); } break;
       case 'apauto2': { var J3 = MW.JOBS[b.getAttribute('data-j')], st3 = J3.stat, need = Math.max(0, st3[1] - me[st3[0]]), put = Math.min(need, me.ap); me[st3[0]] += put; me.ap -= put; if (st3[0] === 'int') me.mpMax += put; me[J3.main] += me.ap; if (J3.main === 'int') me.mpMax += me.ap; me.ap = 0; S.autoPick = false; G.sys('已依「' + J3.n + '」自動配點'); break; }
@@ -530,7 +562,7 @@
       case 'layout': UI.editLayout(true); return;
       case 'shop': S.shop = b.getAttribute('data-s'); S.win = 'shop'; break;
       case 'storage': S.storage = 1; S.win = 'storage'; break;
-      case 'buy': { var bid = b.getAttribute('data-id'), bn = +b.getAttribute('data-n'), D = MW.ITEMS[bid], cost = D.price * bn; if (me.meso < cost) { G.sys('葉幣不足'); G.snd('fail'); return; } var it2 = G.mkItem(bid); if (D.type !== 'equip') it2.q = bn; if (G.addItem(it2)) { me.meso -= cost; G.sys('購買「' + D.n + '」×' + bn); G.snd('pick'); } break; }
+      case 'buy': { var bid = b.getAttribute('data-id'), bn = +b.getAttribute('data-n'), D = MW.ITEMS[bid], SHP = MW.SHOPS[S.shop] || {}, cost = ((SHP.price && SHP.price[bid]) || D.price) * bn; if (me.meso < cost) { G.sys('葉幣不足'); G.snd('fail'); return; } var it2 = G.mkItem(bid); if (D.type !== 'equip') it2.q = bn; if (G.addItem(it2)) { me.meso -= cost; G.sys('購買「' + D.n + '」×' + bn); G.snd('pick'); } break; }
       case 'job': doJob(b.getAttribute('data-j')); break;
       case 'gift': { if (!me.giftPend) break; var gid = b.getAttribute('data-id'), ok = 0; for (var gi = 0; gi < 10; gi++) { var gw = G.mkItem(gid); if (gw && G.addItem(gw)) ok++; } var sc = G.mkItem('scW10'); sc.q = 30; G.addItem(sc); me.giftPend = 0; G.sys('已收到 ' + MW.ITEMS[gid].n + ' ×' + ok + '、武器攻擊卷軸 10% ×30' + (ok < 10 ? '（裝備欄滿了，少了 ' + (10 - ok) + ' 把）' : '')); G.save(); break; }
       case 'taxi': { var fee2 = +b.getAttribute('data-fee'); if (me.meso < fee2) { G.sys('葉幣不夠'); break; } me.meso -= fee2; UI.close(); G.enterMap(b.getAttribute('data-to')); G.sys('搭計程車到了' + MW.MAPS[b.getAttribute('data-to')].n); return; }
@@ -554,4 +586,20 @@
     UI.st.sel = null; G.snd('click'); G.sys('穿上「' + G.itemName(it) + '」');
   }
   G.sfx = lsGet('mw_sfx') === '0' ? 0 : 1;
+  // ---------- 原著：視窗可以拖曳標題列移動（每種視窗記住自己的位置） ----------
+  var dragHook = setInterval(function () { if (!$('winhost')) return; clearInterval(dragHook); var css = document.createElement('style'); css.textContent = '.mswin .mscell.scok{box-shadow:inset 0 0 0 2px #ffe14a;background:rgba(255,225,74,.18)}.mswin .mscell.scno{opacity:.35}.mswin .mscell.msel{box-shadow:inset 0 0 0 2px #4af;background:rgba(68,170,255,.25)}.mswin .mscell.msel:after{content:"✓";position:absolute;right:1px;top:-2px;color:#4af;font:bold 13px sans-serif;text-shadow:0 0 2px #000}#winhost .win h3,#winhost .mswin .msbg:before{cursor:move;touch-action:none}#winhost .mswin .msbg:before{content:"";position:absolute;left:0;right:22px;top:0;height:22px}';
+    document.head.appendChild(css);
+    UI.wpos = {}; try { UI.wpos = JSON.parse(lsGet('mw_wpos') || '{}') || {}; } catch (e) {}
+    var host = $('winhost'); function key() { return UI.st.win || ''; }
+    function apply() { var el = host.firstElementChild, p = UI.wpos[key()]; if (el && el.classList.contains('win')) el.style.translate = p ? p[0] + 'px ' + p[1] + 'px' : ''; }
+    new MutationObserver(apply).observe(host, { childList: true });
+    var drag = null;
+    host.addEventListener('pointerdown', function (e) { var w = e.target.closest && e.target.closest('.win'); if (!w || e.target.closest('button,input,select,textarea,[data-a],[data-q],[data-b]')) return;
+      var r = w.getBoundingClientRect(), bar = e.target.closest('h3') || (w.classList.contains('mswin') && e.clientY - r.top < 26 * (r.height / w.offsetHeight || 1)); if (!bar) return;
+      var p = UI.wpos[key()] || [0, 0]; drag = { k: key(), x: e.clientX, y: e.clientY, p0: p.slice(), el: w }; try { host.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
+    host.addEventListener('pointermove', function (e) { if (!drag) return; var p = [drag.p0[0] + e.clientX - drag.x, drag.p0[1] + e.clientY - drag.y];
+      p[0] = Math.max(-innerWidth * 0.6, Math.min(innerWidth * 0.6, p[0])); p[1] = Math.max(-innerHeight * 0.6, Math.min(innerHeight * 0.6, p[1])); UI.wpos[drag.k] = p; drag.el.style.translate = p[0] + 'px ' + p[1] + 'px'; });
+    function end() { if (!drag) return; drag = null; try { localStorage.setItem('mw_wpos', JSON.stringify(UI.wpos)); } catch (e) {} }
+    host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
+  }, 100);
 })();

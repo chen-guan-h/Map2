@@ -177,7 +177,7 @@
   MW.DROPS.pqHorny = { meso: [36, 54], mesoP: 40, items: [['o4000015', 60.0, 1, 1], ['potO', 2.0, 1, 1], ['scW10', 0.03, 1, 1], ['hBand', 0.44, 1, 1], ['tVest', 0.3, 1, 1], ['bPants', 0.31, 1, 1], ['sBoots', 0.08, 1, 1], ['o4010000', 0.9, 1, 1], ['o4020006', 0.9, 1, 1], ['potB', 2.0, 1, 1], ['wBow', 0.19, 1, 1], ['gGlove', 0.1, 1, 1], ['wBlade', 0.07, 1, 1], ['wStaff', 0.07, 1, 1], ['scW60', 0.075, 1, 1]] };
   MW.NPCS.pqguide = { n: '組隊任務嚮導 露娜', art: 'q_king', f: -1, look: { g: 'f', skin: 0, hair: '31050', face: '21002', cap: '1007047', top: '1057013', shoes: '1077000', h: 1, w: 1 }, say: ['我負責組隊任務。'] };
   // 原著嚮導在墮落城市（地圖載入後放在出生點旁）
-  if (MW.MAPS.kerning && !MW.MAPS.kerning.npcs.some(function (n) { return n[0] === 'pqguide'; })) MW.MAPS.kerning.npcs.push(['pqguide', 700, 1449]);
+  if (MW.MAPS.kerning && !MW.MAPS.kerning.npcs.some(function (n) { return n[0] === 'pqguide'; })) MW.MAPS.kerning.npcs.push(['pqguide', 1960, 1869]);   // 原著拉克里斯的位置（墮落城市地鐵入口旁，原著座標 -540, 426）
   // 關卡 2～4 的密碼區（原著：繩子 4 選 3、平台 5 選 3、木桶 6 選 3）
   //   原著地圖載入後用原著範圍（HeavenMS 9020001.js 的 stage2Rects／stage3Rects／stage4Rects，原著座標 x, y, 寬, 高）
   var RECTS = { 2: [[-755, -132, 4, 218], [-721, -340, 4, 166], [-586, -326, 4, 150], [-483, -181, 4, 222]],
@@ -188,6 +188,9 @@
   var AREAS = { 2: MW.MAPS.pq2.ropes.map(function (r) { return { x0: r[0] - 10, x1: r[0] + 10, y0: r[1], y1: r[2], rope: 1 }; }),
     3: MW.MAPS.pq3.plat.map(function (p) { return { x0: p[0], x1: p[1], y0: p[2] - 4, y1: p[2] + 4 }; }), 4: MW.MAPS.pq4.plat.map(function (p) { return { x0: p[0], x1: p[1], y0: p[2] - 4, y1: p[2] + 4 }; }) };
   var pq = null;   // 隊長：{ st, t0, pass, combo:{2,3,4}, tries, n }；隊員：只收狀態
+  // 原著：第 1 關交 3 張通行證就能過（隊伍少於 4 人時是隊員人數）
+  function passNeed() { return pq ? Math.min(3, pq.n - 1) : 3; }
+  Q.passNeed = passNeed;
   Q.pq = function () { return pq; }; Q.areaOf = function (st) { return areaOf(st); }; Q.QS = QS;
   function isLdr() { return Q.party && Q.party.ldr === meId(); }
   function pqSend(d) { Q.party && Q.party.mem.forEach(function (m) { if (m[0] !== meId()) NET().send('pq', d, m[0]); }); }
@@ -227,7 +230,7 @@
     if (d.k === 'go') { if (pq && d.st > pq.st) stageExp(pq.st); pq = { st: d.st, t0: d.t0, n: d.n }; if (d.st === 1) { take2('pqCoupon', 999); take2('pqPass', 999); } enterPq(d.st); }
     else if (d.k === 'end') pqEnd(d.msg, d.rew);
     else if (d.k === 'bonus') pqBonus();
-    else if (d.k === 'pass' && isLdr() && pq) { pq.pass++; G().sys('隊員交來通行證（' + pq.pass + '/' + (pq.n - 1) + '）', 'exp'); }
+    else if (d.k === 'pass' && isLdr() && pq) { pq.pass++; G().sys('隊員交來通行證（' + pq.pass + '/' + passNeed() + '）', 'exp'); }
     else if (d.k === 'info') G().sys(d.msg, 'exp');
   }
   function pqHtml() {
@@ -237,7 +240,7 @@
     var left = Math.max(0, PQ_TIME - Math.floor((Date.now() - pq.t0) / 1000));
     H += '<b>第 ' + pq.st + ' 關</b>　剩餘 ' + Math.floor(left / 60) + ' 分 ' + (left % 60) + ' 秒<br>';
     if (m === 'pq1') {
-      if (isLdr()) H += '隊員都答對後會交通行證給你。目前 ' + (pq.pass || 0) + '/' + (pq.n - 1) + '。<br>' + ((pq.pass || 0) >= pq.n - 1 ? '<button class="btn" data-q="pqnext">交出通行證，前往第 2 關</button>' : '') + (pq.n === 1 ? qHtml() : '');
+      if (isLdr()) H += '隊員都答對後會交通行證給你。目前 ' + (pq.pass || 0) + '/' + passNeed() + '。<br>' + ((pq.pass || 0) >= passNeed() ? '<button class="btn" data-q="pqnext">交出通行證，前往第 2 關</button>' : '') + (pq.n === 1 ? qHtml() : '');
       else H += qHtml();
     } else if (AREAS[pq.st]) {
       var what = { 2: ['4 條繩子', '抓住繩子（爬到半空）'], 3: ['5 個平台', '站上平台'], 4: ['6 個木桶', '站上木桶'] }[pq.st];

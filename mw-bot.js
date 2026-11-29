@@ -56,7 +56,7 @@
   function msg(to, t) { if (to === me()) G().sys(t, 'exp'); else NET().send('pt', { k: 'bm', t: t }, to); }
   B.cmd = function (id, c, i) { if (isLdr() && find(id)) apply(id, c, i, me()); else if (Q().party) NET().send('pt', { k: 'bc', b: id, c: c, i: i }, Q().party.ldr); if (c === 'rel' && B.myCtrl === id) B.myCtrl = null; MW.UI.render(); };
   function spotName() { var s = G().mapId; return s === 'pq2' ? '繩子' : s === 'pq3' ? '平台' : s === 'pq4' ? '木桶' : '位置'; }
-  function givePass(b) { var pq = Q().pq(); if (!pq || pq.st !== 1) return; b.pass = 0; b.gave = 1; pq.pass = (pq.pass || 0) + 1; G().sys(b.n + ' 交出通行證（' + pq.pass + '/' + (pq.n - 1) + '）', 'exp'); MW.UI.st.win === 'npc' && MW.UI.render(); }
+  function givePass(b) { var pq = Q().pq(); if (!pq || pq.st !== 1) return; b.pass = 0; b.gave = 1; pq.pass = (pq.pass || 0) + 1; G().sys(b.n + ' 交出通行證（' + pq.pass + '/' + Q().passNeed() + '）', 'exp'); MW.UI.st.win === 'npc' && MW.UI.render(); }
   // ---------- 物理（和玩家一樣：走路、跳、爬繩、下跳、重力） ----------
   function step(b, I, dt) {
     var g = G();
@@ -128,28 +128,35 @@
     if (t.rope) { if (b.rope === t.rope) { if (b.y > t.y + 6) I.u = 1; else if (b.y < t.y - 6) I.d = 1; return I; }
       if (Math.abs(b.x - t.rope.x) < 12 && (b.seg || b.rope) && b.y > t.rope.y0 && b.y <= t.rope.y1 + 6) { I.u = 1; return I; } dx = t.rope.x - b.x; }
     if (Math.abs(dx) > (t.tol || 10)) I[dx > 0 ? 'r' : 'l'] = 1;
-    if (b.rope) { if (dy < -20) I.u = 1; else if (dy > 20) I.d = 1; else { I.j = 1; I[dx > 0 ? 'r' : 'l'] = 1; } return I; }
+    // 在繩子上：爬到目標的高度（或繩子頂端）就往目標那邊跳下繩子
+    if (b.rope) { I.l = I.r = 0; var top = b.y <= b.rope.y0 + 3;
+      if (dy < -20 && !top) I.u = 1; else if (dy > 20 && b.y < b.rope.y1 - 3) I.d = 1; else { I.j = 1; I[dx >= 0 ? 'r' : 'l'] = 1; } return I; }
     if (b.seg && !t.rope) {
-      if (dy < -25 && Math.abs(dx) < 90) { var r = g.ropes.filter(function (r) { return Math.abs(r.x - b.x) < 140 && r.y1 >= b.y - 6 && r.y0 < b.y - 20; }).sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
-        if (r && dy < -90) { I.l = I.r = 0; if (Math.abs(r.x - b.x) > 10) I[r.x > b.x ? 'r' : 'l'] = 1; else I.u = 1; } else I.j = 1; }
+      // 目標在上面：跳得上去（原著跳躍約 70 像素高）就跳，跳不上去就找一條能爬到那個高度的繩子
+      if (dy < -25) {
+        if (dy > -68 && Math.abs(dx) < 120) { I.j = 1; if (Math.abs(dx) < 20) I[dx >= 0 ? 'r' : 'l'] = 1; }
+        else { var r = g.ropes.filter(function (r) { return r.y1 >= b.y - 6 && r.y1 <= b.y + 40 && r.y0 <= t.y + 30; }).sort(function (a, c) { return Math.abs(a.x - b.x) + Math.abs(a.x - t.x) * 0.5 - Math.abs(c.x - b.x) - Math.abs(c.x - t.x) * 0.5; })[0];
+          if (r) { I.l = I.r = 0; if (Math.abs(r.x - b.x) > 8) I[r.x > b.x ? 'r' : 'l'] = 1; else I.u = 1; } else b.noPath = (b.noPath || 0) + 1; } }
       else if (dy > 25 && Math.abs(dx) < 60 && !b.seg.solid) { I.d = 1; I.j = 1; }
     }
     return I;
   }
   function near(b, t) { if (t.rope) return b.rope === t.rope && Math.abs(b.y - t.y) < 10; return Math.abs(b.x - t.x) <= (t.tol || 12) + 2 && Math.abs(b.y - t.y) < 12 && b.seg; }
-  function goTo(b, t, dt) { if (near(b, t)) { b.stuck = 0; return null; } b.stuck += dt; if (b.stuck > 6) { b.stuck = 0; if (t.rope) { b.rope = t.rope; b.x = t.rope.x; b.y = t.y; b.seg = null; G().fxAdd('poof', b.x, b.y, 1, 0); } else put(b, t.x, t.y); return null; } return nav(b, t, dt); }
+  function goTo(b, t, dt) { if (near(b, t)) { b.stuck = 0; b.noPath = 0; return null; } b.stuck += dt; if (b.stuck > 6 || (b.noPath > 30 && b.stuck > 2)) { b.noPath = 0; b.stuck = 0; if (t.rope) { b.rope = t.rope; b.x = t.rope.x; b.y = t.y; b.seg = null; G().fxAdd('poof', b.x, b.y, 1, 0); } else put(b, t.x, t.y); return null; } return nav(b, t, dt); }
   // 打怪：找最近的怪（優先同一層），走到射程內面向它攻擊
   function hunt(b, dt, cx, cr) {
     var J = JOB[b.job], L = mobsHere().filter(function (m) { return cx == null || Math.abs(m.x - cx) < cr; }); if (!L.length) return null;
-    var m = b.tgt && L.indexOf(b.tgt) >= 0 ? b.tgt : L.sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 6) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 6); })[0];
+    var taken = function (m) { return bots().some(function (x) { return x !== b && x.tgt === m; }) ? 500 : 0; };   // 分散打不同的怪
+    var m = b.tgt && L.indexOf(b.tgt) >= 0 ? b.tgt : L.sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 6 + taken(a)) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 6 + taken(c)); })[0];
     if (m !== b.tgt) { b.tgt = m; b.stuck = 0; }
     var dx = m.x - b.x, dy = Math.abs(m.y - b.y), want = Math.min(J.rng * 0.7, 200);
     if (dy < 50 && Math.abs(dx) < want) { b.stuck = 0; if (Math.abs(dx) > 4) b.face = dx > 0 ? 1 : -1; return { atk: 1 }; }
-    b.stuck += dt; if (b.stuck > 4) { b.stuck = 0; put(b, m.x - (dx > 0 ? 1 : -1) * Math.min(60, want), m.y); return null; }
+    b.stuck += dt; if (b.stuck > 4 || (b.noPath > 30 && b.stuck > 2)) { b.stuck = 0; b.noPath = 0; put(b, m.x - (dx > 0 ? 1 : -1) * Math.min(60, want), m.y); return null; }
     return nav(b, { x: m.x - (dx > 0 ? 1 : -1) * want * 0.6, y: m.y, tol: want * 0.4 }, dt);
   }
   // 第 2～4 關站位：電腦隊員依序試組合，隊長檢查密碼失敗就換下一組（3 個以上的自主電腦隊員一定試得出來）
-  function combos(n) { var o = []; for (var a = 0; a < n; a++) for (var c = a + 1; c < n; c++) for (var d = c + 1; d < n; d++) o.push([a, c, d]); return o; }
+  function combos(L, k) { if (!k) return [[]]; var o = []; (function rec(s, cur) { if (cur.length === k) { o.push(cur.slice()); return; } for (var i = s; i < L.length; i++) { cur.push(L[i]); rec(i + 1, cur); cur.pop(); } })(0, []); return o; }
+  function inRect(o, a) { return o.x >= a.x0 && o.x <= a.x1 && o.y >= a.y0 && o.y <= a.y1 && (a.rope ? o.a === 'climb' || o.rope : o.a !== 'jump'); }
   function spotTarget(i) {
     var g = G(), pq = Q().pq(); if (!pq || !/^pq[234]$/.test(g.mapId)) return null; var A = Q().areaOf(+g.mapId.slice(2)), a = A[i]; if (!a) return null;
     if (a.rope) { var cx = (a.x0 + a.x1) / 2, r = g.ropes.filter(function (r) { return Math.abs(r.x - cx) < 14; })[0]; return r ? { rope: r, x: r.x, y: Math.max(r.y0 + 8, Math.min(r.y1 - 8, (a.y0 + a.y1) / 2)) } : null; }
@@ -170,11 +177,14 @@
       var dr = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && d.item.id === 'pqCoupon' && !d.pending && (!d.owner || d.owner === b.id || g.t - d.t0 > 15) && !bots().some(function (x) { return x !== b && x.dr === d.id; }); })
         .sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
       b.dr = dr ? dr.id : null;
-      if (dr && Math.abs(dr.y - b.y) < 260) { if (b.drG !== dr.id) { b.drG = dr.id; b.stuck = 0; } return goTo(b, { x: dr.x, y: dr.y, tol: 14 }, dt) || {}; }
+      if (dr) { if (b.drG !== dr.id) { b.drG = dr.id; b.stuck = 0; } return goTo(b, { x: dr.x, y: dr.y, tol: 14 }, dt) || {}; }
     }
     if (md === 'auto' && st >= 2 && st <= 4) {
-      var autos = bots().filter(function (x) { return x.mode === 'auto' && !x.dead; }), k = autos.indexOf(b), n = Q().areaOf(st).length, C = combos(n), co = C[(pq.tries || 0) % C.length];
-      if (k >= 0 && k < 3) { var t = spotTarget(co[k]); return t ? (goTo(b, t, dt) || {}) : {}; }
+      var A = Q().areaOf(st), P = g.pl, hum = [{ x: P.x, y: P.y, a: P.rope ? 'climb' : P.seg ? 'stand' : 'jump' }].concat(Object.keys(g.others).map(function (k2) { return g.others[k2]; }).filter(function (o) { return !o.bot && o.m === g.mapId; }));
+      var occ = A.map(function (a, i) { return hum.some(function (h) { return inRect(h, a); }) ? i : -1; }).filter(function (i) { return i >= 0; });
+      var free = A.map(function (a, i) { return i; }).filter(function (i) { return occ.indexOf(i) < 0; }), need = Math.max(0, 3 - occ.length);   // 真人站了幾個位置，電腦就少站幾個（讓位給玩家）
+      var autos = bots().filter(function (x) { return x.mode === 'auto' && !x.dead; }), k = autos.indexOf(b), C = combos(free, need), co = C[(pq.tries || 0) % Math.max(1, C.length)] || [];
+      if (k >= 0 && k < need) { var t = spotTarget(co[k]); return t ? (goTo(b, t, dt) || {}) : {}; }
       var sp = g.map.spawnAt || [100, 100]; return goTo(b, { x: sp[0] + 60 + k * 30, y: sp[1], tol: 20 }, dt) || {};   // 多出來的電腦隊員站到入口旁，不要擋到密碼區
     }
     var hI = hunt(b, dt); if (hI) return hI;

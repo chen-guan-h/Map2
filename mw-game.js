@@ -334,11 +334,12 @@
     // 原著：主人爬繩子／梯子時，寵物也掛在同一條繩子上，跟在主人下面
     if (P.rope) { Q.tgt = null; Q.x = P.rope.x; Q.y = Math.min(P.rope.y1, P.y + 32); Q.vx = Q.vy = 0; Q.seg = null; Q.onRope = 1; Q.anim = 'hang'; Q.stuck = 0; }
     else {
-    if (Q.onRope) { Q.onRope = 0; var g0 = G.groundBelow(Q.x, Q.y - 2); if (g0 && Math.abs(g0.y - Q.y) < 8) { Q.y = g0.y; Q.seg = g0; } }
+    // 主人爬上平台：寵物跟著一起上去（原著寵物會跟著主人爬到同一層）
+    if (Q.onRope) { Q.onRope = 0; if (P.seg) { Q.x = Math.max(P.seg.x0 + 2, Math.min(P.seg.x1 - 2, P.x - P.face * 20)); Q.y = P.seg.y; Q.seg = G.segAt(Q.x, Q.y, 3) || P.seg; Q.vx = Q.vy = 0; } else { var g0 = G.groundBelow(Q.x, Q.y - 2); if (g0 && Math.abs(g0.y - Q.y) < 8) { Q.y = g0.y; Q.seg = g0; } } }
     var tg = Q.tgt && G.drops[Q.tgt], tx = tg ? tg.x : P.x - P.face * 45, ty = tg ? tg.y : P.y;
     if (tg && Math.abs(Q.x - tg.x) < 22 && Math.abs(Q.y - tg.y) < 30) { G.pickDrop(tg); Q.tgt = null; }
     var dx = tx - Q.x, far = Math.hypot(dx, ty - Q.y);
-    if (far > 450 || Q.stuck > 2.5) { Q.x = tx; Q.y = ty; Q.vy = 0; Q.stuck = 0; Q.seg = G.segAt(Q.x, Q.y, 3); if (!Q.seg) { var g = G.groundBelow(Q.x, Q.y - 2); if (g) { Q.y = g.y; Q.seg = g; } } }
+    if (far > 450 || Q.stuck > 2.5) { if (!tg && P.seg) tx = Math.max(P.seg.x0 + 2, Math.min(P.seg.x1 - 2, tx)); Q.x = tx; Q.y = ty; Q.vy = 0; Q.stuck = 0; Q.seg = G.segAt(Q.x, Q.y, 3); if (!Q.seg) { var g = G.groundBelow(Q.x, Q.y - 2); if (g) { Q.y = g.y; Q.seg = g; } } }
     var sp = tg ? 280 : Math.min(260, 110 + Math.abs(dx) * 1.2);
     if (Q.seg) {
       if (Math.abs(dx) > 8) { Q.vx = Math.sign(dx) * sp; Q.face = Math.sign(dx); } else Q.vx = 0;

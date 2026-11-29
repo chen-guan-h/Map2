@@ -125,10 +125,16 @@
       m.x0 = x0 + 15; m.x1 = x1 - 15; return m; }; }, 50);
   // 原著的牆：走路時不能穿過牆
   var hook2 = setInterval(function () { var G = MW.G; if (!G || !G.update) return; clearInterval(hook2); var u0 = G.update;
-    G.update = function (dt) { var P = G.pl, ox = P.x; u0.apply(this, arguments); var M = G.map, D = M && M.ms && MS.data[M.ms]; if (!D || !P || P.rope || P.x === ox) return;
+    G.update = function (dt) { var P = G.pl, ox = P.x; u0.apply(this, arguments); var M = G.map, D = M && M.ms && MS.data[M.ms]; if (!D || !P) return;
+      // 原著地圖兩側是邊界：不能走出最左、最右的地面（避免從地圖邊緣掉下去）
+      if (G.segs.length && G.xr !== G.segs) { G.xr = G.segs; G.xlo = Math.min.apply(null, G.segs.map(function (s) { return s.x0; })); G.xhi = Math.max.apply(null, G.segs.map(function (s) { return s.x1; })); }
+      if (P.x < G.xlo + 10) { P.x = G.xlo + 10; P.vx = Math.max(0, P.vx); } else if (P.x > G.xhi - 10) { P.x = G.xhi - 10; P.vx = Math.min(0, P.vx); }
+      if (P.rope || P.x === ox) return;
       for (var i = 0; i < D.wall.length; i++) { var w = D.wall[i], wx = w[0], top = Math.min(w[1], w[2]), bot = Math.max(w[1], w[2]); if ((ox - wx) * (P.x - wx) > 0) continue;
         // 原著：走在地上只會被「從腳下這層地面往上長」的牆擋住（牆底剛好接在這層地面）；在空中則看腳的位置在不在牆的高度範圍內
         var hit = P.seg ? Math.abs(bot - P.y) <= 3 && top < P.y - 3 : P.y > top + 1 && P.y < bot - 1;
+        // 腳下這塊地面本身就橫跨牆的位置（例如弓箭手村計程車旁的階梯下方），表示牆只是上方階梯的邊，不擋路
+        if (hit && P.seg && P.seg.x0 < wx - 2 && P.seg.x1 > wx + 2) hit = false;
         if (hit) { P.x = wx - Math.sign(P.x - ox); P.vx = 0; break; } } }; }, 50);
   // ---------- 畫 ----------
   function frame(s, t) { var tot = 0, i; for (i = 0; i < s.length; i++) tot += s[i][3]; if (s.length < 2) return [s[0], 0]; var ms = (t * 1000) % tot; for (i = 0; i < s.length; i++) { if (ms < s[i][3]) return [s[i], ms / s[i][3]]; ms -= s[i][3]; } return [s[0], 0]; }
