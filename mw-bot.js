@@ -1,0 +1,275 @@
+// ==========================================================================
+// 組隊任務電腦隊員（假人）
+//   隊長在「組隊」視窗加入，職業由隊長選；等級 21（原著墮落城市組隊任務的最低等級），能力照職業固定
+//   運算都在隊長的手機：移動、打怪、被怪打、喝藥、撿通行券；位置每秒約 8 次同步給同房間的人
+//   預設「自主」：自己判斷要做什麼（第 1 關打鱷魚收通行券換通行證、第 2～4 關去站繩子／平台／木桶、第 5 關打頭目）
+//   指令：自主、待命、自主打怪、跟隨護駕、站到第幾個繩子／平台／木桶、丟出通行證；隊伍裡任何人都能接手控制（用自己的方向鍵、攻擊鍵）
+//   電腦隊員不拿經驗、不拿道具、不存檔；它打倒的怪，經驗不分給它，也不會減少真人分到的經驗
+// ==========================================================================
+(function () {
+  var MW = window.MW, B = MW.BOT = { list: [], inp: {}, myCtrl: null };
+  function G() { return MW.G; } function NET() { return MW.NET; } function Q() { return MW.QUEST; }
+  function me() { return NET().me || 'me'; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var LV = 21, WALK = 125, JUMP = 555, GRAV = 2000, MAXFALL = 670, CLIMB = 110;
+  // 21 級各職業（一轉後照主屬性配點、拿該職業 10 等武器的大約數值）
+  var JOB = { sword: { hp: 950, def: 45, atk: [95, 190], rng: 80, cd: 0.8, anim: 'slash', fx: 'slash', wp: 'wBlade' },
+    arcane: { hp: 420, def: 20, atk: [110, 200], rng: 300, cd: 0.9, anim: 'cast', fx: 'bolt', wp: 'wStaff' },
+    ranger: { hp: 560, def: 30, atk: [90, 175], rng: 380, cd: 0.7, anim: 'shoot', fx: 'arrow', wp: 'wBow' },
+    shade: { hp: 560, def: 30, atk: [85, 170], rng: 320, cd: 0.6, anim: 'throw', fx: 'star', wp: 'wClaw' },
+    brawler: { hp: 760, def: 40, atk: [95, 185], rng: 75, cd: 0.7, anim: 'punch', fx: 'slash', wp: 'wKnuckle' } };
+  var MODE = { auto: '自主', wait: '待命', hunt: '自主打怪', follow: '跟隨護駕', spot: '站位' };
+  var seq = 0;
+  function isLdr() { var p = Q().party; return !p || p.ldr === me(); }
+  function bots() { return B.list; }
+  function find(id) { return B.list.filter(function (b) { return b.id === id; })[0]; }
+  // 外觀：原著紙娃娃的基本髮型、臉型、衣服隨機搭配
+  function randLook(g) {
+    var I = (window.MW_MS || {}).idx || {}, L = MW.AV.defLook(g);
+    function pick(cat) { var ks = Object.keys(I).filter(function (k) { var e = I[k]; return e[0] === cat && e[3] === 'core' && (e[2] === g || e[2] === 'u'); }); return ks.length ? ks[Math.floor(Math.random() * ks.length)] : null; }
+    ['hair', 'face'].forEach(function (c) { var v = pick(c); if (v) L[c] = v; });
+    L.skin = Math.floor(Math.random() * 3); return L;
+  }
+  function sendRos() { var p = Q().party; if (!p) return; p.mem.forEach(function (m) { if (m[0] !== me() && !/^bot:/.test(m[0])) NET().send('pt', { k: 'ros', p: p }, m[0]); }); }
+  B.add = function (job) {
+    if (!isLdr()) { G().sys('只有隊長可以加入電腦隊員'); return; }
+    if (!Q().party) Q().create();
+    var p = Q().party; if (p.mem.length >= 12) { G().sys('隊伍已滿 12 人'); return; }
+    var g = Math.random() < 0.5 ? 'm' : 'f', J = MW.JOBS[job], n = bots().filter(function (b) { return b.job === job; }).length + 1;
+    var P = G().pl, b = { id: 'bot:' + String(me()).slice(0, 6) + ':' + (++seq), n: '電腦' + J.n + n, job: job, g: g, look: randLook(g), x: P.x - 30 * (bots().length + 1), y: P.y, vx: 0, vy: 0, seg: null, rope: null, face: 1, anim: 'stand',
+      hp: JOB[job].hp, hm: JOB[job].hp, mode: 'auto', cmd: null, ctrl: null, atkT: 0, act: null, actT: 0, inv: 0, cp: 0, pass: 0, need: 0, m: G().mapId, potT: 0, stuck: 0, goal: null };
+    b.seg = G().groundBelow(b.x, b.y - 4); if (b.seg) b.y = b.seg.y;
+    MW.AV.preload(b.look, g); B.list.push(b); p.mem.push([b.id, b.n]); sendRos(); G().sys(b.n + '（Lv.' + LV + '）加入了隊伍', 'exp'); MW.UI.render();
+  };
+  B.remove = function (id) { var b = find(id); if (!b) return; B.list = B.list.filter(function (x) { return x !== b; }); delete G().others[id]; var p = Q().party; if (p) { p.mem = p.mem.filter(function (m) { return m[0] !== id; }); sendRos(); } NET().send('pt', { k: 'bx', L: [id] }); G().sys(b.n + ' 離開了隊伍'); };
+  // ---------- 指令 ----------
+  function apply(id, c, i, from) {
+    var b = find(id); if (!b) return;
+    if (c === 'take') { if (b.ctrl && b.ctrl !== from) { msg(from, '已經有人在控制 ' + b.n); return; } b.ctrl = from; msg(from, '開始控制 ' + b.n + '（方向鍵、跳躍、攻擊都會讓它動；再按一次「交還」恢復電腦控制）'); if (from === me()) B.myCtrl = id; else NET().send('pt', { k: 'bk', b: id, on: 1 }, from); return; }
+    if (c === 'rel') { if (b.ctrl === from || isLdr()) { if (b.ctrl && b.ctrl !== me()) NET().send('pt', { k: 'bk', b: id, on: 0 }, b.ctrl); if (b.ctrl === me()) B.myCtrl = null; b.ctrl = null; delete B.inp[id]; msg(from, b.n + ' 回到電腦控制（' + MODE[b.mode] + '）'); } return; }
+    if (c === 'pass') { if (b.pass) givePass(b); else if (b.gave) msg(from, b.n + '：通行證已經交給隊長了'); else msg(from, b.n + '：我還沒有通行證（通行券 ' + b.cp + '/' + (b.need || '?') + '）'); return; }
+    if (c === 'del') { if (from === me()) B.remove(id); return; }
+    if (!MODE[c]) return;
+    b.mode = c; b.cmd = c === 'spot' ? i : null; b.who = from; b.goal = null; b.stuck = 0;
+    msg(from, b.n + '：' + (c === 'spot' ? '站到第 ' + (i + 1) + ' 個' + spotName() : MODE[c]));
+  }
+  function msg(to, t) { if (to === me()) G().sys(t, 'exp'); else NET().send('pt', { k: 'bm', t: t }, to); }
+  B.cmd = function (id, c, i) { if (isLdr() && find(id)) apply(id, c, i, me()); else if (Q().party) NET().send('pt', { k: 'bc', b: id, c: c, i: i }, Q().party.ldr); if (c === 'rel' && B.myCtrl === id) B.myCtrl = null; MW.UI.render(); };
+  function spotName() { var s = G().mapId; return s === 'pq2' ? '繩子' : s === 'pq3' ? '平台' : s === 'pq4' ? '木桶' : '位置'; }
+  function givePass(b) { var pq = Q().pq(); if (!pq || pq.st !== 1) return; b.pass = 0; b.gave = 1; pq.pass = (pq.pass || 0) + 1; G().sys(b.n + ' 交出通行證（' + pq.pass + '/' + (pq.n - 1) + '）', 'exp'); MW.UI.st.win === 'npc' && MW.UI.render(); }
+  // ---------- 物理（和玩家一樣：走路、跳、爬繩、下跳、重力） ----------
+  function step(b, I, dt) {
+    var g = G();
+    if (b.dead) { b.anim = 'dead'; return; }
+    if (b.inv > 0) b.inv -= dt; if (b.actT > 0) { b.actT -= dt; if (b.actT <= 0) b.act = null; }
+    if (b.rope) {
+      var R = b.rope; b.vx = b.vy = 0; if (I.u) b.y -= CLIMB * dt; else if (I.d) b.y += CLIMB * dt; b.anim = 'climb'; b.cm = I.u || I.d;
+      if (b.y <= R.y0) { var s = g.segAt(R.x, R.y0, 3); if (s) { b.y = s.y; b.seg = s; b.rope = null; } else b.y = R.y0; }
+      if (b.y >= R.y1) { b.rope = null; var g2 = g.groundBelow(b.x, b.y - 2); if (g2 && Math.abs(g2.y - b.y) < 6) { b.y = g2.y; b.seg = g2; } }
+      if (I.j && (I.l || I.r)) { b.rope = null; b.vy = -300; b.vx = (I.l ? -1 : 1) * 130; b.face = I.l ? -1 : 1; }
+      return;
+    }
+    var onG = !!b.seg;
+    if ((I.u || (I.d && onG)) && !b.act) for (var i = 0; i < g.ropes.length; i++) { var r = g.ropes[i]; if (Math.abs(b.x - r.x) < 16 && ((I.u && b.y > r.y0 + 4 && b.y <= r.y1 + 6) || (I.d && onG && Math.abs(b.y - r.y0) < 6))) { b.rope = r; b.x = r.x; b.seg = null; if (I.d) b.y = r.y0 + 6; b.anim = 'climb'; return; } }
+    var dir = b.knock ? 0 : (I.r ? 1 : 0) - (I.l ? 1 : 0); if (dir && !b.act) b.face = dir;
+    if (onG) {
+      if (b.act) b.vx = 0; else { var tv = dir * WALK, ac = (tv === 0 ? 1000 : 1400) * dt; b.vx += Math.max(-ac, Math.min(ac, tv - b.vx)); }
+      if (I.j && !b.jh && !b.act && !b.knock) { b.jh = 1; if (I.d && !b.seg.solid) { b.dropIg = b.seg; b.dropT = 0.35; b.seg = null; b.vy = 30; } else { b.vy = -JUMP; b.seg = null; } }
+    } else if (dir) b.vx = Math.max(-WALK, Math.min(WALK, b.vx + dir * 110 * dt));
+    if (!I.j) b.jh = 0;
+    var py = b.y; b.x += b.vx * dt; b.x = Math.max(20, Math.min(g.map.w - 20, b.x));
+    if (b.dropT > 0) { b.dropT -= dt; if (b.dropT <= 0) b.dropIg = null; }
+    if (b.seg) { if (b.x < b.seg.x0 || b.x > b.seg.x1) { var nx = g.segAt(b.x, b.seg.y, 2); if (nx) b.seg = nx; else { b.seg = null; b.vy = 0; } } else b.y = b.seg.y; }
+    if (!b.seg) {
+      b.vy = Math.min(MAXFALL, b.vy + GRAV * dt); b.y += b.vy * dt;
+      if (b.vy > 0) { g.segs.forEach(function (s) { if (s === b.dropIg) return; if (b.x >= s.x0 && b.x <= s.x1 && py <= s.y + 0.5 && b.y >= s.y && (!b.seg || s.y < b.seg.y)) b.seg = s; }); if (b.seg) { b.y = b.seg.y; b.vy = 0; b.knock = 0; } }
+      if (b.y > g.map.h + 200) { var gb = g.groundBelow(b.x, 0) || g.segs[0]; b.x = Math.max(gb.x0 + 10, Math.min(gb.x1 - 10, b.x)); b.y = gb.y; b.seg = gb; b.vy = 0; }
+    }
+    b.anim = b.act ? b.act : !b.seg ? 'jump' : Math.abs(b.vx) > 1 ? 'walk' : (g.t - (b.hitT || -99) < 4 ? 'alert' : 'stand');
+    if (I.atk && !b.act && !b.knock) attack(b);
+  }
+  function put(b, x, y) { var g = G(), s = g.groundBelow(x, y - 4) || g.segAt(x, y, 6); b.x = x; b.y = s ? s.y : y; b.seg = s; b.rope = null; b.vx = b.vy = 0; g.fxAdd('poof', b.x, b.y, 1, 0); }
+  // ---------- 攻擊（傷害給負責怪物的人判定；經驗不算電腦隊員） ----------
+  function attack(b) {
+    var g = G(), J = JOB[b.job]; if (b.atkT > g.t || b.rope) return;
+    b.atkT = g.t + J.cd; b.act = J.anim; b.actT = 0.55; b.hitT = g.t;
+    var m = Object.keys(g.mobs).map(function (k) { return g.mobs[k]; }).filter(function (m) { if (m.dead) return false; var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < J.rng && dy < 70 + m.h * 0.4; })
+      .sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
+    var tx = m ? m.x : b.x + b.face * J.rng;
+    g.fxAdd(J.fx, b.x, b.y, b.face, 0, tx); NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, fx: J.fx, a: J.anim, x: Math.round(b.x), y: Math.round(b.y), f: b.face, tx: Math.round(tx) });
+    if (!m) return;
+    var D = MW.MOBS[m.type], v = Math.max(1, Math.round(J.atk[0] + Math.random() * (J.atk[1] - J.atk[0]) - D.def * 0.6)); if (g.gm && g.gm.oneHit) v = m.hp + 1;
+    g.dmgText(m.x, m.y - m.h - 6, v, 'other', 0.2); m.hitT = g.t + 0.2; g.fxAdd('hit', m.x, m.y - m.h * 0.5, b.face, 0.2);
+    if (g.auth) g.hitMobs([[m.id, [v]]], b.id); else NET().send('mh', { m: g.mapId, L: [[m.id, [v]]], b: b.id });
+  }
+  // ---------- 被怪物碰到、喝藥、倒下 ----------
+  function hurtCheck(b, dt) {
+    var g = G(); b.potT -= dt;
+    if (b.dead) { if (g.t > b.revT) { b.dead = 0; b.hp = Math.round(b.hm * 0.5); var sp = g.map.spawnAt || [g.pl.x, g.pl.y]; put(b, sp[0], sp[1]); b.inv = 2; } return; }
+    if (b.inv > 0 || g.map.safe || (g.gm && g.gm.god)) return;
+    Object.keys(g.mobs).forEach(function (k) { var m = g.mobs[k]; if (m.dead || b.inv > 0) return; var my = m.y + (m.yo || 0);
+      if (Math.abs(m.x - b.x) < m.w * 0.4 + 12 && b.y > my - m.h * 0.85 && b.y - 60 < my) { var d = Math.max(1, Math.round(MW.MOBS[m.type].atk * (0.85 + Math.random() * 0.3) - JOB[b.job].def * 0.5));
+        b.hp -= d; b.inv = 1.5; b.hitT = g.t; g.dmgText(b.x, b.y - 80, d, 'hurt', 0); if (!b.rope) { b.vy = -230; b.vx = (b.x > m.x ? 1 : -1) * 110; b.seg = null; b.knock = 1; b.act = null; } } });
+    if (b.hp <= 0) { b.hp = 0; b.dead = 1; b.revT = g.t + 8; b.act = null; g.sys(b.n + ' 倒下了，8 秒後回到地圖入口'); return; }
+    if (b.hp < b.hm * 0.45 && b.potT <= 0) { b.potT = 4; b.hp = Math.min(b.hm, b.hp + Math.round(b.hm * 0.5)); }   // 自動喝藥（電腦隊員的藥水不用錢）
+  }
+  // ---------- 撿通行券 ----------
+  function pick(b) {
+    var g = G(); Object.keys(g.drops).forEach(function (k) { var d = g.drops[k]; if (!d.item || d.item.id !== 'pqCoupon' || d.pending || (d.pop || 0) < 0.6) return;
+      if (Math.abs(d.x - b.x) > 40 || Math.abs(d.y - b.y) > 40) return; if (d.owner && d.owner !== b.id && g.t - d.t0 < 15 && (g.others[d.owner] || d.owner === me())) return;
+      if (g.auth) { delete g.drops[k]; NET().send('dr', { m: g.mapId, rm: [k], by: b.id }); got(b, d); } else { d.pending = g.t; NET().send('pk', { m: g.mapId, id: k, b: b.id }); setTimeout(function () { if (g.drops[k]) g.drops[k].pending = 0; }, 1500); } });
+  }
+  function got(b, d) { if (d.item && d.item.id === 'pqCoupon') b.cp += d.item.q || 1; }
+  // ---------- 自主判斷 ----------
+  function mobsHere() { var g = G(); return Object.keys(g.mobs).map(function (k) { return g.mobs[k]; }).filter(function (m) { return !m.dead; }); }
+  // 走到目標：同一層用走的；目標在上面就跳或爬繩子；在下面就下跳；太久走不到就瞬移過去（原著沒有，避免卡住）
+  function nav(b, t, dt) {
+    var I = {}, g = G(), dx = t.x - b.x, dy = t.y - b.y;
+    if (t.rope) { if (b.rope === t.rope) { if (b.y > t.y + 6) I.u = 1; else if (b.y < t.y - 6) I.d = 1; return I; }
+      if (Math.abs(b.x - t.rope.x) < 12 && (b.seg || b.rope) && b.y > t.rope.y0 && b.y <= t.rope.y1 + 6) { I.u = 1; return I; } dx = t.rope.x - b.x; }
+    if (Math.abs(dx) > (t.tol || 10)) I[dx > 0 ? 'r' : 'l'] = 1;
+    if (b.rope) { if (dy < -20) I.u = 1; else if (dy > 20) I.d = 1; else { I.j = 1; I[dx > 0 ? 'r' : 'l'] = 1; } return I; }
+    if (b.seg && !t.rope) {
+      if (dy < -25 && Math.abs(dx) < 90) { var r = g.ropes.filter(function (r) { return Math.abs(r.x - b.x) < 140 && r.y1 >= b.y - 6 && r.y0 < b.y - 20; }).sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
+        if (r && dy < -90) { I.l = I.r = 0; if (Math.abs(r.x - b.x) > 10) I[r.x > b.x ? 'r' : 'l'] = 1; else I.u = 1; } else I.j = 1; }
+      else if (dy > 25 && Math.abs(dx) < 60 && !b.seg.solid) { I.d = 1; I.j = 1; }
+    }
+    return I;
+  }
+  function near(b, t) { if (t.rope) return b.rope === t.rope && Math.abs(b.y - t.y) < 10; return Math.abs(b.x - t.x) <= (t.tol || 12) + 2 && Math.abs(b.y - t.y) < 12 && b.seg; }
+  function goTo(b, t, dt) { if (near(b, t)) { b.stuck = 0; return null; } b.stuck += dt; if (b.stuck > 6) { b.stuck = 0; if (t.rope) { b.rope = t.rope; b.x = t.rope.x; b.y = t.y; b.seg = null; G().fxAdd('poof', b.x, b.y, 1, 0); } else put(b, t.x, t.y); return null; } return nav(b, t, dt); }
+  // 打怪：找最近的怪（優先同一層），走到射程內面向它攻擊
+  function hunt(b, dt, cx, cr) {
+    var J = JOB[b.job], L = mobsHere().filter(function (m) { return cx == null || Math.abs(m.x - cx) < cr; }); if (!L.length) return null;
+    var m = b.tgt && L.indexOf(b.tgt) >= 0 ? b.tgt : L.sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 6) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 6); })[0];
+    if (m !== b.tgt) { b.tgt = m; b.stuck = 0; }
+    var dx = m.x - b.x, dy = Math.abs(m.y - b.y), want = Math.min(J.rng * 0.7, 200);
+    if (dy < 50 && Math.abs(dx) < want) { b.stuck = 0; if (Math.abs(dx) > 4) b.face = dx > 0 ? 1 : -1; return { atk: 1 }; }
+    b.stuck += dt; if (b.stuck > 4) { b.stuck = 0; put(b, m.x - (dx > 0 ? 1 : -1) * Math.min(60, want), m.y); return null; }
+    return nav(b, { x: m.x - (dx > 0 ? 1 : -1) * want * 0.6, y: m.y, tol: want * 0.4 }, dt);
+  }
+  // 第 2～4 關站位：電腦隊員依序試組合，隊長檢查密碼失敗就換下一組（3 個以上的自主電腦隊員一定試得出來）
+  function combos(n) { var o = []; for (var a = 0; a < n; a++) for (var c = a + 1; c < n; c++) for (var d = c + 1; d < n; d++) o.push([a, c, d]); return o; }
+  function spotTarget(i) {
+    var g = G(), pq = Q().pq(); if (!pq || !/^pq[234]$/.test(g.mapId)) return null; var A = Q().areaOf(+g.mapId.slice(2)), a = A[i]; if (!a) return null;
+    if (a.rope) { var cx = (a.x0 + a.x1) / 2, r = g.ropes.filter(function (r) { return Math.abs(r.x - cx) < 14; })[0]; return r ? { rope: r, x: r.x, y: Math.max(r.y0 + 8, Math.min(r.y1 - 8, (a.y0 + a.y1) / 2)) } : null; }
+    var x = (a.x0 + a.x1) / 2, s = g.segs.filter(function (s) { return x >= s.x0 && x <= s.x1 && s.y >= a.y0 - 2 && s.y <= a.y1 + 2; })[0];
+    return { x: x, y: s ? s.y : a.y1 - 3, tol: Math.max(4, (a.x1 - a.x0) / 2 - 6) };
+  }
+  function think(b, dt) {
+    var g = G(), pq = Q().pq(), st = /^pq\d$/.test(g.mapId) && pq ? +g.mapId.slice(2) : 0, md = b.mode;
+    if (md === 'wait') return {};
+    if (md === 'spot') { var t0 = spotTarget(b.cmd); return t0 ? (goTo(b, t0, dt) || {}) : {}; }
+    if (md === 'follow') { var w = b.who === me() ? g.pl : g.others[b.who]; if (!w || w.m && w.m !== g.mapId) return {};
+      var h = hunt(b, dt, w.x, 260); if (h) return h; return Math.abs(w.x - b.x) > 70 || Math.abs(w.y - b.y) > 40 ? (goTo(b, { x: w.x - 40 * (b.face || 1), y: w.y, tol: 40 }, dt) || {}) : {}; }
+    if (md === 'auto' && st === 1 && pq && !b.gave) {
+      if (b.pass) { givePass(b); return {}; }
+      if (!b.need) { var QS = Q().QS || [[0, 6]]; b.need = QS[Math.floor(Math.random() * QS.length)][1]; }
+      if (b.cp >= b.need) { b.cp = 0; b.pass = 1; g.sys(b.n + ' 答對問題，拿到通行證', 'exp'); return {}; }
+      // 地上有沒人要的通行券：先去撿（同一層、近的優先；被別的電腦隊員鎖定的不搶）
+      var dr = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && d.item.id === 'pqCoupon' && !d.pending && (!d.owner || d.owner === b.id || g.t - d.t0 > 15) && !bots().some(function (x) { return x !== b && x.dr === d.id; }); })
+        .sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
+      b.dr = dr ? dr.id : null;
+      if (dr && Math.abs(dr.y - b.y) < 260) { if (b.drG !== dr.id) { b.drG = dr.id; b.stuck = 0; } return goTo(b, { x: dr.x, y: dr.y, tol: 14 }, dt) || {}; }
+    }
+    if (md === 'auto' && st >= 2 && st <= 4) {
+      var autos = bots().filter(function (x) { return x.mode === 'auto' && !x.dead; }), k = autos.indexOf(b), n = Q().areaOf(st).length, C = combos(n), co = C[(pq.tries || 0) % C.length];
+      if (k >= 0 && k < 3) { var t = spotTarget(co[k]); return t ? (goTo(b, t, dt) || {}) : {}; }
+      var sp = g.map.spawnAt || [100, 100]; return goTo(b, { x: sp[0] + 60 + k * 30, y: sp[1], tol: 20 }, dt) || {};   // 多出來的電腦隊員站到入口旁，不要擋到密碼區
+    }
+    var hI = hunt(b, dt); if (hI) return hI;
+    // 沒有怪：在附近走走
+    if (!b.wan || g.t > b.wanT) { b.wan = b.x + (Math.random() - 0.5) * 300; b.wanT = g.t + 3 + Math.random() * 3; }
+    return Math.abs(b.wan - b.x) > 15 && b.seg ? (b.wan > b.x ? { r: 1 } : { l: 1 }) : {};
+  }
+  // ---------- 每一格（隊長的手機） ----------
+  var lastBs = 0;
+  B.tick = function (dt) {
+    var g = G(); if (!g.me || !g.map) return;
+    var p = Q().party; if (B.list.length && (!p || p.ldr !== me())) { B.list.forEach(function (b) { delete g.others[b.id]; }); NET().send('pt', { k: 'bx', L: B.list.map(function (b) { return b.id; }) }); B.list = []; B.myCtrl = null; return; }
+    B.list.forEach(function (b) {
+      if (b.m !== g.mapId) { b.m = g.mapId; b.tgt = null; b.goal = null; b.cp = 0; b.pass = 0; b.need = 0; b.gave = 0; b.dead = 0; b.hp = Math.max(b.hp, Math.round(b.hm * 0.5)); put(b, g.pl.x - 40 - 25 * B.list.indexOf(b), g.pl.y); }
+      if (b.ctrl && b.ctrl !== me() && !NET().peers[b.ctrl]) { b.ctrl = null; delete B.inp[b.id]; }
+      if (b.tgt && (b.tgt.dead || !g.mobs[b.tgt.id])) b.tgt = null;
+      var I = b.ctrl ? (B.inp[b.id] || {}) : (b.dead ? {} : think(b, dt) || {});
+      step(b, I, dt); hurtCheck(b, dt); if (!b.ctrl && !b.dead && b.mode !== 'wait' && !b.gave) pick(b);
+      var o = g.others[b.id] || (g.others[b.id] = { id: b.id, bot: 1 });
+      o.m = g.mapId; o.x = o.tx = b.x; o.y = o.ty = b.y; o.f = b.face; o.a = b.anim; o.n = b.n; o.g = b.g; o.j = b.job; o.l = LV; o.hp = b.hp; o.hm = b.hm; o.w = JOB[b.job].wp; o.seen = g.t; o.c = b.cm ? 1 : 0; o.rp = b.rope && b.rope.kind !== 'ladder' ? 1 : 0; o.e = b.dead ? 'stunned' : (g.t - (b.hitT || -9) < 0.9 && b.inv > 0 ? 'hit' : '');
+      o.lk = o.lk || MW.AV.fix(MW.AV.withEquip(b.look, { weapon: { id: JOB[b.job].wp } }), b.g); o.md = b.mode; o.ct = b.ctrl; o.cp = b.cp; o.ps = b.pass; o.ow = me();
+      if (b.act) { o.act = b.act; o.actT = g.t - 0.5 + b.actT; }
+    });
+    if (B.list.length && g.t - lastBs > 0.12) { lastBs = g.t; NET().send('pt', { k: 'bs', L: B.list.map(function (b) { var o = g.others[b.id]; return [b.id, o.m, Math.round(o.x), Math.round(o.y), o.f, o.a, o.n, o.g, o.j, o.l, o.hp, o.hm, o.w, o.c, o.rp, o.e, o.md, o.ct, o.cp, o.ps, b.act ? 1 : 0]; }), lk: g.t - (B.lkT || 0) > 2 ? B.list.map(function (b) { return [b.id, g.others[b.id].lk]; }) : null }); if (g.t - (B.lkT || 0) > 2) B.lkT = g.t; }
+  };
+  // ---------- 收到的訊息（掛在組隊訊息 pt 上，不用改連線模組） ----------
+  function onMsg(d, from) {
+    var g = G();
+    if (d.k === 'bs') { var L = {}; (d.lk || []).forEach(function (x) { L[x[0]] = x[1]; });
+      d.L.forEach(function (q) { var o = g.others[q[0]] || (g.others[q[0]] = { id: q[0], bot: 1, x: q[2], y: q[3] }); o.m = q[1]; o.tx = q[2]; o.ty = q[3]; o.f = q[4]; o.a = q[5]; o.n = q[6]; o.g = q[7]; o.j = q[8]; o.l = q[9]; o.hp = q[10]; o.hm = q[11]; o.w = q[12]; o.c = q[13]; o.rp = q[14]; o.e = q[15]; o.md = q[16]; o.ct = q[17]; o.cp = q[18]; o.ps = q[19]; o.ow = from; o.seen = g.t;
+        if (q[20] && o.a) { o.act = o.act || q[5]; } if (L[q[0]]) { var lk = MW.AV.fix(L[q[0]], o.g); if (!o.lk || MW.AV.key(o.lk) !== MW.AV.key(lk)) MW.AV.preload(lk, o.g); o.lk = lk; } });
+      if (B.myCtrl && !g.others[B.myCtrl]) B.myCtrl = null; return true; }
+    if (d.k === 'bx') { d.L.forEach(function (id) { delete g.others[id]; if (B.myCtrl === id) B.myCtrl = null; }); return true; }
+    if (d.k === 'bf') { if (d.m === g.mapId) { g.fxAdd(d.fx, d.x, d.y, d.f, 0, d.tx); var o2 = g.others[d.b]; if (o2) { o2.act = d.a; o2.actT = g.t; } } return true; }
+    if (d.k === 'bc') { var p = Q().party; if (p && p.ldr === me() && p.mem.some(function (m) { return m[0] === from; })) apply(d.b, d.c, d.i, from); return true; }
+    if (d.k === 'bi') { var b = find(d.b); if (b && b.ctrl === from) B.inp[d.b] = d.in || {}; return true; }
+    if (d.k === 'bk') { B.myCtrl = d.on ? d.b : (B.myCtrl === d.b ? null : B.myCtrl); MW.UI.render(); return true; }
+    if (d.k === 'bm') { g.sys(d.t, 'exp'); return true; }
+    return false;
+  }
+  // ---------- 視窗：組隊視窗裡的電腦隊員、點電腦隊員出現的指令視窗 ----------
+  function botsShown() { var g = G(), p = Q().party; return p ? p.mem.filter(function (m) { return /^bot:/.test(m[0]); }).map(function (m) { return [m[0], m[1], g.others[m[0]] || {}]; }) : []; }
+  B.partyHtml = function () {
+    var p = Q().party, H = '<div style="margin-top:8px"><b>電腦隊員（Lv.' + LV + '）</b>', L = botsShown();
+    H += L.length ? L.map(function (x) { var o = x[2], c = o.ct; return '<div class="row"><div class="f">' + esc(x[1]) + '　<small>HP ' + (o.hp || 0) + '/' + (o.hm || 0) + '・' + (MODE[o.md] || '自主') + (c ? '・' + (c === me() ? '你在控制' : '有人在控制') : '') + '</small></div>' +
+      '<button class="btn g" data-b="win" data-id="' + x[0] + '">指令</button><button class="btn' + (B.myCtrl === x[0] ? '' : ' g') + '" data-b="' + (B.myCtrl === x[0] ? 'rel' : 'take') + '" data-id="' + x[0] + '">' + (B.myCtrl === x[0] ? '交還' : '遠端控制') + '</button></div>'; }).join('') : '<div class="det">目前沒有電腦隊員</div>';
+    if (isLdr()) H += '<div style="margin-top:4px"><small>加入電腦隊員（隊伍最多 12 人）：</small><br>' + ['sword', 'arcane', 'ranger', 'shade', 'brawler'].map(function (j) { return '<button class="btn g" data-b="add" data-id="' + j + '">' + MW.JOBS[j].n + '</button>'; }).join('') + '</div>';
+    return H + '</div>';
+  };
+  function botWin() {
+    var id = MW.UI.st.bot, o = G().others[id]; if (!o) return '<div class="win"><h3><span>電腦隊員</span><button data-a="close">✕</button></h3><div class="wb">這個電腦隊員已經離開了。</div></div>';
+    var mid = G().mapId, nSpot = /^pq[234]$/.test(mid) ? Q().areaOf(+mid.slice(2)).length : 0, mine = B.myCtrl === id;
+    var H = '<div class="det">' + esc(o.n) + '（' + (MW.JOBS[o.j] || {}).n + ' Lv.' + o.l + '）　HP ' + o.hp + '/' + o.hm + '<br>目前：' + (MODE[o.md] || '自主') + (o.ct ? '・' + (o.ct === me() ? '你在控制' : '有人在控制') : '') + (mid === 'pq1' ? '<br>通行券 ' + (o.cp || 0) + ' 張' + (o.ps ? '・有通行證' : '') : '') + '</div>';
+    H += '<div style="margin:6px 0">' + [['auto', '自主'], ['hunt', '自主打怪'], ['follow', '跟隨護駕'], ['wait', '待命'], ['pass', '丟出通行證']].map(function (x) { return '<button class="btn' + (o.md === x[0] ? '' : ' g') + '" data-b="' + x[0] + '" data-id="' + id + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (nSpot) H += '<div style="margin:6px 0"><small>站到第幾個' + spotName() + '：</small><br>' + Array.apply(null, Array(nSpot)).map(function (_, i) { return '<button class="btn g" data-b="spot" data-i="' + i + '" data-id="' + id + '">' + (i + 1) + '</button>'; }).join('') + '</div>';
+    H += '<button class="btn" data-b="' + (mine ? 'rel' : 'take') + '" data-id="' + id + '">' + (mine ? '交還電腦控制' : '手動控制（用你的方向鍵）') + '</button>' + (isLdr() && find(id) ? '<button class="btn g" data-b="del" data-id="' + id + '">移除</button>' : '');
+    H += '<div class="det" style="margin-top:6px;font-size:11px;opacity:.75">自主：自己判斷要做什麼。自主打怪：只打怪。跟隨護駕：跟在下指令的人旁邊，打他附近的怪。待命：站著不動。控制中你的角色不會動，畫面跟著電腦隊員。</div>';
+    return '<div class="win" style="width:min(96vw,420px)"><h3><span>電腦隊員指令</span><button data-a="close">✕</button></h3><div class="wb">' + H + '</div></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-b]'); if (!t) return; var a = t.getAttribute('data-b'), id = t.getAttribute('data-id');
+    if (a === 'add') B.add(id); else if (a === 'win') { MW.UI.st.bot = id; MW.UI.st.win = 'botw'; MW.UI.render(); return; }
+    else B.cmd(id, a, a === 'spot' ? +t.getAttribute('data-i') : null);
+    MW.UI.render();
+  });
+  // ---------- 掛上遊戲 ----------
+  var hook = setInterval(function () {
+    var g = G(), N = NET(), U = MW.UI; if (!g || !g.update || !N || !N.handlers || !N.handlers.pt || !N.handlers.mh || !N.handlers.pk || !N.handlers.pg || !U || !U.render || !MW.R || !MW.R.cv || !document.getElementById('mb_party')) return; clearInterval(hook);
+    // 組隊訊息：先看是不是電腦隊員的
+    var pt0 = N.handlers.pt; N.on('pt', function (d, from) { if (d && d.k && d.k.charAt(0) === 'b' && d.k !== 'busy' && onMsg(d, from)) return; pt0(d, from); });
+    // 負責怪物的人：電腦隊員的傷害、撿東西
+    var mh0 = N.handlers.mh; N.on('mh', function (d, from) { if (d.b) { if (d.m === g.mapId && g.auth) g.hitMobs(d.L, d.b); return; } mh0(d, from); });
+    var pk0 = N.handlers.pk; N.on('pk', function (d, from) { if (!d.b) { pk0(d, from); return; } if (d.m !== g.mapId || !g.auth) return; var dr = g.drops[d.id]; if (!dr) return; delete g.drops[d.id]; N.send('dr', { m: g.mapId, rm: [d.id], by: d.b }); N.send('pg', { d: dr, b: d.b }, from); });
+    var pg0 = N.handlers.pg; N.on('pg', function (d, from) { if (d.b) { var b = find(d.b); if (b) got(b, d.d); return; } pg0(d, from); });
+    // 經驗：電腦隊員的傷害不算（真人照自己的傷害比例分；只有電腦隊員打的怪不給經驗，掉落物誰都能撿）
+    var km = g.killMob; g.killMob = function (m) { Object.keys(m.dmgBy || {}).forEach(function (k) { if (/^bot:/.test(k)) delete m.dmgBy[k]; }); return km.apply(this, arguments); };
+    // 主迴圈：控制電腦隊員時，方向鍵送給電腦隊員，自己的角色不動
+    var up0 = g.update; g.update = function (dt) {
+      var cid = B.myCtrl, keep = null;
+      if (cid && g.me && g.map) { var I = g.input(), x = { l: I.l, r: I.r, u: I.u, d: I.d, j: I.j, atk: I.atk };
+        if (find(cid)) B.inp[cid] = x; else if (Q().party && (JSON.stringify(x) !== B.lastIn || g.t - (B.lastInT || 0) > 0.25)) { B.lastIn = JSON.stringify(x); B.lastInT = g.t; N.send('pt', { k: 'bi', b: cid, in: x }, Q().party.ldr); }
+        keep = [g.keys, g.touch]; g.keys = {}; g.touch = {}; var o = g.others[cid]; g.camFollow = o && o.m === g.mapId ? o : null; }
+      else g.camFollow = null;
+      try { up0.apply(this, arguments); } finally { if (keep) { g.keys = keep[0]; g.touch = keep[1]; } }
+      B.tick(dt);
+    };
+    // 視窗
+    var r0 = U.render; U.render = function () { if (U.st.win === 'botw') { document.getElementById('winhost').innerHTML = botWin(); return; } return r0.apply(this, arguments); };
+    // 點畫面上的電腦隊員 → 指令視窗
+    MW.R.cv.addEventListener('pointerdown', function (e) {
+      var R = MW.R, wx = e.clientX * R.dpr / R.scale + g.cam.x - R.vw / 2, wy = e.clientY * R.dpr / R.scale + g.cam.y - R.vh / 2;
+      var hit = Object.keys(g.others).filter(function (k) { var o = g.others[k]; return o.bot && o.m === g.mapId && Math.abs(wx - o.x) < 26 && wy < o.y + 10 && wy > o.y - 80; })[0];
+      if (hit && Q().party && Q().party.mem.some(function (m) { return m[0] === hit; })) { U.st.bot = hit; U.st.win = 'botw'; U.render(); }
+    });
+    // 視窗開著時更新血量、狀態
+    setInterval(function () { if (U.st.win === 'botw') U.render(); }, 1000);
+  }, 100);
+})();

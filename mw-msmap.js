@@ -21,6 +21,12 @@
   // 原著怪物編號 → 遊戲怪物（沒有原著圖的妖精、活動怪物不放）
   var MOBID = { 100100: 'frog', 100101: 'opossum', 120100: 'spore', 130101: 'slimeG', 130100: 'stump', 1210102: 'slimeB', 1110100: 'slimeR', 2110200: 'pqHorny', 9300000: 'pqNecki', 9300001: 'pqLig', 9300002: 'pqEye', 9300003: 'pqKing', 6130101: 'slimeP', 1210100: 'pig', 1210101: 'ribbonpig' };
   if (MW.MAPS.field1 && !MW.MAPS.field1.portals.some(function (p) { return p.to === 'lith'; })) MW.MAPS.field1.portals.push({ id: 'east', x: 3540, y: 960, to: 'lith', tp: 'west' });
+  // 分層加倍：怪物高度相差 45 像素以內算同一層；同一個位置左右錯開多放幾隻
+  MS.dens = function (L) { var ys = L.map(function (s) { return s[2]; }).sort(function (a, b) { return b - a; }), lay = [];
+    ys.forEach(function (y) { if (!lay.length || lay[lay.length - 1] - y > 45) lay.push(y); });
+    function k(y) { for (var i = 0; i < lay.length; i++) if (Math.abs(lay[i] - y) <= 45 || i === lay.length - 1) return [1, 3, 5][i] || 1; return 1; }
+    var add = []; L.forEach(function (sp) { for (var j = 1; j < k(sp[2]); j++) add.push([sp[0], sp[1] + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 22, sp[2]]); }); return L.concat(add); };
+  if (MW.MAPS.field1 && !MW.MAPS.field1.densOk) { MW.MAPS.field1.spawns = MS.dens(MW.MAPS.field1.spawns); MW.MAPS.field1.densOk = 1; }
   var loading = {};
   MS.load = function (id) {
     if (MS.data[id]) return Promise.resolve();
@@ -60,9 +66,8 @@
       // 菇菇王的家（原著 100000005）：原著出口通往豬的公園 II（遊戲沒有），改回弓箭手村
       if (id === 'mush') L.portals.forEach(function (p) { if (p[0] === 'out00') M.portals.push({ id: 'out00', x: p[4], y: p[5], to: 'henesys', tp: 'mushin' }); });
       M.spawns = L.mobs.filter(function (x) { return MOBID[x[0]]; }).map(function (x) { return [MOBID[x[0]], x[1], x[2]]; });
-      // 怪物密集度：弓箭手村狩獵場 I、II 的第二層 3 倍、第三層 5 倍（由下往上數；同一個位置左右錯開多放幾隻）
-      var DENS = { hg1: { 1042: 3, 802: 5 }, hg2: { 1300: 3, 1060: 5 } }[id];
-      if (DENS) { var add = []; M.spawns.forEach(function (sp) { var k = DENS[sp[2]] || 1; for (var j = 1; j < k; j++) add.push([sp[0], sp[1] + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 22, sp[2]]); }); M.spawns = M.spawns.concat(add); }
+      // 怪物密集度：所有練功地圖（含組隊任務第 1 關）由下往上數，第 1 層 1 倍、第 2 層 3 倍、第 3 層 5 倍，更上面維持 1 倍（頭目地圖不加）
+      if (id !== 'mush' && (!M.pq || M.pq === 1)) M.spawns = MS.dens(M.spawns);
       if (M.pq) { var g = L.npcs.filter(function (n) { return n[0] === (M.pq === 6 ? 9020002 : 9020001); })[0]; if (g) M.npcs = [['pqguide', g[1], g[2]]]; }
       M.safe = 0; }
     // 原著 NPC（mw-ms-npc.js）：放到該城鎮，高度對到下方最近的踏板
