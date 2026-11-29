@@ -1,5 +1,5 @@
 // ==========================================================================
-// 原著地圖：維多利亞港、弓箭手村、魔法森林、墮落城市、弓箭手村狩獵場 I～III、組隊任務（素材在 mw-map-<id>.js，進地圖時才下載）
+// 原著地圖：維多利亞港、弓箭手村、魔法森林、墮落城市、弓箭手村狩獵場 I、II、組隊任務（素材在 mw-map-<id>.js，進地圖時才下載）
 //   畫法照原著：背景依 rx／ry 視差、type 決定平鋪與自動捲動；物件與地形圖塊照原本順序畫（含動畫）
 //   走路判定：原著踏板線；斜坡切成每段高低差不超過 2 像素的小平台給遊戲物理用
 // ==========================================================================
@@ -10,14 +10,14 @@
   var LIST = [['lith', '維多利亞港'], ['henesys', '弓箭手村'], ['ellinia', '魔法森林'], ['kerning', '墮落城市']];
   LIST.forEach(function (x, i) { MW.MAPS[x[0]] = { n: x[1], ms: x[0], w: 2000, h: 1000, safe: 1, spawnAt: [100, 100], ground: [], plat: [], ropes: [], portals: [], npcs: [], deco: [],
     prev: i ? LIST[i - 1][0] : 'field1', next: LIST[i + 1] ? LIST[i + 1][0] : null }; });
-  // 原著狩獵地圖（MapleStory.io 下載的地圖圖；傳送點照原著：弓箭手村 ↔ 狩獵場 I ↔ II ↔ III）
-  [['hg1', '104040000', '弓箭手村狩獵場 I'], ['hg2', '104040001', '弓箭手村狩獵場 II'], ['hg3', '104040002', '弓箭手村狩獵場 III'], ['mush', '100000005', '別人的家']].forEach(function (x) {
+  // 原著狩獵地圖（MapleStory.io 下載的地圖圖；傳送點照原著：弓箭手村 ↔ 狩獵場 I ↔ II；III 已移除）
+  [['hg1', '104040000', '弓箭手村狩獵場 I'], ['hg2', '104040001', '弓箭手村狩獵場 II'], ['mush', '100000005', '別人的家']].forEach(function (x) {
     MW.MAPS[x[0]] = { n: x[2], ms: x[1], w: 2000, h: 1000, spawnAt: [100, 100], ground: [], plat: [], ropes: [], portals: [], npcs: [], deco: [], spawns: [] }; });
   // 計程車司機（原著 NPC 1002007／1012000／1032000／1052016；車資照原著 HeavenMS，初心者 1/10）
   MW.MWA_npcOk = function (k) { var N = MW.NPCS[k]; return !!(N && window.MWA.npcs[N.art]); };
   [['o1002007', 'lith'], ['o1012000', 'henesys'], ['o1032000', 'ellinia'], ['o1052016', 'kerning']].forEach(function (x) { if (!MW.NPCS[x[0]]) MW.NPCS[x[0]] = { n: '計程車', art: x[0], say: ['要去哪裡呢？我可以載你到維多利亞島上的其他村莊。'] }; MW.NPCS[x[0]].taxi = x[1]; });
   MW.TAXI = { lith: { henesys: 1000, ellinia: 800, kerning: 1000 }, henesys: { lith: 1000, ellinia: 800, kerning: 1000 }, ellinia: { lith: 1000, henesys: 1000, kerning: 1000 }, kerning: { lith: 1000, henesys: 1000, ellinia: 800 } };
-  var MSID = { 100000000: 'henesys', 104040000: 'hg1', 104040001: 'hg2', 104040002: 'hg3', 100000005: 'mush' };
+  var MSID = { 100000000: 'henesys', 104040000: 'hg1', 104040001: 'hg2', 100000005: 'mush' };
   // 原著怪物編號 → 遊戲怪物（沒有原著圖的妖精、活動怪物不放）
   var MOBID = { 100100: 'frog', 100101: 'opossum', 120100: 'spore', 130101: 'slimeG', 130100: 'stump', 1210102: 'slimeB', 1110100: 'slimeR', 2110200: 'pqHorny', 9300000: 'pqNecki', 9300001: 'pqLig', 9300002: 'pqEye', 9300003: 'pqKing', 6130101: 'slimeP', 1210100: 'pig', 1210101: 'ribbonpig' };
   if (MW.MAPS.field1 && !MW.MAPS.field1.portals.some(function (p) { return p.to === 'lith'; })) MW.MAPS.field1.portals.push({ id: 'east', x: 3540, y: 960, to: 'lith', tp: 'west' });
@@ -60,8 +60,8 @@
       // 菇菇王的家（原著 100000005）：原著出口通往豬的公園 II（遊戲沒有），改回弓箭手村
       if (id === 'mush') L.portals.forEach(function (p) { if (p[0] === 'out00') M.portals.push({ id: 'out00', x: p[4], y: p[5], to: 'henesys', tp: 'mushin' }); });
       M.spawns = L.mobs.filter(function (x) { return MOBID[x[0]]; }).map(function (x) { return [MOBID[x[0]], x[1], x[2]]; });
-      // 怪物密集度：弓箭手村狩獵場 I 的第二層 3 倍、第三層 5 倍（由下往上數；同一個位置左右錯開多放幾隻）
-      var DENS = { hg1: { 1042: 3, 802: 5 } }[id];
+      // 怪物密集度：弓箭手村狩獵場 I、II 的第二層 3 倍、第三層 5 倍（由下往上數；同一個位置左右錯開多放幾隻）
+      var DENS = { hg1: { 1042: 3, 802: 5 }, hg2: { 1300: 3, 1060: 5 } }[id];
       if (DENS) { var add = []; M.spawns.forEach(function (sp) { var k = DENS[sp[2]] || 1; for (var j = 1; j < k; j++) add.push([sp[0], sp[1] + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 22, sp[2]]); }); M.spawns = M.spawns.concat(add); }
       if (M.pq) { var g = L.npcs.filter(function (n) { return n[0] === (M.pq === 6 ? 9020002 : 9020001); })[0]; if (g) M.npcs = [['pqguide', g[1], g[2]]]; }
       M.safe = 0; }

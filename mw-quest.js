@@ -178,7 +178,12 @@
   // 原著獎勵（KerningPQ.js）：從卷軸、耳環、帽子、藥水、礦石等抽一樣，數量照原著；遊戲沒有的耳環、其他部位卷軸、萬能藥水等略過
   var REW = [['scH60', 1], ['hBand', 1], ['hBand', 1], ['hBand', 1], ['potB', 80], ['potO', 80], ['potW', 80], ['o4003000', 30], ['o4010000', 15], ['o4010001', 15], ['o4010002', 15], ['o4010003', 15], ['o4010004', 8], ['o4010005', 8], ['o4010006', 8], ['o4010007', 8],
     ['o4020000', 8], ['o4020001', 8], ['o4020002', 8], ['o4020003', 8], ['o4020004', 8], ['o4020005', 8], ['o4020006', 8], ['o4020007', 3], ['o4020008', 3]];
-  function pqReward() { stageExp(5); var R = REW[Math.floor(Math.random() * REW.length)], it = G().mkItem(R[0]); if (MW.ITEMS[R[0]].type !== 'equip') it.q = R[1]; G().addItem(it); G().announce('組隊任務完成！獎勵：' + MW.ITEMS[R[0]].n + '×' + R[1]); }
+  // 每人從原著清單抽 3 樣不同的獎勵，另外固定送武器攻擊卷軸 60% ×1、10% ×5
+  function pqReward() { stageExp(5); var pool = REW.slice(), got = [], txt = [];
+    while (got.length < 3 && pool.length) { var R = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; if (got.some(function (g) { return g[0] === R[0]; })) continue; got.push(R); }
+    got.concat([['scW60', 1], ['scW10', 5]]).forEach(function (R) { var it = G().mkItem(R[0]); if (MW.ITEMS[R[0]].type !== 'equip') it.q = R[1]; G().addItem(it); txt.push(MW.ITEMS[R[0]].n + '×' + R[1]); });
+    G().announce('組隊任務完成！獎勵：' + txt.join('、')); }
+  Q._reward = pqReward;
   // 原著：第 5 關過關 → 每人領獎勵 → 進獎勵關（時間沿用組隊任務剩下的時間）
   function pqBonus() { if (!pq) return; pqReward(); take2('pqCoupon', 999); take2('pqPass', 999); pq.st = 6; G().enterMap('pq6'); setTimeout(function () { G().announce('獎勵關：在時間內盡量狩獵，可以隨時找嚮導離開'); }, 1500); G().save(); }
   function pqEnd(msg, reward) {
