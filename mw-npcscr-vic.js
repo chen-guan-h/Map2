@@ -152,6 +152,8 @@
         if (!y) return c.ok('這個城鎮也有很多值得看的地方。要去別的城鎮時再來找我們。');
         if (c.meso() < fee) return c.ok('你的楓幣不夠。很抱歉，沒有楓幣就不能搭計程車。');
         c.meso(-fee); c.warp(maps[s], '#0'); }); }); }
+  // 任務對話提到、但不在目前地圖範圍的怪物名稱
+  var mn = setInterval(function () { if (!MW.QD) return; clearInterval(mn); MW.QD.mn = { 6220000: '戴爾', 3220000: '樹妖王', 9300003: '綠水靈王', 5220002: '浮士德' }; }, 50);
   var S = { 1090000: kyrin, 1072008: kyrinTest, 1092014: naTaxi };
   Object.keys(T).forEach(function (k) { S[T[k].npc] = teacher(k); });
   Object.keys(H).forEach(function (k) { S[k] = helper(+k); });
@@ -196,6 +198,17 @@
     2150: say('我跟你說，那棵樹的樹枝上掛著一條圍巾。'),
     2151: say('那棵樹上有一個很像恐怖臉孔的奇怪刻痕。'),
     2152: say('那棵樹……我以前聽說過，甚至還研究過它的習性！如果我沒記錯，當土地被某種魔法弄得貧瘠時，#b樹妖#k就會活過來。在這種環境下進化的樹妖，會吸取那些可疑的魔法來源而不是水和養分維生，對附近的人和村莊非常危險。'),
+    // JM 的情報員（開鎖大師、舒米、妮拉、傑克）：聽完情報就完成
+    2216: say('我剛收集到一個有趣的情報，#r戴爾長得就像一般的鱷魚，只是比較大#k。'),
+    2217: say('嘿，你有沒有注意到，下水道好像散發出一股可怕的臭味……噁～'),
+    2218: say('嘿，你有沒有看到#r拉克里斯#k最近怪怪的？我們應該看看她怎麼了，她最近的舉動好奇怪……'),
+    2219: say('你知道嗎？聽說下水道有人在試著#r開發一種能讓東西長大的魔法藥粉#k，是不是很棒？'),
+    // 沼澤小屋的垃圾桶：只有下午 5 點到晚上 8 點拿得到情報員名單（照玩家裝置的時間）
+    2214: { end: function (c, id) { var h = new Date().getHours(); if (h < 17 || h >= 20) return c.ok('（嗯，我翻了翻垃圾桶，可是找不到 JM 說的#t4031894#，也許還沒到時間……）');
+      return c.next('（啊，這裡有一張皺巴巴的紙條……嗯，上面寫著某個即將發生的陰謀的細節，這一定就是#r#p1052002##k說的東西。）').then(function () { if (c.qs(id) !== 2) c.qEnd(id); }); } },
+    2215: { end: function (c, id) { var h = new Date().getHours(); if (h < 17 || h >= 20) return c.ok('（嗯，我翻了翻垃圾桶，可是找不到 JM 說的#t4031894#，也許還沒到時間……）');
+      if (c.meso() < 2000) return c.ok('（喔，我身上的錢還不夠付手續費。）');
+      return c.next('#b（你感覺到滿是灰塵的垃圾桶裡有東西在沙沙作響。要把它從垃圾桶裡拿出來嗎？）#k').then(function () { return c.next('#b（你拿出了一張沾滿蜘蛛網的皺巴巴的紙。）#k'); }).then(function () { if (c.qs(id) !== 2) c.qEnd(id); }); } },
     // 前往沙漠……：曼吉
     2127: { end: function (c, id) { return c.ok('看來你準備好接受任務了。現在，仔細聽好任務的細節……').then(function () { if (c.qs(id) !== 2) c.forceEnd(id); }); } }
   });

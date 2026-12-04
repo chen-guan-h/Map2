@@ -21,7 +21,7 @@
     MW.ITEMS[k] = { n: x[0], type: x[1], d: x[2] || '', price: x[4] || 0, q2: 1 }; if (x[5]) for (var j in x[5]) MW.ITEMS[k][j] = x[5][j];
     if (x[3]) { window.MW_UI_ART = window.MW_UI_ART || {}; (window.MW_UI_ART.item = window.MW_UI_ART.item || {})[k] = x[3]; } }); }
   function itemName(id) { var k = itemKey(id); return k ? MW.ITEMS[k].n : (QD.it[id] ? QD.it[id][0] : '道具'); }
-  function mobName(id) { id = +id; var k = Object.keys(MW.MOBS).filter(function (x) { return MW.MOBS[x].id === id; })[0]; return k ? MW.MOBS[k].n : (MW_WORLD.mobs[id] ? MW_WORLD.mobs[id][0] : '怪物'); }
+  function mobName(id) { id = +id; var k = Object.keys(MW.MOBS).filter(function (x) { return MW.MOBS[x].id === id; })[0]; return k ? MW.MOBS[k].n : (MW_WORLD.mobs[id] ? MW_WORLD.mobs[id][0] : (QD.mn || {})[id] || '怪物'); }
   function npcName(id) { var N = MW.NPCS['o' + (+id)]; return N ? N.n : ((window.MW_WORLD.npcs || {})[+id] || 'NPC'); }
   function mapName(id) { if (+id === 60000) id = 2000000; var M = MW.MAPS[String(+id)]; return M ? M.n : '某個地方'; }
   // ---------- 狀態 ----------
@@ -162,10 +162,12 @@
     if (A.m) { me.meso = Math.max(0, (me.meso || 0) + A.m); L.push('楓幣 ' + (A.m > 0 ? '+' : '') + A.m); }
     if (A.f) { me.fame = (me.fame || 0) + A.f; L.push('名聲 +' + A.f); }
     var its = (A.it || []).filter(function (x) { if (x[3] != null && x[3] !== 2 && x[3] !== (me.g === 'f' ? 1 : 0)) return false; if (x[4] > 0) { var jc = jobCode(), ok = false; [[1, 0], [2, 100], [4, 200], [8, 300], [16, 400], [32, 500]].forEach(function (b) { if ((x[4] & b[0]) && Math.floor(b[1] / 100) === Math.floor(jc / 100)) ok = true; }); if (!ok) return false; } return true; });
-    var rnd = its.filter(function (x) { return x[2] > 0; }), fix = its.filter(function (x) { return !(x[2] > 0); });
+    var rnd = its.filter(function (x) { return x[2] > 0; }), sel = its.filter(function (x) { return x[2] < 0; }), fix = its.filter(function (x) { return !x[2]; });
+    if (sel.length) { var pk = sel.filter(function (x) { return x[0] === QD._pick; })[0] || sel[Math.floor(Math.random() * sel.length)]; fix.push(pk); } QD._pick = null;   // 原著：prop −1＝讓玩家選一樣
     if (rnd.length) { var tot = rnd.reduce(function (a, x) { return a + x[2]; }, 0), r = Math.random() * tot; for (var i = 0; i < rnd.length; i++) { r -= rnd[i][2]; if (r < 0) { fix.push(rnd[i]); break; } } }
     fix.forEach(function (x) { if (x[1] < 0 && give === 'noTake') return; giveItem(x[0], x[1]); if (x[1] > 0) L.push(itemName(x[0]) + (x[1] > 1 ? ' ×' + x[1] : '')); });
     return L; }
+  QD.selList = function (A) { var me = G().me; return ((A && A.it) || []).filter(function (x) { if (!(x[2] < 0)) return false; if (x[3] != null && x[3] !== 2 && x[3] !== (me.g === 'f' ? 1 : 0)) return false; if (x[4] > 0) { var jc = jobCode(), ok = false; [[1, 0], [2, 100], [4, 200], [8, 300], [16, 400], [32, 500]].forEach(function (b) { if ((x[4] & b[0]) && Math.floor(b[1] / 100) === Math.floor(jc / 100)) ok = true; }); if (!ok) return false; } return true; }); };
   // ---------- 接任務、交任務 ----------
   function startQ(id, quiet) { var D = QD.q[id]; st()[id] = { s: 1, k: {} }; act(D.a0); if (!quiet) G().sys('接受任務「' + D.n + '」', 'exp'); G().save(); QD.dirty = 1; }
   function endQ(id, quiet, noTake) { var D = QD.q[id], g = G(); var S = st()[id] || (st()[id] = { s: 1, k: {} });
@@ -200,6 +202,11 @@
   function flowStart(c, id) { if (QD.qs[id] && QD.qs[id].start) return QD.qs[id].start(c, id); var D = QD.q[id], S = D.y0 || {}, L = lines(S);
     var ask = S.yes || S.no ? function (t) { return c.acceptDecline(t); } : null;
     if (!L.length) { startQ(id); return Promise.resolve(); }
+    if (S.ask) { var j = 0;   // 原著問答：stop[頁].answer 是正確選項（從 1 數），答錯顯示 stop[頁][選項]
+      var step = function () { if (j >= L.length - 1) return (ask ? ask(L[j]) : c.ok(L[j]).then(function () { return true; })).then(function (y) { if (y === false) { var N = lines(S.no); return N.length ? seq(c, N, function (t) { return c.ok(t); }) : null; } startQ(id); var Y = lines(S.yes); if (Y.length) return seq(c, Y, function (t) { return c.ok(t); }); });
+        var Q = S.stop && S.stop[String(j)]; if (!Q || !Q.answer) { return c.next(L[j++]).then(step); }
+        return c.menu(L[j]).then(function (sel) { if (sel !== Q.answer - 1) { var w = Q[String(sel)]; return c.ok(typeof w === 'string' ? w : (w && lines(w)[0]) || '……'); } j++; return step(); }); };
+      return step(); }
     return seq(c, L, ask ? function (t) { return ask(t); } : function (t) { return c.ok(t).then(function () { return true; }); }).then(function (yes) {
       if (yes === false) { var N = lines(S.no); return N.length ? seq(c, N, function (t) { return c.ok(t); }) : null; }
       startQ(id); var Y = lines(S.yes); if (Y.length) return seq(c, Y, function (t) { return c.ok(t); }); }); }
@@ -213,6 +220,10 @@
     if (S.ask) {   // 原著問答：第 0 頁是題目，答錯的選項在 stop 裡
       return c.menu(L[0]).then(function (sel) { var wrong = S.stop && S.stop['0'] && S.stop['0'][String(sel)]; if (wrong) return c.ok(typeof wrong === 'string' ? wrong : lines(wrong)[0]);
         endQ(id); var R = L.slice(1); return R.length ? seq(c, R, function (t) { return c.ok(t); }) : null; }); }
+    var SL = QD.selList(D.a1); if (SL.length > 1 && !QD._picked) { var tq = L.length ? L[L.length - 1] + '#b' : '#b'; SL.forEach(function (x, i) { tq += '\\r\\n#L' + i + '##i' + x[0] + '# #t' + x[0] + '##l'; });
+      var go = function () { return c.menu(tq).then(function (k) { if (!SL[k]) return; QD._pick = SL[k][0]; QD._picked = 1; return flowEnd(c, id); }).then(function (r) { QD._picked = 0; return r; }, function (e) { QD._picked = 0; throw e; }); };
+      return seq(c, L.slice(0, -1)).then(go); }
+    if (QD._picked) L = [];
     var after = lines(S.yes);
     if (!L.length) { endQ(id); return after.length ? seq(c, after, function (t) { return c.ok(t); }) : Promise.resolve(); }
     return seq(c, L, after.length ? null : function (t) { return c.ok(t); }).then(function () { endQ(id); if (after.length) return seq(c, after, function (t) { return c.ok(t); }); }); }
