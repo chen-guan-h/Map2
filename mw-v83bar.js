@@ -12,13 +12,14 @@
 // ==========================================================================
 (function () {
   var MW = window.MW, A = window.MW_UI3; if (!A) return;
-  var BAR_W = 756, BAR_H = 71, QK = 1.25, QW = 151, QH = 80;   // 拿掉拍賣鈕、檢舉框後狀態列 756 寬；快捷欄比狀態列再大 1.25 倍
+  var BAR_W = 756, BAR_H = 71, QK = 1.5, EK = 1.25, QW = 151, QH = 80;   // 拿掉拍賣鈕、檢舉框後狀態列 756 寬；左右快捷欄比狀態列大 1.5 倍（使用者要求 1.25×1.2），表情列 1.25 倍
   var GAUGE = { x: 216, y: 37 }, FILLS = { hp: { x: 2, w: 105 }, mp: { x: 110, w: 105 }, exp: { x: 223, w: 115 } }, FILL_Y = 15, FILL_H = 14;
   var CHAT = { x: 84, y: 9, w: 430, h: 18 }, LINE_H = 13, BAND_W = 566, BAND = 'rgba(0,0,0,0.54)', TABS_X = 572;
   var QI8 = [[7, 8], [42, 8], [77, 8], [112, 8], [7, 41], [42, 41], [77, 41], [112, 41]], ROW8 = [7, 42, 77, 112, 147, 182, 217, 252];
   var QKEY = [30, 31, 32, 33, 16, 17, 19, 20];   // 本遊戲的快捷鍵 A S D F Q W R T（原著按鍵字圖用掃描碼）
   var EKEY = [59, 60, 61, 62, 63, 64, 65];       // F1～F7
-  var ACTS = { 'act:pick': ['撿東西', '50'], 'act:sit': ['坐下', '51'] };
+  var ACTS = { 'act:up': ['上', 'up'], 'act:down': ['下', 'down'], 'act:left': ['左', 'left'], 'act:right': ['右', 'right'], 'act:jump': ['跳躍', '53'], 'act:atk': ['攻擊', '52'], 'act:pick': ['撿東西', '50'], 'act:sit': ['坐下', '51'] };
+  var HOLD = { 'act:up': 'u', 'act:down': 'd', 'act:left': 'l', 'act:right': 'r', 'act:jump': 'j', 'act:atk': 'atk' };   // 按住才有效的動作
   var COLOR = { chat: '#FFFFFF', sys: '#FFFF00', exp: '#FFF080' };
   var FONT = '12px "PMingLiU","MingLiU","Noto Sans TC","Microsoft JhengHei",Arial,sans-serif';
   var IM = {};
@@ -35,13 +36,19 @@
     var $ = function (id) { return document.getElementById(id); };
     var st = document.createElement('style');
     st.textContent = '#hud,#menu,#mapinfo,#netinfo,#chatlog,#saved{display:none !important}' +
-      '#touch [id^=c_q]{display:none !important}#touch{position:absolute;left:0;right:0;top:0}' +   // 自己加的手機快捷鍵拿掉（改用狀態列的快捷欄）；手機按鍵放在狀態列上方
+      '#touch{display:none !important}' +   /* 自己加的手機方向鍵、攻擊、跳躍、快捷鍵全部拿掉，改用左右兩組原著快捷欄 */
+      '#chatin.mob{left:8px !important;width:min(70vw,600px) !important;height:34px !important;z-index:20}#chatin.mob input{font-size:16px !important;border:2px solid #4a6a9a !important}' +
       '#chatin{position:fixed !important;display:none;padding:0 !important;margin:0 !important;gap:0 !important;background:none !important;border:none !important;width:auto !important;z-index:3}' +
       '#chatin button{display:none !important}#chatin input{width:100% !important;height:100% !important;padding:0 2px !important;border:none !important;border-radius:0 !important;background:#fff !important;color:#000 !important;font:' + FONT + ' !important;outline:none}' +
       '.qghost{position:fixed;z-index:9999;width:36px;height:36px;pointer-events:none;image-rendering:pixelated;transform:translate(-50%,-50%);opacity:.85}';
     document.head.appendChild(st);
     // 撿東西、坐下（原著按鍵設定的功能圖示）
-    Object.keys(ACTS).forEach(function (k) { if (!MW.ITEMS[k]) MW.ITEMS[k] = { n: ACTS[k][0], type: 'act' }; var ic = A.kicon[ACTS[k][1]]; if (ic) MW.ICON.u[k] = ic[0]; });
+    Object.keys(ACTS).forEach(function (k) { if (!MW.ITEMS[k]) MW.ITEMS[k] = { n: ACTS[k][0], type: 'act' }; var ic = A.kicon[ACTS[k][1]];
+      if (ic) MW.ICON.u[k] = ic[0]; else { var ar = A.arrow[ACTS[k][1]], im0 = new Image(); im0.onload = function () { var cv = document.createElement('canvas'); cv.width = cv.height = 32; var x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im0, 4, 4, 24, 24); MW.ICON.u[k] = cv.toDataURL(); }; im0.src = ar[0]; } });   // 方向鍵：原著捲軸的箭頭圖
+    // 預設：左邊快捷欄放方向鍵，右邊快捷欄放跳躍、攻擊（玩家可以自己換）
+    (function () { var me = G.me, A2 = function (id) { return { t: 'act', id: id }; };
+      if (!me.quickL || me.quickL.length !== 8) me.quickL = [null, A2('act:up'), null, null, A2('act:left'), A2('act:down'), A2('act:right'), null];
+      if (!me.qdef) { me.qdef = 1; var q = me.quick = me.quick || [null, null, null, null, null, null, null, null]; ['act:jump', 'act:atk'].forEach(function (id, n) { var at = q[6 + n] ? q.indexOf(null) : 6 + n; if (at >= 0) q[at] = A2(id); }); } })();
     var S = { U: 1, y: 0, ox: 0, W: 800, H: 600, side: false, chat: 1, chatH: 70, scroll: 0, quick: 1, emo: 1, menu: null, hover: null, down: null, slides: {}, clock: 0, blink: {}, lv: G.me.lv };
     function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, String(v)); } catch (e) { return null; } }
     if (ls('mw_quick') === '0') S.quick = 0; if (ls('mw_emo') === '0') S.emo = 0; if (ls('mw_chatst') === '3') S.chat = 3; if (+ls('mw_chath') >= 26) S.chatH = +ls('mw_chath');
@@ -69,15 +76,20 @@
     function rect(b) { var n = b.art.normal; return { x: b.x - n[1], y: b.y - n[2], w: n[3], h: n[4] }; }
     function hitBtn(x, y) { var L = buttons(); for (var i = L.length - 1; i >= 0; i--) { var r = rect(L[i]); if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return L[i]; } return null; }
     // ---------- 版面（介面單位＝遊戲像素 × U） ----------
-    function layout() { var W = R.vw, H = R.vh, need = BAR_W + QW * QK + 4;
+    function layout() { var W = R.vw, H = R.vh, need = BAR_W + QW * QK + 4;   // 右快捷欄放在狀態列旁邊
       S.U = Math.max(1, Math.min(W / need, H * 0.18 / BAR_H, 2)); S.W = W / S.U; S.H = H / S.U; S.y = Math.ceil(S.H) - BAR_H;
       S.side = S.W >= need; var qx = S.W - QW * QK - 2; S.ox = S.side ? Math.max(0, Math.floor((qx - BAR_W) / 2)) : Math.floor((S.W - BAR_W) / 2); }
     function quickBox() { var w = QW * QK, h = QH * QK; return S.side ? { x: S.W - w - 2, y: S.y + BAR_H - h, w: w, h: h } : { x: S.ox + BAR_W - w, y: S.y - h, w: w, h: h }; }
-    function emoBox() { var w = 291 * QK, h = 47 * QK; return { x: Math.round((S.W - w) / 2), y: 2, w: w, h: h }; }
+    function leftBox() { var w = QW * QK, h = QH * QK; return { x: 2, y: S.y - h - 2, w: w, h: h }; }   // 左快捷欄：狀態列左上方
+    function bandX() { return S.chat === 1 ? 0 : Math.max(0, Math.min(BAND_W - 120, leftBox().x + leftBox().w + 2 - S.ox)); }   // 聊天紀錄讓出左快捷欄的位置
+    function emoBox() { var w = 291 * EK, h = 47 * EK; return { x: Math.round((S.W - w) / 2), y: 2, w: w, h: h }; }
     function emoBt() { var e = emoBox(), n = A.bt.QuickSlot.normal; return { x: e.x - n[3] - 4, y: 2, w: n[3], h: n[4] }; }
-    function slotAt(x, y) { var q = quickBox(); if (!S.quick || x < q.x || y < q.y || x >= q.x + q.w || y >= q.y + q.h) return -1; var lx = (x - q.x) / QK, ly = (y - q.y) / QK;
+    function panelAt(q, x, y) { if (x < q.x || y < q.y || x >= q.x + q.w || y >= q.y + q.h) return -1; var lx = (x - q.x) / QK, ly = (y - q.y) / QK;
       for (var i = 0; i < 8; i++) { var o = QI8[i]; if (lx >= o[0] - 2 && lx < o[0] + 34 && ly >= o[1] - 2 && ly < o[1] + 34) return i; } return -2; }
-    function emoAt(x, y) { var e = emoBox(); if (!S.emo || x < e.x || y < e.y || x >= e.x + e.w || y >= e.y + e.h) return -1; var lx = (x - e.x) / QK; for (var i = 0; i < 7; i++) if (lx >= ROW8[i] - 2 && lx < ROW8[i] + 34) return i; return -2; }
+    // 快捷欄格子：{ arr：哪一組（右 me.quick／左 me.quickL）, i } ，在面板上但不在格子上回傳 -2，不在面板上 -1
+    function slotRef(x, y) { var r = S.quick ? panelAt(quickBox(), x, y) : -1; if (r >= 0) return { k: 'R', arr: G.me.quick, i: r }; var l = panelAt(leftBox(), x, y); if (l >= 0) return { k: 'L', arr: G.me.quickL, i: l }; return r === -2 || l === -2 ? -2 : -1; }
+    function slotAt(x, y) { var r = slotRef(x, y); return typeof r === 'object' ? (r.k === 'R' ? r.i : -2) : r; }
+    function emoAt(x, y) { var e = emoBox(); if (!S.emo || x < e.x || y < e.y || x >= e.x + e.w || y >= e.y + e.h) return -1; var lx = (x - e.x) / EK; for (var i = 0; i < 7; i++) if (lx >= ROW8[i] - 2 && lx < ROW8[i] + 34) return i; return -2; }
     function logBox() { if (S.chat === 3) return { top: S.y + 2 - S.chatH, h: S.chatH, line: S.y + 2 - LINE_H, rows: Math.floor(S.chatH / LINE_H) }; if (S.chat === 2) return { top: S.y - 21, h: 24, line: S.y - 15, rows: 1 }; return { top: S.y + 6, h: 24, line: S.y + 12, rows: 1 }; }
     // ---------- 量表 ----------
     function slide(k, to) { var s = S.slides[k], at = function (o) { return o.from + (o.to - o.from) * Math.min(1, (S.clock - o.t0) / 700); };
@@ -98,7 +110,8 @@
       if (me.lv > S.lv && me.lv < 11) S.blink[2] = S.clock || 1; S.lv = me.lv;   // 原著：10 等以下升級時「能力」鍵會閃
       var c = R.cx, U = S.U; c.save(); c.setTransform(R.scale * U, 0, 0, R.scale * U, 0, 0); c.imageSmoothingEnabled = false;
       emoRow(c);
-      if (S.quick) quick(c);
+      if (S.quick) quick(c, quickBox(), G.me.quick, QKEY); quick(c, leftBox(), G.me.quickL, null);
+      holdTick();
       c.save(); c.translate(S.ox, 0); var Y = S.y;
       if (S.chat !== 1) chatLog(c);
       part(c, A.base.backgrnd, 0, 0, BAR_W, BAR_H, 0, Y); draw(c, A.base.backgrnd2, 0, Y);
@@ -121,29 +134,40 @@
       placeInput(); placeTouch();
     }
     function btn(c, b, Y) { var s = S.down === b && S.hover === b ? 'pressed' : S.hover === b ? 'mouseOver' : 'normal', a = b.art[s] || b.art.normal; draw(c, a, b.x, Y + b.y); }
-    function chatLog(c) { var b = logBox(), L = G.chat, end = L.length - (S.chat === 3 ? S.scroll : 0), shown = L.slice(Math.max(0, end - b.rows), end);
-      c.save(); c.fillStyle = BAND; c.fillRect(0, b.top, BAND_W, b.h); c.beginPath(); c.rect(0, b.top, BAND_W, b.h); c.clip();
-      shown.forEach(function (l, i) { text(c, l.t, 3, b.line - (shown.length - 1 - i) * LINE_H, COLOR[l.cls] || '#fff'); });
+    function chatLog(c) { var b = logBox(), L = G.chat, end = L.length - (S.chat === 3 ? S.scroll : 0), shown = L.slice(Math.max(0, end - b.rows), end), x0 = bandX();
+      c.save(); c.fillStyle = BAND; c.fillRect(x0, b.top, BAND_W - x0, b.h); c.beginPath(); c.rect(x0, b.top, BAND_W - x0, b.h); c.clip();
+      shown.forEach(function (l, i) { text(c, l.t, x0 + 3, b.line - (shown.length - 1 - i) * LINE_H, COLOR[l.cls] || '#fff'); });
       if (S.chat === 3 && L.length > b.rows) { var tr = b.h - 4, th = Math.max(10, tr * b.rows / L.length), ty = b.top + 2 + (tr - th) * (1 - S.scroll / Math.max(1, L.length - b.rows)); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(BAND_W - 6, b.top + 2, 4, tr); c.fillStyle = '#fff'; c.fillRect(BAND_W - 6, ty, 4, th); }
       c.restore(); }
-    function quick(c) { var q = quickBox(), base = A.base.quickSlot, sl = G.me.quick || [];
+    function quick(c, q, sl, keys) { var base = A.base.quickSlot; sl = sl || [];
       c.save(); c.translate(q.x, q.y); c.scale(QK, QK); draw(c, base, 0, 0, base[3], base[4]);
-      QI8.forEach(function (o, i) { var x = o[0], y = o[1], s = sl[i], ic = drag && drag.from === i && drag.on ? null : qIcon(s);
+      QI8.forEach(function (o, i) { var x = o[0], y = o[1], s = sl[i], ic = drag && drag.arr === sl && drag.from === i && drag.on ? null : qIcon(s);
+        if (s && HOLD[s.id] && isHeld(sl, i)) { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x, y, 32, 32); }
         if (ic) { c.drawImage(ic, x + Math.round((32 - ic.width) / 2), y + Math.round((32 - ic.height) / 2)); if (s.t !== 'skill' && MW.ITEMS[s.id] && MW.ITEMS[s.id].type !== 'act') count(c, String(itemCount(s.id)), x, y + 21); }
-        var k = A.qkey[QKEY[i]]; if (k) draw(c, k, x + 2, y + 2, k[3], k[4]); });
+        var k = keys && A.qkey[keys[i]]; if (k) draw(c, k, x + 2, y + 2, k[3], k[4]); });
       c.restore(); }
     function emoRow(c) { var b = emoBt(), n = S.emo ? A.bt.QuickSlotD : A.bt.QuickSlot, a = (S.hover === 'emo' ? n.mouseOver : null) || n.normal; draw(c, a, b.x, b.y, a[3], a[4]);
-      if (!S.emo) return; var e = emoBox(), base = A.base.quickSlot; c.save(); c.translate(e.x, e.y); c.scale(QK, QK);
+      if (!S.emo) return; var e = emoBox(), base = A.base.quickSlot; c.save(); c.translate(e.x, e.y); c.scale(EK, EK);
       part(c, base, 0, 0, 147, 41, 0, 0); part(c, base, 7, 0, 144, 41, 147, 0); part(c, base, 0, 74, 147, 6, 0, 41); part(c, base, 7, 74, 144, 6, 147, 41);
       for (var i = 0; i < 7; i++) { var ic = A.kicon[String(100 + i)]; if (ic) draw(c, ic, ROW8[i], 8, ic[3], ic[4]); var k = A.qkey[EKEY[i]]; if (k) draw(c, k, ROW8[i] + 2, 10, k[3], k[4]); }
       c.restore(); }
     // ---------- 輸入列、手機按鍵位置 ----------
     function placeInput() { var ci = $('chatin'); if (!ci) return; var vis = ci.style.display !== 'none' && ci.style.display !== '';
       if (vis && S.chat === 1) setChat(2); if (!vis && S.chat === 2) setChat(1);
-      var k = R.scale * S.U / R.dpr; ci.style.left = (S.ox + CHAT.x) * k + 'px'; ci.style.top = (S.y + CHAT.y) * k + 'px'; ci.style.bottom = 'auto'; ci.style.width = CHAT.w * k + 'px'; ci.style.height = CHAT.h * k + 'px';
-      var inp = $('chatbox'); if (inp) { inp.style.fontSize = Math.max(11, 12 * k) + 'px'; inp.placeholder = ''; } }
-    function placeTouch() { var tc = $('touch'); if (!tc) return; tc.style.visibility = S.menu ? 'hidden' : '';   // 選單打開時手機按鍵先收起來，不會蓋住選單
-      var k = R.scale * S.U / R.dpr, top = S.y; if (S.quick) top = Math.min(top, quickBox().y); tc.style.bottom = Math.ceil((S.H - top) * k) + 'px'; }
+      var k = R.scale * S.U / R.dpr, mob = vis && TOUCH; ci.classList.toggle('mob', mob);
+      if (mob) { var vv = window.visualViewport; ci.style.top = ((vv ? vv.offsetTop : 0) + 6) + 'px'; ci.style.left = '8px'; ci.style.bottom = 'auto'; ci.style.width = ''; ci.style.height = ''; }   // 手機：輸入列放在畫面最上方，不會被鍵盤蓋住
+      else { ci.style.left = (S.ox + CHAT.x) * k + 'px'; ci.style.top = (S.y + CHAT.y) * k + 'px'; ci.style.bottom = 'auto'; ci.style.width = CHAT.w * k + 'px'; ci.style.height = CHAT.h * k + 'px'; }
+      var inp = $('chatbox'); if (inp) { if (!mob) inp.style.fontSize = Math.max(11, 12 * k) + 'px'; inp.placeholder = mob ? '輸入訊息，按「前往」送出' : ''; } }
+    function placeTouch() { }
+    var TOUCH = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || /[?&]touch=1/.test(location.search);
+    // ---------- 按住快捷欄（可以同時按好幾格：例如按住方向鍵再按跳躍、攻擊） ----------
+    var holds = {};
+    function isHeld(arr, i) { for (var k in holds) if (holds[k].arr === arr && holds[k].i === i) return true; return false; }
+    function pressSlot(pid, ref) { var sl = ref.arr[ref.i]; if (!sl) return; holds[pid] = { arr: ref.arr, i: ref.i, sl: sl, t0: Date.now() };
+      if (HOLD[sl.id]) G.touch[HOLD[sl.id]] = true; else if (sl.t !== 'skill') UI.useItemId(sl.id); }
+    function releaseSlot(pid) { var h = holds[pid]; if (!h) return; delete holds[pid]; var k = HOLD[h.sl.id]; if (!k) return;
+      var still = Object.keys(holds).some(function (p) { return HOLD[holds[p].sl.id] === k; }); if (!still) setTimeout(function () { if (!Object.keys(holds).some(function (p) { return HOLD[holds[p].sl.id] === k; })) G.touch[k] = false; }, Math.max(0, 80 - (Date.now() - h.t0))); }   // 至少按住幾個畫面，快速點一下也有效
+    function holdTick() { Object.keys(holds).forEach(function (p) { var h = holds[p]; if (h.sl.t === 'skill' && !G.pl.act && !G.pl.dead) G.useSkill(h.sl.id); }); }
     function openInput() { var ci = $('chatin'); ci.style.display = 'flex'; if (S.chat === 1) setChat(2); $('chatbox').focus(); }
     // ---------- 點擊、拖曳 ----------
     function toUI(e) { var k = R.dpr / (R.scale * S.U); return { x: e.clientX * k, y: e.clientY * k }; }
@@ -151,31 +175,34 @@
       var ea = emoAt(p.x, p.y); if (ea >= 0) return 'emo'; if (ea === -2) return 'emopanel';
       var bx = p.x - S.ox, by = p.y - S.y;
       if (S.menu && bx >= S.menu.x && bx < S.menu.x + A.menu[S.menu.name].bg[3] && p.y >= S.y + S.menu.y && p.y < S.y) return 'bar';
-      var sa = slotAt(p.x, p.y); if (sa >= 0) return 'slot'; if (sa === -2) return 'quickpanel';
+      var sa = slotRef(p.x, p.y); if (typeof sa === 'object') return 'slot'; if (sa === -2) return 'quickpanel';
       if (by >= 0 && bx >= 0 && bx < BAR_W) return 'bar';
-      if (S.chat === 3) { var b = logBox(); if (bx >= 0 && bx < BAND_W && p.y >= b.top - 6 && p.y < S.y) return Math.abs(p.y - b.top) <= 6 ? 'edge' : 'log'; }
+      if (S.chat === 3) { var b = logBox(); if (bx >= bandX() && bx < BAND_W && p.y >= b.top - 6 && p.y < S.y) return Math.abs(p.y - b.top) <= 6 ? 'edge' : 'log'; }
       return null; }
-    var drag = null, held = -1, idrag = null;
-    window.addEventListener('pointerdown', function (e) { if (e.target !== R.cv || (MW.V83WIN && MW.V83WIN.hit(e))) return; var p = toUI(e), r = region(p);   // 視窗蓋在上面時讓視窗先處理 if (!r) { if (S.menu) S.menu = null; return; }
+    var drag = null, idrag = null;
+    window.addEventListener('pointerdown', function (e) { if (e.target !== R.cv || (MW.V83WIN && MW.V83WIN.hit(e))) return; /* 視窗蓋在上面時讓視窗先處理 */ var p = toUI(e), r = region(p); if (!r) { if (S.menu) S.menu = null; return; }
       e.stopImmediatePropagation(); e.preventDefault(); var bx = p.x - S.ox, by = p.y - S.y;
       if (r === 'emobt') { S.emo = S.emo ? 0 : 1; ls('mw_emo', S.emo); G.snd('click'); return; }
       if (r === 'emo') { G.setExpr(MW.AV.EXPR_KEYS[emoAt(p.x, p.y)]); return; }
-      if (r === 'slot') { var i = slotAt(p.x, p.y); if (UI.st.assign) { G.me.quick[i] = UI.st.assign; UI.st.assign = null; UI.slotDirty = 1; G.snd('click'); if (UI.st.win === 'slots') UI.render(); return; }
-        held = i; G.touch['q' + i] = true; if (G.me.quick[i]) drag = { from: i, x: e.clientX, y: e.clientY, on: 0, sl: G.me.quick[i] }; return; }
+      if (r === 'slot') { var ref = slotRef(p.x, p.y); if (UI.st.assign) { ref.arr[ref.i] = UI.st.assign; UI.st.assign = null; UI.slotDirty = 1; G.snd('click'); if (UI.st.win === 'slots') UI.render(); return; }
+        pressSlot(e.pointerId, ref); if (ref.arr[ref.i] && !HOLD[ref.arr[ref.i].id] && !drag) drag = { pid: e.pointerId, arr: ref.arr, from: ref.i, x: e.clientX, y: e.clientY, on: 0, sl: ref.arr[ref.i] }; return; }
       if (r === 'edge') { drag = { edge: 1, y: p.y, h: S.chatH }; return; }
       if (r === 'log') { drag = { log: 1, y: p.y, s: S.scroll }; return; }
       if (r === 'bar') { var b = hitBtn(bx, by); S.down = b; S.hover = b; if (!b && by >= 7 && by < 29 && bx < 530) openInput(); } }, true);
     window.addEventListener('pointermove', function (e) {
+      var hh = holds[e.pointerId]; if (hh && HOLD[hh.sl.id]) { var rf = slotRef.apply(null, (function (q) { return [q.x, q.y]; })(toUI(e)));   // 手指在方向鍵之間滑動：換成滑到的那一格
+        if (typeof rf === 'object' && rf.arr[rf.i] && HOLD[rf.arr[rf.i].id] && (rf.arr !== hh.arr || rf.i !== hh.i)) { releaseSlot(e.pointerId); pressSlot(e.pointerId, rf); } }
       if (drag && drag.edge) { var p = toUI(e); S.chatH = Math.max(26, Math.min(S.y - 40, drag.h + drag.y - p.y)); return; }
       if (drag && drag.log) { var p2 = toUI(e), n = Math.round((p2.y - drag.y) / LINE_H); S.scroll = Math.max(0, Math.min(G.chat.length - logBox().rows, drag.s + n)); return; }
-      if (drag && drag.from != null) { if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 12) { drag.on = 1; G.touch['q' + drag.from] = false; held = -1; drag.g = ghost(qIcon(drag.sl)); } if (drag.g) { drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px'; } return; }
+      if (drag && drag.from != null && e.pointerId === drag.pid) { if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 24 && !HOLD[drag.sl.id]) { drag.on = 1; releaseSlot(drag.pid); drag.g = ghost(qIcon(drag.sl)); }
+        if (drag.g) { drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px'; } return; }
       if (e.target !== R.cv) { if (!S.down) S.hover = null; return; } var q = toUI(e), r = region(q), b = r === 'bar' ? hitBtn(q.x - S.ox, q.y - S.y) : null; S.hover = r === 'emobt' ? 'emo' : b; R.cv.style.cursor = curs(b || r === 'emobt' || r === 'emo' || r === 'slot' ? 1 : 0); }, true);
     window.addEventListener('pointerup', function (e) {
-      if (held >= 0) { var hq = held; held = -1; setTimeout(function () { if (held !== hq) G.touch['q' + hq] = false; }, 80); }   // 至少按住幾個畫面，快速點一下也會觸發
-      if (drag) { var d = drag; drag = null; if (d.edge) { ls('mw_chath', Math.round(S.chatH)); return; } if (d.log) return;
-        if (d.from != null && d.on) { if (d.g) d.g.remove(); var p = toUI(e), to = slotAt(p.x, p.y), Q = G.me.quick; if (to >= 0) { var t = Q[to]; Q[to] = Q[d.from]; Q[d.from] = t; } else if (to === -1) Q[d.from] = null; UI.slotDirty = 1; G.snd('click'); } return; }
+      releaseSlot(e.pointerId);
+      if (drag && (drag.pid == null || drag.pid === e.pointerId)) { var d = drag; drag = null; if (d.edge) { ls('mw_chath', Math.round(S.chatH)); return; } if (d.log) return;
+        if (d.from != null && d.on) { if (d.g) d.g.remove(); var p = toUI(e), to = slotRef(p.x, p.y); if (typeof to === 'object') { var t = to.arr[to.i]; to.arr[to.i] = d.arr[d.from]; d.arr[d.from] = t; } else if (to === -1) d.arr[d.from] = null; UI.slotDirty = 1; G.snd('click'); } return; }
       var b = S.down; S.down = null; if (!b) return; var q = toUI(e); if (hitBtn(q.x - S.ox, q.y - S.y) === b) { G.snd('click'); b.fn(); } if (e.pointerType !== 'mouse') S.hover = null; }, true);
-    window.addEventListener('pointercancel', function () { if (held >= 0) { G.touch['q' + held] = false; held = -1; } if (drag && drag.g) drag.g.remove(); drag = null; S.down = null; }, true);
+    window.addEventListener('pointercancel', function (e) { releaseSlot(e.pointerId); if (drag && drag.g) drag.g.remove(); drag = null; S.down = null; }, true);
     R.cv.addEventListener('wheel', function (e) { var p = toUI(e); if (S.chat !== 3 || region(p) !== 'log') return; e.preventDefault(); S.scroll = Math.max(0, Math.min(G.chat.length - logBox().rows, S.scroll + (e.deltaY < 0 ? 1 : -1))); }, { passive: false });
     function ghost(img) { var g = document.createElement('img'); g.className = 'qghost'; if (img) g.src = img.src; document.body.appendChild(g); return g; }
     // 從背包把消耗、裝飾道具拖到快捷欄（原著）
@@ -183,23 +210,27 @@
       var it = (G.me.inv[tab] || [])[+c.getAttribute('data-i')], D = it && MW.ITEMS[it.id]; if (!D || D.scroll) return; idrag = { id: it.id, x: e.clientX, y: e.clientY, on: 0 }; });
     document.addEventListener('pointermove', function (e) { if (!idrag) return; if (!idrag.on && Math.hypot(e.clientX - idrag.x, e.clientY - idrag.y) > 12) { idrag.on = 1; var g = document.createElement('img'); g.className = 'qghost'; g.src = MW.ICON.url(idrag.id); document.body.appendChild(g); idrag.g = g; }
       if (idrag.g) { idrag.g.style.left = e.clientX + 'px'; idrag.g.style.top = e.clientY + 'px'; } });
-    document.addEventListener('pointerup', function (e) { if (!idrag) return; var d = idrag; idrag = null; if (!d.on) return; if (d.g) d.g.remove(); var p = toUI(e), to = slotAt(p.x, p.y);
-      if (to >= 0) { G.me.quick[to] = { t: 'item', id: d.id }; UI.slotDirty = 1; G.snd('click'); UI.suppressClick = Date.now(); } });
+    document.addEventListener('pointerup', function (e) { if (!idrag) return; var d = idrag; idrag = null; if (!d.on) return; if (d.g) d.g.remove(); var p = toUI(e), to = slotRef(p.x, p.y);
+      if (typeof to === 'object') { to.arr[to.i] = { t: 'item', id: d.id }; UI.slotDirty = 1; G.snd('click'); UI.suppressClick = Date.now(); } });
     // 快捷欄放撿東西、坐下、椅子
     var u0 = UI.useItemId; UI.useItemId = function (id) { var P = G.pl;
       if (id === 'act:pick') { G.pickup(); return true; }
+      if (id === 'act:atk') { if (!P.act) G.attack(null); return true; } if (HOLD[id]) return true;   // 鍵盤快捷鍵按到方向、跳躍：用原本的方向鍵、跳躍鍵
       if (id === 'act:sit') { if (P.sit) { P.sit = false; P.chair = null; } else if (P.seg && !P.rope && !P.dead && !P.act) { P.sit = true; P.vx = 0; } return true; }
       var D = MW.ITEMS[id]; if (D && D.chair && MW.CHAIR) { var it = (G.me.inv.setup || []).filter(function (x) { return x.id === id; })[0]; if (it) MW.CHAIR.use(it); return true; }
       return u0.apply(this, arguments); };
-    // 按鍵設定視窗（目前用本遊戲的快捷欄設定）多一列：撿東西、坐下
+    // 按鍵設定視窗（目前用本遊戲的快捷欄設定）多一列：方向、跳躍、攻擊、撿東西、坐下（按了之後點左右任一組快捷欄的格子）
     new MutationObserver(function () { if (UI.st.win !== 'slots') return; var w = $('winhost'), wb = w && w.querySelector('.wb'); if (!wb || wb.querySelector('.v83act')) return;
-      var d = document.createElement('div'); d.className = 'v83act'; d.style.cssText = 'margin-top:8px;display:flex;gap:6px;align-items:center';
+      var d = document.createElement('div'); d.className = 'v83act'; d.style.cssText = 'margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center';
       d.innerHTML = Object.keys(ACTS).map(function (k) { return '<button class="btn g" data-a="toSlot" data-t="act" data-id="' + k + '"><img src="' + MW.ICON.u[k] + '" style="width:24px;height:24px;vertical-align:middle"> ' + ACTS[k][0] + '</button>'; }).join(''); wb.appendChild(d); }).observe($('winhost'), { childList: true, subtree: true });
     // 原著滑鼠游標（Basic.img/Cursor）
     var CUR = {}; function curs(i) { var f = A.cursor[i] && A.cursor[i][0]; if (!f) return 'auto'; return CUR[i] || (CUR[i] = 'url(' + f[0] + ') ' + f[1] + ' ' + f[2] + ', auto'); }
     var cs = document.createElement('style'); cs.textContent = 'html,body,#ui,#ui *{cursor:' + curs(0) + '}'; document.head.appendChild(cs);
     // 開發者視窗：原著用聊天指令，這裡輸入 /gm（有開啟開發者模式時）
-    var box = $('chatbox'); if (box) box.addEventListener('keydown', function (e) { if (e.code === 'Enter' && box.value.trim() === '/gm') { e.stopImmediatePropagation(); box.value = ''; $('chatin').style.display = 'none'; box.blur(); if (ls('mw_gm') === '1') UI.open('gm'); } }, true);
-    MW.V83BAR = { S: S, layout: layout, quickBox: quickBox, emoBox: emoBox, slotAt: slotAt, toUI: toUI };
+    var box = $('chatbox');
+    // 手機鍵盤的「前往／送出」：有些鍵盤送出的 Enter 沒有 code，舊的送出判斷收不到；中文選字中（isComposing）不送
+    if (box) box.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.keyCode === 13) && e.code !== 'Enter' && !e.isComposing) { e.preventDefault(); var b2 = document.createElement('button'); b2.setAttribute('data-a', 'chatSend'); $('winhost').appendChild(b2); b2.click(); b2.remove(); } });
+    if (box) box.addEventListener('keydown', function (e) { if (e.code === 'Enter' && box.value.trim() === '/gm') { e.stopImmediatePropagation(); box.value = ''; $('chatin').style.display = 'none'; box.blur(); if (ls('mw_gm') === '1') UI.open('gm'); } }, true);
+    MW.V83BAR = { S: S, layout: layout, quickBox: quickBox, leftBox: leftBox, emoBox: emoBox, slotAt: slotAt, slotRef: slotRef, toUI: toUI };
   }
 })();

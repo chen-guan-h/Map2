@@ -264,7 +264,7 @@
       var c = WM.carry; WM.carry = null;
       if (c && c.moved) { var o = top(p.x, p.y); UI.suppressClick = Date.now();
         if (o) { if (o.drop) o.drop(p.x - o.x, p.y - o.y, c); return; }
-        var q = MW.V83BAR.slotAt(p.x, p.y); if (q >= 0) { if (c.kind === 'skill') G.me.quick[q] = { t: 'skill', id: c.id }; else if (c.kind === 'item' && (c.tab === 'use' || c.tab === 'setup') && !MW.ITEMS[c.id].scroll) G.me.quick[q] = { t: 'item', id: c.id }; UI.slotDirty = 1; G.snd('click'); return; }
+        var q = MW.V83BAR.slotRef(p.x, p.y); if (typeof q === 'object') { if (c.kind === 'skill') q.arr[q.i] = { t: 'skill', id: c.id }; else if (c.kind === 'item' && (c.tab === 'use' || c.tab === 'setup') && !MW.ITEMS[c.id].scroll) q.arr[q.i] = { t: 'item', id: c.id }; UI.slotDirty = 1; G.snd('click'); return; }
         if (q === -1 && c.kind === 'item' && !(p.y >= BS.y && p.x >= BS.ox && p.x < BS.ox + 756)) dropItem(c); return; }
       if (pr && pr.win) { var now = Date.now(), key = pr.win.name + ':' + Math.floor(pr.lx / 8) + ':' + Math.floor(pr.ly / 8), L = WM.last;
         if (L && L.key === key && now - L.t < 400) { WM.last = null; WM.tapTip = null; if (pr.win.dbl) pr.win.dbl(pr.lx, pr.ly); return; }
