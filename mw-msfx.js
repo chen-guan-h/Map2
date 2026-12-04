@@ -47,9 +47,9 @@
     // 背景音樂：依地圖播放（跟「音效」開關一起開關）
     var bgm = null, now = '', miss = {};
     // 原著：每張地圖有自己的音樂設定，同一首就不會重播（村莊和附近原野多半同一首）；原著音樂檔還沒放進來時，先用原本的音樂
-    // 預設配樂（使用者在開發者選項調好的設定）
-    var ORIG = { town: 'bgm-abovethetreetops.mp3', field1: 'bgm-abovethetreetops.mp3', lith: 'bgm-abovethetreetops.mp3', henesys: 'bgm-cavabien.mp3', ellinia: 'bgm-whenthemorningcomes.mp3', kerning: 'bgm-badguys.mp3',
-      hg1: 'bgm-cavabien.mp3', hg2: 'bgm-cavabien.mp3', sleepy: 'bgm-sleepywood.mp3', ant2: 'bgm-sleepywood.mp3', pq1: 'bgm-junglebook.mp3', pq2: 'bgm-junglebook.mp3', pq3: 'bgm-junglebook.mp3', pq4: 'bgm-junglebook.mp3', pq5: 'bgm-junglebook.mp3', pq6: 'bgm-junglebook.mp3' };
+    // 照原著：每張地圖用 Map.wz 設定的音樂（舊的自訂配樂表拿掉；開發者選項存的配樂設定清一次，之後重新設定的仍有效）
+    var ORIG = {};
+    try { if (!localStorage.getItem('mw_bgm83')) { localStorage.removeItem('mw_bgmset'); localStorage.setItem('mw_bgm83', '1'); } } catch (e) { }
     MW.BGMS = ['bgm-florallife.mp3', 'bgm-abovethetreetops.mp3', 'bgm-whenthemorningcomes.mp3', 'bgm-badguys.mp3', 'bgm-cavabien.mp3', 'bgm-junglebook.mp3', 'bgm-sleepywood.mp3', 'bgm-1.mp3', 'bgm-2.mp3', 'bgm-3.mp3', 'bgm-4.mp3', 'bgm-title.mp3', 'bgm-nightmare.mp3', 'bgm-highlandstar.mp3', 'bgm-ancientmove.mp3'];
     MW.bgmOf = function (m) { var o = ORIG[m]; return o && !miss[o] ? o : (function () { var k = g.mapId; g.mapId = m; var r = want0(); g.mapId = k; return r; })(); };
     function want() { var set = {}; try { set = JSON.parse(localStorage.getItem('mw_bgmset') || '{}'); } catch (e) {} if (set[g.mapId] && !miss[set[g.mapId]]) return set[g.mapId]; var w = want0(); var o = ORIG[g.mapId || '']; return o && !miss[o] ? o : w; }
