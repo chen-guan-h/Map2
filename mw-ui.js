@@ -207,8 +207,8 @@
     if (p && p.then) p.then(lock).catch(function () { }); else lock(); };
   UI.checkRotate = function () { var r = $('rotate'); if (!r) return; r.style.display = touchUI && innerHeight > innerWidth ? 'flex' : 'none'; };
   // ---------- NPC ----------
-  function nearNpc() { var P = G.pl, best = null; (G.map.npcs || []).forEach(function (n) { if (Math.abs(n[1] - P.x) < 70 && Math.abs(n[2] - P.y) < 50) best = n; }); return best; }
-  function nearPortalOrRope() { var P = G.pl; return (G.map.portals || []).some(function (p) { return Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; }) || G.ropes.some(function (r) { return Math.abs(P.x - r.x) < 16 && P.y > r.y0 + 4 && P.y <= r.y1 + 6; }); }
+  function nearNpc() { var P = G.pl, best = null; ((G.map && G.map.npcs) || []).forEach(function (n) { if (Math.abs(n[1] - P.x) < 70 && Math.abs(n[2] - P.y) < 50) best = n; }); return best; }
+  function nearPortalOrRope() { var P = G.pl; return ((G.map && G.map.portals) || []).some(function (p) { return MW.PORTAL ? MW.PORTAL.near(p, P) : Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; }) || G.ropes.some(function (r) { return Math.abs(P.x - r.x) < 16 && P.y > r.y0 + 4 && P.y <= r.y1 + 6; }); }
   function canvasTap(e) {
     var R = MW.R, wx = e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2, wy = e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2;
     (G.map.npcs || []).forEach(function (n) { var N = MW.NPCS[n[0]], art = A.npcs[N.art], h = N.look ? 80 : art.h * (art.scale || 0.5), w = N.look ? 44 : art.w * (art.scale || 0.5); if (Math.abs(wx - n[1]) < w / 2 + 10 && wy < n[2] + 20 && wy > n[2] - h) UI.talk(n[0]); });
@@ -241,7 +241,7 @@
     setBar('hhp', me.hp, hm, 'HP'); setBar('hmp', me.mp, mm, 'MP');
     $('xp').firstChild.style.width = Math.min(100, me.exp / need * 100) + '%'; $('xp').lastChild.textContent = 'EXP ' + me.exp + ' / ' + need + ' (' + (me.exp / need * 100).toFixed(2) + '%)';
     var rate = G.rates.exp !== 1 || G.rates.drop !== 20 || G.rates.meso !== 1 ? ' · 倍率 經驗×' + G.rates.exp + ' 掉寶×' + G.rates.drop : '';
-    $('mapinfo').innerHTML = '<b>' + esc(G.map.n) + '</b><br>' + esc(NET.ready ? NET.status + ' · ' + NET.count() + '/6 人' : NET.status) + esc(rate);
+    $('mapinfo').innerHTML = '<b>' + esc(G.map ? G.map.n : '') + '</b><br>' + esc(NET.ready ? NET.status + ' · ' + NET.count() + '/6 人' : NET.status) + esc(rate);
     var badge = function (id, v) { var b = $('mb_' + id); if (!b) return; var e = b.querySelector('em'); if (v && !e) { e = document.createElement('em'); b.appendChild(e); } if (e) { if (v) e.textContent = v; else e.remove(); } };
     badge('stat', me.ap || 0); badge('skill', me.sp || 0);
     if (UI.chatDirty) { UI.chatDirty = 0; UI.chatShown = G.chat.slice(-7); }
@@ -385,7 +385,7 @@
     } else if (w === 'shop') {
       var SH = MW.SHOPS[S.shop];
       H = '<div style="margin-bottom:4px">持有 ' + me.meso.toLocaleString() + ' 葉幣　<button class="btn g" data-a="open" data-w="inv">打開背包賣東西</button></div>' + SH.items.map(function (id) { var D = MW.ITEMS[id]; return '<div class="row"><img src="' + ICON.url(id) + '"><div class="f">' + D.n + '<br><small>' + (D.type === 'equip' ? stline(D.s) + (D.req && D.req.lv ? '　Lv.' + D.req.lv : '') + (D.req && D.req.job ? '　' + [].concat(D.req.job).map(function (j) { return MW.JOBS[j].n; }).join('、') : '') : esc(D.d || '')) + '</small></div><span style="color:#ffd84a">' + ((SH.price && SH.price[id]) || D.price) + '</span><button class="btn" data-a="buy" data-id="' + id + '" data-n="1">買</button>' + (D.type !== 'equip' && !D.rech ? '<button class="btn" data-a="buy" data-id="' + id + '" data-n="10">×10</button>' : '') + ((D.max || 0) >= 1000 && !D.rech ? '<button class="btn" data-a="buy" data-id="' + id + '" data-n="100">×100</button>' : '') + '</div>'; }).join('');
-      var RC = me.inv.use.map(function (x, i) { var D = MW.ITEMS[x.id]; return D && D.rech && x.q < D.max ? '<div class="row"><img src="' + ICON.url(x.id) + '"><div class="f">' + D.n + '<br><small>' + x.q + ' / ' + D.max + '</small></div><span style="color:#ffd84a">' + Math.ceil((D.max - x.q) * (D.unit || 0)) + '</span><button class="btn" data-a="rech" data-i="' + i + '">充值</button></div>' : ''; }).join('');
+      var RC = me.inv.use.map(function (x, i) { var D = MW.ITEMS[x.id]; return D && D.rech && x.q < G.slotMax(D) ? '<div class="row"><img src="' + ICON.url(x.id) + '"><div class="f">' + D.n + '<br><small>' + x.q + ' / ' + G.slotMax(D) + '</small></div><span style="color:#ffd84a">' + Math.ceil((G.slotMax(D) - x.q) * (D.unit || 0)) + '</span><button class="btn" data-a="rech" data-i="' + i + '">充值</button></div>' : ''; }).join('');
       if (RC) H += '<div style="margin-top:6px;color:#ffd84a">充值飛鏢、子彈</div>' + RC;   // 原著：商店可以充值飛鏢、子彈
       H = win(SH.n, H);
     } else if (w === 'storage') {
@@ -544,7 +544,7 @@
         me.meso += got; S.multi = {}; if (n) { G.sys('賣出 ' + n + ' 件，得到 ' + got.toLocaleString() + ' 葉幣'); G.snd('pick'); G.save(); } break; }
       case 'equip': equip(me.inv.equip[S.sel.i], S.sel.i); break;
       case 'unequip': { var s = b.getAttribute('data-s'), it = me.eq[s]; if (it && G.addItem(it)) { me.eq[s] = null; S.eqSel = null; G.snd('click'); } break; }
-      case 'rech': { var ri = me.inv.use[+b.getAttribute('data-i')], RD = ri && MW.ITEMS[ri.id]; if (!RD || !RD.rech) break; var rc = Math.ceil((RD.max - ri.q) * (RD.unit || 0)); if (me.meso < rc) { G.sys('葉幣不足'); G.snd('fail'); break; } me.meso -= rc; ri.q = RD.max; G.snd('buy'); G.sys('充值「' + RD.n + '」'); break; }
+      case 'rech': { var ri = me.inv.use[+b.getAttribute('data-i')], RD = ri && MW.ITEMS[ri.id]; if (!RD || !RD.rech) break; var rc = Math.ceil((G.slotMax(RD) - ri.q) * (RD.unit || 0)); if (me.meso < rc) { G.sys('葉幣不足'); G.snd('fail'); break; } me.meso -= rc; ri.q = G.slotMax(RD); G.snd('buy'); G.sys('充值「' + RD.n + '」'); break; }
       case 'chair': if (MW.CHAIR) MW.CHAIR.use((me.inv[S.sel.tab] || [])[S.sel.i]); break;
       case 'use': UI.useItem(S.sel.i); if (UI.st.win !== 'inv') return; if (!me.inv.use[S.sel.i]) S.sel = null; break;
       case 'discard': { var tb = me.inv[S.tab], x = tb[S.sel.i]; if (!x) break; if (S.confirm !== x) { S.confirm = x; G.sys('再按一次「丟棄」確定丟掉「' + G.itemName(x) + '」'); return; } tb.splice(S.sel.i, 1); S.sel = null; S.confirm = null; break; }
@@ -572,7 +572,7 @@
       case 'layout': UI.editLayout(true); return;
       case 'shop': S.shop = b.getAttribute('data-s'); S.win = 'shop'; break;
       case 'storage': S.storage = 1; S.win = 'storage'; break;
-      case 'buy': { var bid = b.getAttribute('data-id'), bn = +b.getAttribute('data-n'), D = MW.ITEMS[bid], SHP = MW.SHOPS[S.shop] || {}, cost = ((SHP.price && SHP.price[bid]) || D.price) * bn; if (me.meso < cost) { G.sys('葉幣不足'); G.snd('fail'); return; } var it2 = G.mkItem(bid); if (D.type !== 'equip') it2.q = D.rech ? (D.max || 1) * bn : bn; /* 原著：飛鏢、子彈一次買一整組 */ if (G.addItem(it2)) { me.meso -= cost; G.sys('購買「' + D.n + '」×' + bn); G.snd('pick'); } break; }
+      case 'buy': { var bid = b.getAttribute('data-id'), bn = +b.getAttribute('data-n'), D = MW.ITEMS[bid], SHP = MW.SHOPS[S.shop] || {}, cost = ((SHP.price && SHP.price[bid]) || D.price) * bn; if (me.meso < cost) { G.sys('葉幣不足'); G.snd('fail'); return; } var it2 = G.mkItem(bid); if (D.type !== 'equip') it2.q = D.rech ? G.slotMax(D) * bn : bn; /* 原著：飛鏢、子彈一次買一整組 */ if (G.addItem(it2)) { me.meso -= cost; G.sys('購買「' + D.n + '」×' + bn); G.snd('pick'); } break; }
       case 'job': doJob(b.getAttribute('data-j')); break;
       case 'gift': { if (!me.giftPend) break; var gid = b.getAttribute('data-id'), ok = 0; for (var gi = 0; gi < 10; gi++) { var gw = G.mkItem(gid); if (gw && G.addItem(gw)) ok++; } var sc = G.mkItem('scW10'); sc.q = 30; G.addItem(sc); me.giftPend = 0; G.sys('已收到 ' + MW.ITEMS[gid].n + ' ×' + ok + '、武器攻擊卷軸 10% ×30' + (ok < 10 ? '（裝備欄滿了，少了 ' + (10 - ok) + ' 把）' : '')); G.save(); break; }
       case 'taxi': { var fee2 = +b.getAttribute('data-fee'); if (me.meso < fee2) { G.sys('葉幣不夠'); break; } me.meso -= fee2; UI.close(); G.enterMap(b.getAttribute('data-to')); G.sys('搭計程車到了' + MW.MAPS[b.getAttribute('data-to')].n); return; }

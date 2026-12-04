@@ -118,7 +118,7 @@
       for (var i = 0; i < G.ropes.length; i++) { var r = G.ropes[i]; if (Math.abs(P.x - r.x) < 16 && ((I.u && P.y > r.y0 + 4 && P.y <= r.y1 + 6) || (I.d && onG && Math.abs(P.y - r.y0) < 6))) { P.rope = r; P.x = r.x; P.seg = null; P.sit = false; if (I.d) P.y = r.y0 + 6; return; } }
     }
     // 傳送點
-    if (I.u && onG && !P.portalHeld) { var po = (G.map.portals || []).filter(function (p) { return Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; })[0]; if (po) { P.portalHeld = 1; G.snd('portal'); G.enterMap(po.to, po.tp); return; } }
+    if (I.u && onG && !P.portalHeld) { var po = (G.map.portals || []).filter(function (p) { return MW.PORTAL ? MW.PORTAL.near(p, P) : Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; })[0]; if (po) { P.portalHeld = 1; G.snd('portal'); G.enterMap(po.to, po.tp); return; } }
     if (!I.u) P.portalHeld = 0;
     P.prone = onG && I.d && !I.j && !P.act;
     var dir = P.knock ? 0 : (I.r ? 1 : 0) - (I.l ? 1 : 0);
@@ -410,7 +410,7 @@
   }
   function netTick() {
     G.stT = (G.stT || 0) + 1; var P = G.pl, me = G.me;
-    if (G.t - (G.lastSt || 0) > 0.08) { G.lastSt = G.t; NET.send('st', { m: G.mapId, x: Math.round(P.x), y: Math.round(P.y), f: P.face, a: P.anim, n: me.name, g: me.g, j: me.job, l: me.lv, hp: me.hp, hm: G.hpMax(), w: me.eq.weapon ? me.eq.weapon.id : null, c: P.climbMove ? 1 : 0, rp: P.rope && P.rope.kind !== 'ladder' ? 1 : 0, lk: MW.AV.withEquip(me.look, me.eq), e: G.exprNow(), cs: me.cash || null, p: me.pet ? [me.pet.type, Math.round(G.pet.x), Math.round(G.pet.y), G.pet.face, G.pet.anim, me.pet.name] : null }); }
+    if (G.t - (G.lastSt || 0) > 0.08) { G.lastSt = G.t; NET.send('st', { m: G.mapId, x: Math.round(P.x), y: Math.round(P.y), f: P.face, a: P.anim, n: me.name, g: me.g, j: me.job, l: me.lv, hp: me.hp, hm: G.hpMax(), w: me.eq.weapon ? me.eq.weapon.id : null, c: P.climbMove ? 1 : 0, rp: P.rope && P.rope.kind !== 'ladder' ? 1 : 0, lk: MW.AV.withEquip(me.look, me.eq), e: G.exprNow(), cs: (G.csOut ? G.csOut() : me.cash) || null, p: me.pet ? [me.pet.type, Math.round(G.pet.x), Math.round(G.pet.y), G.pet.face, G.pet.anim, me.pet.name] : null }); }
     // 負責人：自己是同地圖最早進房的人
     var a = nearestAuth();
     if (a && !G.auth) { G.auth = true; if (G.lastRemoteMs) { Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; m.x = m.tx != null ? m.tx : m.x; m.dmgBy = m.dmgBy || {}; m.stT = 1; m.st = m.st || 'stand'; if (m.x0 == null) { var s = G.segAt(m.x, m.y, 3); if (s) { m.x0 = s.x0 + 15; m.x1 = s.x1 - 15; } } }); } }

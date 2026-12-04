@@ -138,11 +138,11 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   def('2301004', 'cleric', '天使祝福', { t: 'buff', party: 1, acc: F('2301004', 'acc'), eva: F('2301004', 'eva'), pdd: F('2301004', 'pdd'), mdd: F('2301004', 'mdd'), anim: 'cast', d: '提升範圍內隊員的命中、迴避、防禦' });
   // 弓箭手
   mastery('3100000', 'hunter', '精準之弓', W_BOW); fa('3100001', 'hunter', '終極之弓', W_BOW); booster('3101002', 'hunter', '快速之箭', W_BOW);
-  def('3101004', 'hunter', '無形箭', { t: 'buff', w: W_BOW, anim: 'cast', d: '一段時間內射箭不消耗箭矢（本遊戲沒有箭矢消耗，只有特效）' });
+  def('3101004', 'hunter', '無形箭', { t: 'buff', w: W_BOW, anim: 'cast', d: '一段時間內射箭不消耗箭矢' });
   def('3101005', 'hunter', '爆裂箭', { t: 'attack', w: W_BOW, dmg: F('3101005', 'x'), hits: 1, mobs: 1, range: 380, anim: 'shoot', fx: 'arrow', splash: '3101005', stun: { prop: F('3101005', 'prop'), time: F('3101005', 'time') }, d: '射出會爆炸的箭，波及周圍最多 6 名敵人，有機率使其昏迷' });
   def('3101003', 'hunter', '強弓', { t: 'attack', w: W_BOW, dmg: F('3101003', 'damage'), hits: 1, mobsT: F('3101003', 'mobCount'), mobs: 6, rangeT: F('3101003', 'range'), range: 150, anim: 'shoot', fx: 'arrow', kb: F('3101003', 'prop'), d: '近距離用弓攻擊並擊退敵人' });
   mastery('3200000', 'xbowman', '精準之弩', W_XB); fa('3200001', 'xbowman', '終極之弩', W_XB); booster('3201002', 'xbowman', '快速之弩', W_XB);
-  def('3201004', 'xbowman', '無形箭', { t: 'buff', w: W_XB, anim: 'cast', d: '一段時間內射箭不消耗箭矢（本遊戲沒有箭矢消耗，只有特效）' });
+  def('3201004', 'xbowman', '無形箭', { t: 'buff', w: W_XB, anim: 'cast', d: '一段時間內射箭不消耗箭矢' });
   def('3201005', 'xbowman', '穿透箭', { t: 'attack', w: W_XB, dmg: F('3201005', 'damage'), hits: 1, mobs: 6, range: 420, pierce: 1, anim: 'shoot', fx: 'arrow', d: '射出貫穿一整排敵人的箭（最多 6 名）' });
   def('3201003', 'xbowman', '強弩', { t: 'attack', w: W_XB, dmg: F('3201003', 'damage'), hits: 1, mobsT: F('3201003', 'mobCount'), mobs: 6, rangeT: F('3201003', 'range'), range: 150, anim: 'shoot', fx: 'arrow', kb: F('3201003', 'prop'), d: '近距離用弩攻擊並擊退敵人' });
   // 盜賊

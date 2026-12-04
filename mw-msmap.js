@@ -86,7 +86,9 @@
     // 傳送點：通往遊戲裡有的原著地圖（同一張地圖裡的也算）；組隊任務只留同一張地圖裡的（過關照原著由嚮導判定）
     M.portals = L.portals.filter(function (p) { if (p[1] === 0 || (p[6] && p[2] === 999999999)) return false; var same = String(p[2]) === D.id || (p[2] === 999999999 && p[3] && M.sp[p[3]]); return M.pq ? same : (same || (!!MW.MAPS[String(p[2])] && p[2] !== 999999999)); })
       .map(function (p) { var same = String(p[2]) === D.id || p[2] === 999999999; return { id: p[0], x: p[4], y: p[5], to: same ? id : String(p[2]), tp: p[3], hid: SHOW[p[1]] ? 0 : 1, pt: p[1], sc: p[6] || '' }; });
-    M.scp = L.portals.filter(function (p) { return p[6] && p[2] === 999999999; }).map(function (p) { return { id: p[0], x: p[4], y: p[5], sc: p[6], hid: SHOW[p[1]] ? 0 : 1 }; });   // 腳本傳送點（原著腳本另外處理）
+    // 腳本傳送點（原著腳本在 mw-npcscr-*.js）：按上鍵觸發的放進傳送點清單；碰觸觸發的（種類 9、11）另外由任務模組檢查
+    M.scp = []; L.portals.forEach(function (p) { if (!p[6] || p[2] !== 999999999) return; var o = { id: p[0], x: p[4], y: p[5], sc: p[6], hid: SHOW[p[1]] ? 0 : 1, pt: p[1] };
+      if (p[1] === 9 || p[1] === 3) M.scp.push(o);   /* 原著：11（隱藏腳本傳送點）要按上進入，跟 10 一樣 */ else M.portals.push({ id: p[0], x: p[4], y: p[5], to: '__sc:' + p[6], tp: p[0], hid: o.hid, pt: p[1], sc: p[6] }); });
     if (M.pq) {   // 組隊任務沿用原本的怪物代號、密集度
       M.spawns = L.mobs.filter(function (x) { return PQK[x[0]]; }).map(function (x) { return [PQK[x[0]], x[1], x[2]]; });
       if (M.pq === 1 || M.pq === 5) M.spawns = MS.dens(M.spawns);
@@ -105,14 +107,15 @@
     // 自製任務拿掉（NPC 已經不存在的任務）
     var Q = MW.QUEST; if (Q && Q.LIST) Object.keys(Q.LIST).forEach(function (k) { var q = Q.LIST[k]; if (q.npc && !MW.NPCS[q.npc]) delete Q.LIST[k]; });
     function put(xy) { var P = G.pl; P.x = xy[0]; P.y = xy[1] - 2; P.vx = 0; P.vy = 0; P.seg = null; P.rope = null; G.cam.x = P.x; G.cam.y = P.y - 60; }
-    function go(id, portal) { var M = MW.MAPS[id]; if (id === G.mapId && M && M.sp && M.sp[portal]) { put(M.sp[portal]); return; }   // 同一張地圖裡的傳送點：直接移過去
+    function go(id, portal) { var M = MW.MAPS[id]; if (typeof portal === 'string' && /^#\d+$/.test(portal) && M && MS.data[M.ms]) { var pp = MS.data[M.ms].life.portals[+portal.slice(1)]; portal = pp ? pp[0] : undefined; }   // 原著腳本用傳送點編號
+      if (id === G.mapId && M && M.sp && M.sp[portal]) { put(M.sp[portal]); return; }   // 同一張地圖裡的傳送點：直接移過去
       var r = e0(id, portal); if (M && M.sp && portal && M.sp[portal] && !(M.portals || []).some(function (p) { return p.id === portal; })) put(M.sp[portal]);
       if (M && M.ms && MS.data[M.ms] && !M.pq) (M.spawns || []).forEach(function (s, i) { G.spawnT[i] = G.t; });   // 原著：進地圖時怪物已經在
       return r; }
     function real(id) { id = String(id);
       if (id === 'town' || id === 'field1') return /^pq/.test(G.mapId || '') ? '103000000' : (G.me && G.me.lv >= 10 && (!G.mapId || id === 'field1' || !MW.MAPS[G.mapId]) ? '104000000' : '10000');   // 新角色從原著蘑菇村開始；舊存檔在晨光村的角色到維多利亞港
       return AL[id] || id; }
-    G.enterMap = function (id, portal) { id = real(id); var M = MW.MAPS[id]; if (!M) return; if (M.ms && !(MS.data[M.ms] && MS.data[M.ms]._ok)) { G.sys && G.sys('地圖載入中…'); MS.load(M.ms).then(function () { if (MS.data[M.ms]) go(id, portal); }); return; } return go(id, portal); };
+    G.enterMap = function (id, portal) { if (/^__sc:/.test(String(id))) { MW.PSCR_RUN && MW.PSCR_RUN(String(id).slice(5), portal); return; } id = real(id); var M = MW.MAPS[id]; if (!M) return; if (M.ms && !(MS.data[M.ms] && MS.data[M.ms]._ok)) { /* 原著沒有載入提示：畫面黑著等（mw-portal.js） */ MS.load(M.ms).then(function () { if (MS.data[M.ms]) go(id, portal); }); return; } return go(id, portal); };
     // 原著：死亡後回到該地圖的 returnMap
     G.revive = function () { var me = G.me, M = G.map; me.hp = Math.round(G.hpMax() * 0.5); me.mp = Math.round(G.mpMax() * 0.5); G.pl.dead = false; G.pl.inv = 2; G.enterMap((M && M.ret) || (/^pq/.test(G.mapId) ? '103000000' : G.mapId)); };
   }, 50);
