@@ -40,7 +40,7 @@
     var t0 = G.total; G.total = function (k) { var v = t0.apply(this, arguments); if (k === 'watk' || k === 'matk') v += G.buff(k); return v; };
     var hook2 = setInterval(function () { var U = MW.UI; if (!U || !U.useItem) return; clearInterval(hook2); var u0 = U.useItem;
       U.useItem = function (idx) { var me = G.me, it = me.inv.use[idx], D = it && MW.ITEMS[it.id]; if (!D || G.pl.dead || !(D.buff || D.moveTo)) return u0.apply(this, arguments);
-        if (D.moveTo) { var to = D.moveTo === 'near' ? (NEAR[G.mapId] || (MW.MAPS[G.mapId] && MW.MAPS[G.mapId].town ? G.mapId : /^pq/.test(G.mapId) ? null : 'henesys')) : D.moveTo; if (!to || /^pq/.test(G.mapId)) { G.sys('這裡不能使用回村卷軸'); return; } G.enterMap(to); }
+        if (D.moveTo) { var to = D.moveTo === 'near' ? ((MW.MAPS[G.mapId] && MW.MAPS[G.mapId].ret) || NEAR[G.mapId] || (MW.MAPS[G.mapId] && MW.MAPS[G.mapId].town ? G.mapId : /^pq/.test(G.mapId) ? null : 'henesys')) : D.moveTo; if (!to || /^pq/.test(G.mapId)) { G.sys('這裡不能使用回村卷軸'); return; } G.enterMap(to); }
         if (D.buff) { me.pbuffs = (me.pbuffs || []).filter(function (x) { return x.until > G.t && x.f !== D.buff[0]; }); me.pbuffs.push({ f: D.buff[0], v: D.buff[1], until: G.t + D.buff[2] }); G.sys(D.n + '：' + D.d); }
         it.q--; if (it.q <= 0) me.inv.use.splice(idx, 1); G.snd('pick'); U.slotDirty = 1; if (U.st.win === 'inv') U.render(); }; }, 50);
   }, 50);
