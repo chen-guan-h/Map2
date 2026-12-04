@@ -107,7 +107,7 @@
     R.innerHTML = '<div class="mapinfo" id="mapinfo"></div><div class="netinfo" id="netinfo" style="display:none"></div><div class="menu" id="menu"></div>' +
       '<div class="chat" id="chatlog"></div><div class="chatin" id="chatin"><input id="chatbox" maxlength="70" placeholder="輸入訊息，Enter 送出"><button class="btn" data-a="chatSend">送出</button></div>' +
       '<div class="banner" id="banner"></div><div class="near" id="near"></div>' +
-      '<div id="touch"></div><div id="winhost"></div><div class="saved" id="saved">✓ 已自動存檔</div><div class="rotate" id="rotate"><div>⟳<br>請把手機轉成橫向</div><button class="btn" data-a="fs">切換全螢幕橫向</button></div>' +
+      '<div id="touch"></div><div id="winhost"></div><div id="winhost2"></div><div class="saved" id="saved">✓ 已自動存檔</div><div class="rotate" id="rotate"><div>⟳<br>請把手機轉成橫向</div><button class="btn" data-a="fs">切換全螢幕橫向</button></div>' +
       '<div class="hud" id="hud"><div class="xp" id="xp"><i></i><span></span></div><div class="lv" id="hlv"></div><div class="nm" id="hnm"></div><div class="bar hp" id="hhp"><i></i><span></span></div><div class="bar mp" id="hmp"><i></i><span></span></div><button class="mb" data-a="chat">聊天</button></div>';
     var M = [['inv', '背包', 'I'], ['eq', '裝備', 'E'], ['stat', '能力', 'U'], ['skill', '技能', 'K'], ['slots', '快捷欄', 'O'], ['pet', '寵物', 'P'], ['emo', '表情', 'F1'], ['set', '設定', '']];
     $('menu').innerHTML = M.map(function (m) { return '<button class="mb" data-a="open" data-w="' + m[0] + '" id="mb_' + m[0] + '">' + m[1] + (m[2] ? '<small style="opacity:.6"> ' + m[2] + '</small>' : '') + '</button>'; }).join('') + (lsGet('mw_gm') === '1' ? '<button class="mb" data-a="open" data-w="gm" style="background:linear-gradient(#a33,#611)">開發者</button>' : '');
@@ -211,7 +211,7 @@
   function nearPortalOrRope() { var P = G.pl; return (G.map.portals || []).some(function (p) { return Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; }) || G.ropes.some(function (r) { return Math.abs(P.x - r.x) < 16 && P.y > r.y0 + 4 && P.y <= r.y1 + 6; }); }
   function canvasTap(e) {
     var R = MW.R, wx = e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2, wy = e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2;
-    (G.map.npcs || []).forEach(function (n) { var N = MW.NPCS[n[0]], art = A.npcs[N.art], h = N.look ? 80 : art.h * 0.5, w = N.look ? 44 : art.w * 0.5; if (Math.abs(wx - n[1]) < w / 2 + 10 && wy < n[2] + 20 && wy > n[2] - h) UI.talk(n[0]); });
+    (G.map.npcs || []).forEach(function (n) { var N = MW.NPCS[n[0]], art = A.npcs[N.art], h = N.look ? 80 : art.h * (art.scale || 0.5), w = N.look ? 44 : art.w * (art.scale || 0.5); if (Math.abs(wx - n[1]) < w / 2 + 10 && wy < n[2] + 20 && wy > n[2] - h) UI.talk(n[0]); });
   }
   // ---------- 依道具 id 使用（快捷欄、寵物自動吃藥共用） ----------
   UI.useItemId = function (id, silent) { var i = G.me.inv.use.findIndex(function (x) { return x.id === id; }); if (i < 0) { if (!silent) G.sys('「' + (MW.ITEMS[id] || { n: id }).n + '」用完了'); return false; } var D = MW.ITEMS[id]; if (D.scroll) return false; UI.useItem(i); return true; };
@@ -255,12 +255,12 @@
   function setBar(id, v, m, lab) { var b = $(id); b.firstChild.style.width = Math.max(0, Math.min(100, v / m * 100)) + '%'; b.lastChild.textContent = lab + ' ' + Math.max(0, Math.round(v)) + ' / ' + m; }
 
   // ======================= 視窗 =======================
-  UI.open = function (w, o) { UI.st.win = w; if (o) Object.keys(o).forEach(function (k) { UI.st[k] = o[k]; }); if (w === 'inv' && UI.st.sel && UI.st.sel.tab !== UI.st.tab) UI.st.sel = null; G.snd('click'); UI.render(); };
-  UI.close = function () { if (UI.st.win === 'dead') return; UI.st.scrollMode = 0; UI.st.scrConf = null; UI.st.multi = null; UI.st.win = null; UI.st.sel = null; UI.st.npc = null; UI.st.shop = null; UI.st.storage = 0; $('winhost').innerHTML = ''; };
+  UI.open = function (w, o) { var S0 = UI.st; if ((w === 'inv' || w === 'eq') && (S0.win === 'inv' || S0.win === 'eq') && S0.win !== w) { if (S0.win2 === w) S0.win2 = null; else S0.win2 = w; G.snd('click'); UI.render(); return; } if (w === S0.win2) S0.win2 = null; if (w !== 'inv' && w !== 'eq') S0.win2 = null; UI.st.win = w; if (o) Object.keys(o).forEach(function (k) { UI.st[k] = o[k]; }); if (w === 'inv' && UI.st.sel && UI.st.sel.tab !== UI.st.tab) UI.st.sel = null; G.snd('click'); UI.render(); };
+  UI.close = function () { if (UI.st.win === 'dead') return; UI.st.scrollMode = 0; UI.st.scrConf = null; UI.st.multi = null; UI.st.win = null; UI.st.sel = null; UI.st.npc = null; UI.st.shop = null; UI.st.storage = 0; $('winhost').innerHTML = ''; if (UI.st.win2) { UI.st.win = UI.st.win2; UI.st.win2 = null; UI.render(); } };
   UI.talk = function (id) { var D = MW.NPCS[id]; if (!D) return; UI.st.shop = null; UI.st.storage = 0; UI.open('npc', { npc: id, step: 0 }); };
   // 原著視窗：整張原著底圖（固定大小，依螢幕縮放），內容用絕對位置疊上去
   function msWin(kind, W, H, cx, inner, side) { var A = MW.UI2, av = innerHeight - 76, k = Math.max(0.75, Math.min(1.35, av / H, (innerWidth - 16) / (W + 190)));   // 上方選單與下方狀態列之間置中
-    return '<div class="win mswin" style="width:' + (W + (side ? 190 : 0)) + 'px;height:' + H + 'px;top:' + (44 + av / 2) + 'px;transform:translate(-50%,-50%) scale(' + k + ')"><div class="msbg" style="width:' + W + 'px;height:' + H + 'px;background-image:url(' + A['bg_' + kind] + ')">' +
+    return '<div class="win mswin" data-k="' + kind + '" style="width:' + (W + (side ? 190 : 0)) + 'px;height:' + H + 'px;top:' + (44 + av / 2) + 'px;transform:translate(-50%,-50%) scale(' + k + ')"><div class="msbg" style="width:' + W + 'px;height:' + H + 'px;background-image:url(' + A['bg_' + kind] + ')">' +
       '<button class="msx" data-a="close" style="left:' + cx + 'px;top:6px"></button>' + inner + '</div>' + (side ? '<div class="msside det">' + side + '</div>' : '') + '</div>'; }
   function at(x, y, w, h) { return 'left:' + x + 'px;top:' + y + 'px' + (w ? ';width:' + w + 'px' : '') + (h ? ';height:' + h + 'px' : ''); }
   function win(title, body, wide) { return '<div class="win"' + (wide ? ' style="width:min(96vw,520px)"' : '') + '><h3><span>' + title + '</span><button data-a="close">✕</button></h3><div class="wb">' + body + '</div></div>'; }
@@ -289,7 +289,7 @@
   function sellPrice(id) { var D = MW.ITEMS[id]; return D.type === 'etc' ? D.price : Math.max(1, Math.floor(D.price / 2)); }
   UI.render = function () {
     var S = UI.st, me = G.me, w = S.win, H = '';
-    if (!w) { $('winhost').innerHTML = ''; return; }
+    if (!w) { (UI._host || $('winhost')).innerHTML = ''; return; }
     if (w === 'inv' && MW.UI2 && MW.UI2.bg_inv) {
       // 原著背包（ITEM INVENTORY）：分頁 EQUIP／USE／ETC／SET-UP／CASH、4×6 格、下方楓幣
       var tab = me.inv[S.tab] || [], A2 = MW.UI2, TI = { equip: 0, use: 1, etc: 2, setup: 3, cash: 4 }, rows = Math.max(6, Math.ceil(tab.length / 4)), sc = Math.max(0, Math.min(S.invSc || 0, rows - 6)); S.invSc = sc;
@@ -363,9 +363,9 @@
         ['str', 'dex', 'int', 'luk'].map(function (k) { var main = G.job().main === k && me.job !== 'beginner'; return '<div class="row"><div class="f">' + k.toUpperCase() + (main ? ' <small style="color:#ffd84a">主屬性</small>' : '') + '</div><span>' + me[k] + (G.total(k) - me[k] ? ' <small class="gd" style="color:#9fe09f">(+' + (G.total(k) - me[k]) + ')</small>' : '') + '</span>' + (me.ap > 0 ? '<button class="btn" data-a="ap" data-k="' + k + '">＋</button>' : '') + '</div>'; }).join('');
       H = win('能力值', H);
     } else if (w === 'skill') {
-      var jobs = ['beginner']; if (me.job !== 'beginner') jobs.push(me.job);
+      var jobs = ['beginner']; if (me.job !== 'beginner') jobs.push(me.job); if (me.j2 && MW.JOBS[me.j2]) jobs.push(me.j2);
       H = '<div style="margin-bottom:6px"><b style="color:#ffd84a">技能點數 SP：' + me.sp + '</b> <button class="btn g" data-a="spreset" style="font-size:11px;padding:2px 4px">返還技能點數</button>　<small>學會的攻擊、增益技能可以放到任一格快捷欄</small></div>' + jobs.map(function (j) { return '<div style="margin:6px 0 2px;color:#b8c8e6">' + MW.JOBS[j].n + '</div>' + Object.keys(MW.SKILLS).filter(function (id) { return MW.SKILLS[id].job === j; }).map(function (id) { var S2 = MW.SKILLS[id], l = G.skillLv(id);
-        var l1 = Math.max(1, l), info = S2.t === 'attack' ? (S2.fix ? '固定傷害 ' + S2.fix(l1) : S2.magic ? '魔攻 ' + S2.mad(l1) : '傷害 ' + S2.dmg(l1) + '%') + '×' + S2.hits + ((S2.mobsT ? S2.mobsT(l1) : S2.mobs) > 1 ? '，最多 ' + (S2.mobsT ? S2.mobsT(l1) : S2.mobs) + ' 隻' : '') + '，MP ' + S2.mp(l1) + (S2.hpCon ? '、HP ' + S2.hpCon(l1) : '') : S2.t === 'buff' || S2.t === 'debuff' ? '持續 ' + S2.dur(l1) + ' 秒，MP ' + S2.mp(l1) : '被動';
+        var l1 = Math.max(1, l), info = S2.t === 'attack' ? (S2.fix ? '固定傷害 ' + S2.fix(l1) : S2.magic ? '魔攻 ' + S2.mad(l1) : '傷害 ' + S2.dmg(l1) + '%') + '×' + S2.hits + ((S2.mobsT ? S2.mobsT(l1) : S2.mobs) > 1 ? '，最多 ' + (S2.mobsT ? S2.mobsT(l1) : S2.mobs) + ' 隻' : '') + '，MP ' + S2.mp(l1) + (S2.hpCon ? '、HP ' + S2.hpCon(l1) : '') : S2.t === 'buff' || S2.t === 'debuff' || S2.t === 'area' ? '持續 ' + S2.dur(l1) + ' 秒，MP ' + S2.mp(l1) : S2.t !== 'passive' && S2.mp ? 'MP ' + S2.mp(l1) : '被動';
         if (S2.req) info += '；先學 ' + Object.keys(S2.req).map(function (k) { return MW.SKILLS[k].n + ' Lv.' + S2.req[k]; }).join('、');
         var q = me.quick || []; var si2 = ICON.skill && ICON.skill(id); return '<div class="row">' + (si2 ? '<img src="' + si2 + '" style="width:32px;height:32px;margin-right:6px;image-rendering:pixelated">' : '') + '<div class="f"><b>' + S2.n + '</b> Lv.' + l + '/' + S2.max + '<br><small>' + esc(S2.d) + '（' + info + '）</small></div>' + (me.sp > 0 && l < S2.max ? '<button class="btn" data-a="sp" data-id="' + id + '">＋</button>' : '') +
           (l && S2.t !== 'passive' ? '<button class="btn g" data-a="toSlot" data-t="skill" data-id="' + id + '">放到快捷欄' + slotsOf('skill', id) + '</button>' : '') + '</div>'; }).join(''); }).join('');
@@ -411,7 +411,7 @@
       var A2 = S.assign, q = me.quick || [];
       H = (A2 ? '<div class="det" style="margin:0 0 8px">選一格放「' + esc(A2.t === 'skill' ? MW.SKILLS[A2.id].n : MW.ITEMS[A2.id].n) + '」<button class="btn g" data-a="assignCancel">取消</button></div>' : '<div style="margin-bottom:6px"><small>點一格可清除；下方點「放入」再選格子。電腦按鍵：A S D F Q W R T。手機畫面上顯示幾格可在「設定 → 按鍵配置」調整。</small></div>') +
         '<div class="slots">' + q.map(function (sl, i) { return '<div class="slot' + (A2 ? ' hi' : '') + '" data-a="slotPick" data-i="' + i + '"><u>' + SLOT_LAB[i] + '</u>' + (sl ? (sl.t === 'skill' ? esc(MW.SKILLS[sl.id].n) : '<img src="' + ICON.url(sl.id) + '"><br>' + esc(MW.ITEMS[sl.id].n)) : '<span style="opacity:.5">（空）</span>') + '</div>'; }).join('') + '</div>' +
-        '<div style="margin:10px 0 4px;color:#b8c8e6">可放入的技能</div>' + (Object.keys(MW.SKILLS).filter(function (id) { var K = MW.SKILLS[id]; return K.t !== 'passive' && G.skillLv(id) && (K.job === me.job || K.job === 'beginner'); }).map(function (id) { return '<div class="row"><div class="f">' + MW.SKILLS[id].n + slotsOf('skill', id) + '</div><button class="btn g" data-a="toSlot" data-t="skill" data-id="' + id + '">放入</button></div>'; }).join('') || '<small style="opacity:.6">還沒有學會攻擊或增益技能</small>') +
+        '<div style="margin:10px 0 4px;color:#b8c8e6">可放入的技能</div>' + (Object.keys(MW.SKILLS).filter(function (id) { var K = MW.SKILLS[id]; return K.t !== 'passive' && G.skillLv(id) && (K.job === me.job || K.job === 'beginner' || (me.j2 && K.job === me.j2)); }).map(function (id) { return '<div class="row"><div class="f">' + MW.SKILLS[id].n + slotsOf('skill', id) + '</div><button class="btn g" data-a="toSlot" data-t="skill" data-id="' + id + '">放入</button></div>'; }).join('') || '<small style="opacity:.6">還沒有學會攻擊或增益技能</small>') +
         '<div style="margin:10px 0 4px;color:#b8c8e6">可放入的道具</div>' + (uniq(me.inv.use.filter(function (x) { return !MW.ITEMS[x.id].scroll; }).map(function (x) { return x.id; })).map(function (id) { return '<div class="row"><img src="' + ICON.url(id) + '"><div class="f">' + MW.ITEMS[id].n + slotsOf('item', id) + '</div><button class="btn g" data-a="toSlot" data-t="item" data-id="' + id + '">放入</button></div>'; }).join('') || '<small style="opacity:.6">背包沒有藥水</small>');
       H = win('快捷欄設定', H);
     } else if (w === 'pet') {
@@ -430,10 +430,12 @@
     } else if (w === 'emo') {
       H = win('表情（電腦按 F1～F7）', '<div class="slots">' + MW.AV.EXPR_KEYS.map(function (k, i) { return '<div class="slot" data-a="emo" data-k="' + k + '"><u>' + (i < 7 ? 'F' + (i + 1) : '　') + '</u><canvas class="emoc" data-k="' + k + '" width="64" height="64"></canvas><br>' + MW.AV.EXPR[k][0] + '</div>'; }).join('') + '</div>');
     } else if (w === 'gm') H = win('開發者選項', gmPanel(), 1);
-    $('winhost').innerHTML = H;
+    (UI._host || $('winhost')).innerHTML = H;
     if (w === 'emo') Array.prototype.forEach.call(document.querySelectorAll('.emoc'), function (cv) { var k = cv.getAttribute('data-k'), x = cv.getContext('2d'); (function tryDraw(n) { var im = MW.AV.get(me.look, k, 'front', me.g); if (im) { var sc = Math.min(64 / im.width, 64 / im.height); x.drawImage(im, (64 - im.width * sc) / 2, (64 - im.height * sc) / 2, im.width * sc, im.height * sc); } else if (n < 20) setTimeout(function () { tryDraw(n + 1); }, 100); })(0); });
     if (w === 'npc') { var c = $('npcimg'), N2 = MW.NPCS[S.npc], im = G.img.npc && G.img.npc[N2.art]; if (c && N2.look) MW.R.npcPortrait(c, S.npc); else if (c && im) c.getContext('2d').drawImage(im, 0, 0, A.npcs[N2.art].w, A.npcs[N2.art].h, 0, 0, A.npcs[N2.art].w, A.npcs[N2.art].h); }
   };
+  // 原著：背包和裝備欄可以同時打開（第二個視窗畫在 winhost2）
+  var rnd0 = UI.render; UI.render = function () { rnd0.apply(this, arguments); var S = UI.st, h2 = $('winhost2'); if (!h2) return; if (S.win2 && (S.win === 'inv' || S.win === 'eq') && S.win2 !== S.win) { var w = S.win; S.win = S.win2; UI._host = h2; try { rnd0.apply(this, arguments); } finally { S.win = w; UI._host = null; } } else { S.win2 = null; h2.innerHTML = ''; } };
   // ---------- 轉職 ----------
   // 原著轉職：各職業的轉職教官；條件照原著（等級＋能力值）
   function jobPanel(N) {
@@ -465,8 +467,8 @@
       it.upg--; it.fail = (it.fail || 0) + 1; msg = '卷軸失敗……';
       if (F.boom && Math.random() * 100 < F.boom) { if (where === 'eq') me.eq[key] = null; else me.inv.equip.splice(+key, 1); msg = '卷軸失敗，裝備損毀了！'; }
     }
-    G.snd(ok ? 'ok' : 'fail'); G.fxAdd(ok ? 'buff' : 'hit', G.pl.x, G.pl.y - (ok ? 0 : 50), 1, 0); G.announce(msg); G.save();
-    if (!me.inv.use[S.scroll] || me.inv.use[S.scroll].id !== sc.id) { UI.st.win = 'inv'; UI.st.sel = null; }
+    G.snd(ok ? 'ok' : 'fail'); if (MW.FX2 && MW.FX2.ready()) MW.FX2.mine(ok ? 'encOk' : 'encNo'); else G.fxAdd(ok ? 'buff' : 'hit', G.pl.x, G.pl.y - (ok ? 0 : 50), 1, 0); G.announce(msg); G.save();
+    if (!me.inv.use[S.scroll] || me.inv.use[S.scroll].id !== sc.id) { UI.st.sel = null; }
     UI.render();
   }
   // ---------- 開發者選項 ----------
@@ -494,7 +496,7 @@
     gmMeso: function () { G.me.meso += Math.round(num('gmMs', 0)); G.sys('葉幣 → ' + G.me.meso); },
     gmAp: function () { G.me.ap += 10; }, gmSp: function () { G.me.sp += 10; },
     gmHeal: function () { G.me.hp = G.hpMax(); G.me.mp = G.mpMax(); },
-    gmJob: function () { G.me.job = $('gmJob').value; G.sys('職業設為 ' + G.job().n); },
+    gmJob: function () { var v = $('gmJob').value, J = MW.JOBS[v]; if (J && J.p) { G.me.job = J.p; G.me.j2 = v; } else { G.me.job = v; G.me.j2 = null; } G.sys('職業設為 ' + G.job().n); },
     gmItem: function () { var id = $('gmItem').value, q = Math.max(1, Math.round(num('gmQ', 1))), D = MW.ITEMS[id]; if (D.type === 'equip') { for (var i = 0; i < Math.min(q, 20); i++) G.addItem(G.mkItem(id)); } else { var it = G.mkItem(id); it.q = q; G.addItem(it); } G.sys('獲得「' + D.n + '」×' + q); },
     gmTog: function (b) { var k = b.getAttribute('data-k'); G.gm[k] = G.gm[k] ? 0 : 1; },
     gmMap: function () { G.enterMap($('gmMap').value); },
@@ -515,7 +517,7 @@
     if (UI.suppressClick && Date.now() - UI.suppressClick < 350 && (a === 'sel' || a === 'eqsel')) return;   // 剛拖曳完卷軸
     if (GM[a]) { if (lsGet('mw_gm') !== '1') return; GM[a](b); G.snd('click'); G.save(); UI.render(); return; }
     switch (a) {
-      case 'close': UI.close(); return;
+      case 'close': if (b.closest('#winhost2')) { S.win2 = null; S.scrollMode = 0; UI.render(); return; } UI.close(); return;
       case 'open': UI.open(b.getAttribute('data-w')); return;
       case 'chat': $('chatin').style.display === 'flex' ? closeChat() : openChat(); return;
       case 'chatSend': sendChat(); return;
@@ -523,7 +525,7 @@
       case 'revive': $('winhost').innerHTML = ''; UI.st.win = null; G.revive(); return;
       case 'tab': S.tab = b.getAttribute('data-t'); S.sel = null; S.invSc = 0; break;
       case 'sel': { var si = +b.getAttribute('data-i');
-        if (S.scrollMode && S.tab === 'equip') { if (canScroll(me.inv.equip[si])) { S.scrConf = { w: 'inv', k: si }; G.snd('click'); } else { G.sys('這件裝備不能用這張卷軸'); G.snd('fail'); } break; }
+        if (S.scrollMode && S.tab === 'equip') { if (canScroll(me.inv.equip[si])) { S.scrollMode = 0; S.scrConf = null; doScroll('inv', si); return; } else { G.sys('這件裝備不能用這張卷軸'); G.snd('fail'); } break; }
         if (S.multi) { var mk = S.tab + ':' + si; if (S.multi[mk]) delete S.multi[mk]; else S.multi[mk] = 1; G.snd('click'); break; }
         S.sel = { tab: S.tab, i: si }; G.snd('click'); break; }
       case 'cashOff': { var cs = b.getAttribute('data-s'), D0 = MW.AV.defLook(me.g || (me.look || {}).g || 'm'); me.look[cs] = D0[cs] || ''; G.sys('脫下造型裝備'); G.snd('click'); G.save(); break; }
@@ -544,7 +546,7 @@
       case 'withdraw': { var i2 = +b.getAttribute('data-i'), w2 = me.store.items[i2]; if (w2 && G.addItem(w2)) me.store.items.splice(i2, 1); break; }
       case 'stMeso': { var d = +b.getAttribute('data-d'), v = Math.max(0, Math.floor(num('stm', 0))); if (d > 0) v = Math.min(v, me.meso); else v = Math.min(v, me.store.meso); me.meso -= v * d; me.store.meso += v * d; break; }
       case 'invsc': S.invSc = (S.invSc || 0) + (+b.getAttribute('data-d')); break;
-      case 'eqsel': { var es = b.getAttribute('data-s'); if (S.scrollMode) { if (canScroll(me.eq[es])) { S.scrConf = { w: 'eq', k: es }; G.snd('click'); } else { G.sys('這件裝備不能用這張卷軸'); G.snd('fail'); } break; } S.eqSel = S.eqSel === es ? null : es; break; }
+      case 'eqsel': { var es = b.getAttribute('data-s'); if (S.scrollMode) { if (canScroll(me.eq[es])) { S.scrollMode = 0; S.scrConf = null; doScroll('eq', es); return; } else { G.sys('這件裝備不能用這張卷軸'); G.snd('fail'); } break; } S.eqSel = S.eqSel === es ? null : es; break; }
       case 'statdet': S.statDet = !S.statDet; break;
       case 'apauto': if (me.job === 'beginner') S.autoPick = !S.autoPick; else { var mk = G.job().main; me[mk] += me.ap; if (mk === 'int') me.mpMax += me.ap; me.ap = 0; G.sys('能力點數已全部加到 ' + mk.toUpperCase()); } break;
       case 'apauto2': { var J3 = MW.JOBS[b.getAttribute('data-j')], st3 = J3.stat, need = Math.max(0, st3[1] - me[st3[0]]), put = Math.min(need, me.ap); me[st3[0]] += put; me.ap -= put; if (st3[0] === 'int') me.mpMax += put; me[J3.main] += me.ap; if (J3.main === 'int') me.mpMax += me.ap; me.ap = 0; S.autoPick = false; G.sys('已依「' + J3.n + '」自動配點'); break; }
@@ -588,40 +590,44 @@
   }
   G.sfx = lsGet('mw_sfx') === '0' ? 0 : 1;
   // ---------- 原著：視窗可以拖曳標題列移動（每種視窗記住自己的位置） ----------
-  var dragHook = setInterval(function () { if (!$('winhost')) return; clearInterval(dragHook); var css = document.createElement('style'); css.textContent = '.mswin .mscell.scok{box-shadow:inset 0 0 0 2px #ffe14a;background:rgba(255,225,74,.18)}.mswin .mscell.scno{opacity:.35}.mswin .mscell.msel{box-shadow:inset 0 0 0 2px #4af;background:rgba(68,170,255,.25)}.mswin .mscell.msel:after{content:"✓";position:absolute;right:1px;top:-2px;color:#4af;font:bold 13px sans-serif;text-shadow:0 0 2px #000}#winhost .win h3,#winhost .mswin .msbg:before{cursor:move;touch-action:none}#winhost .mswin .msbg:before{content:"";position:absolute;left:0;right:22px;top:0;height:22px}' +
+  var dragHook = setInterval(function () { if (!$('winhost')) return; clearInterval(dragHook); var css = document.createElement('style'); css.textContent = '.mswin .mscell.scok{box-shadow:inset 0 0 0 2px #ffe14a;background:rgba(255,225,74,.18)}.mswin .mscell.scno{opacity:.35}.mswin .mscell.msel{box-shadow:inset 0 0 0 2px #4af;background:rgba(68,170,255,.25)}.mswin .mscell.msel:after{content:"✓";position:absolute;right:1px;top:-2px;color:#4af;font:bold 13px sans-serif;text-shadow:0 0 2px #000}#winhost .win h3,#winhost .mswin .msbg:before,#winhost2 .mswin .msbg:before{cursor:move;touch-action:none}#winhost .mswin .msbg:before,#winhost2 .mswin .msbg:before{content:"";position:absolute;left:0;right:22px;top:0;height:22px}' +
       '.say.npco{max-height:62vh;overflow:auto}.say.npco *:not(button):not(canvas){background:none!important;background-image:none!important;color:#222!important;border:0!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important}.say.npco *:not(button):not(canvas):before,.say.npco *:not(button):not(canvas):after{display:none!important}.say.npco>div,.say.npco .det{padding:2px 0!important;margin:4px 0!important}.say.npco .opt{display:block;width:auto;min-width:0;height:auto;margin:2px 0;padding:3px 4px;background:none!important;border:0!important;box-shadow:none!important;color:#1b4fd6!important;font-weight:bold;text-align:left;text-shadow:none!important;font-size:15px;line-height:1.4}.say.npco .opt:before{content:"▸ ";color:#1b4fd6}.say.npco .opt:active{background:#dfe8ff!important}.btn.endchat{float:left}' +
       '.mswin .mscell{touch-action:none}.mswin img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}.scrghost{position:fixed;z-index:9999;width:40px;height:40px;pointer-events:none;image-rendering:pixelated;transform:translate(-50%,-50%) rotate(-12deg);filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}';
     document.head.appendChild(css);
     UI.wpos = {}; try { UI.wpos = JSON.parse(lsGet('mw_wpos') || '{}') || {}; } catch (e) {}
-    var host = $('winhost'); function key() { return UI.st.win || ''; }
-    function apply() { var el = host.firstElementChild, p = UI.wpos[key()]; if (el && el.classList.contains('win')) el.style.translate = p ? p[0] + 'px ' + p[1] + 'px' : ''; if (el && UI.st.win === 'npc') npcOrig(el); }
+    var host = $('winhost'), host2 = $('winhost2'); function key() { return UI.st.win || ''; }
+    function kOf(el, i) { return el.getAttribute('data-k') || (i ? UI.st.win2 : UI.st.win) || ''; }
+    function apply() { [host, host2].forEach(function (hh, i) { var el = hh && hh.firstElementChild; if (!el || !el.classList.contains('win')) return; var k = kOf(el, i), p = UI.wpos[k]; if (!p && UI.st.win2 && (k === 'inv' || k === 'eq')) p = [Math.round((k === 'inv' ? -0.2 : 0.2) * innerWidth), 0]; el.style.translate = p ? p[0] + 'px ' + p[1] + 'px' : ''; if (!i && UI.st.win === 'npc') npcOrig(el); }); }
     // 原著 NPC 對話框：所有內容在同一個白色對話框裡，選項是藍色文字（原著 #L 選項），下面只有「結束對話」
     function npcOrig(el) { var wb = el.querySelector('.wb'); if (!wb || wb.getAttribute('data-orig')) return; wb.setAttribute('data-orig', '1'); var box = wb.querySelector('.say'); if (!box) return;
       var cl = [].slice.call(wb.querySelectorAll(':scope > [data-a="close"]')).pop();
       [].slice.call(wb.children).forEach(function (ch) { if (ch !== box && ch !== cl) box.appendChild(ch); });
       box.classList.add('npco'); [].slice.call(box.querySelectorAll('button')).forEach(function (b) { b.classList.add('opt'); });
       if (cl) { cl.textContent = '結束對話'; cl.classList.add('endchat'); } }
-    new MutationObserver(apply).observe(host, { childList: true });
+    new MutationObserver(apply).observe(host, { childList: true }); new MutationObserver(apply).observe(host2, { childList: true });
     var drag = null;
-    host.addEventListener('pointerdown', function (e) { var w = e.target.closest && e.target.closest('.win'); if (!w || e.target.closest('button,input,select,textarea,[data-a],[data-q],[data-b]')) return;
+    function dragStart(e) { var w = e.target.closest && e.target.closest('.win'); if (!w || e.target.closest('button,input,select,textarea,[data-a],[data-q],[data-b]')) return;
       var r = w.getBoundingClientRect(), bar = e.target.closest('h3') || (w.classList.contains('mswin') && e.clientY - r.top < 26 * (r.height / w.offsetHeight || 1)); if (!bar) return;
-      var p = UI.wpos[key()] || [0, 0]; drag = { k: key(), x: e.clientX, y: e.clientY, p0: p.slice(), el: w }; try { host.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
-    host.addEventListener('pointermove', function (e) { if (!drag) return; var p = [drag.p0[0] + e.clientX - drag.x, drag.p0[1] + e.clientY - drag.y];
+      var k = kOf(w, w.parentNode === host2 ? 1 : 0), p = UI.wpos[k] || (w.style.translate ? w.style.translate.split(' ').map(parseFloat) : [0, 0]); drag = { k: k, x: e.clientX, y: e.clientY, p0: [p[0] || 0, p[1] || 0], el: w, h: w.parentNode }; try { drag.h.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); }
+    host.addEventListener('pointerdown', dragStart); host2.addEventListener('pointerdown', dragStart);
+    document.addEventListener('pointermove', function (e) { if (!drag) return; var p = [drag.p0[0] + e.clientX - drag.x, drag.p0[1] + e.clientY - drag.y];
       p[0] = Math.max(-innerWidth * 0.6, Math.min(innerWidth * 0.6, p[0])); p[1] = Math.max(-innerHeight * 0.6, Math.min(innerHeight * 0.6, p[1])); UI.wpos[drag.k] = p; drag.el.style.translate = p[0] + 'px ' + p[1] + 'px'; });
     function end() { if (!drag) return; drag = null; try { localStorage.setItem('mw_wpos', JSON.stringify(UI.wpos)); } catch (e) {} }
-    host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
-    // 原著衝卷：在背包「消耗」分頁按住卷軸拖到要衝的裝備上（拖曳時背包自動切到「裝備」分頁）
+    host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end); host2.addEventListener('pointerup', end); host2.addEventListener('pointercancel', end);
+    // 原著衝卷：背包和裝備欄同時打開，從背包「消耗」分頁把卷軸拖到裝備欄的裝備上，放開立刻衝卷（不詢問）
     var sd = null, ghost = null;
-    host.addEventListener('pointerdown', function (e) { var c = e.target.closest && e.target.closest('.mscell[data-i]'); if (!c || UI.st.win !== 'inv' || UI.st.tab !== 'use' || UI.st.multi) return;
-      var i = +c.getAttribute('data-i'), it = G.me.inv.use[i]; if (!it || !MW.ITEMS[it.id].scroll) return; sd = { i: i, x: e.clientX, y: e.clientY, on: 0, src: ICON.url(it.id) }; e.preventDefault(); });   // 不要讓瀏覽器開始拖曳圖片
+    function scrDown(e) { var c = e.target.closest && e.target.closest('.mscell[data-i]'); if (!c || (UI.st.win !== 'inv' && UI.st.win2 !== 'inv') || UI.st.tab !== 'use' || UI.st.multi) return;
+      var i = +c.getAttribute('data-i'), it = G.me.inv.use[i]; if (!it || !MW.ITEMS[it.id].scroll) return; sd = { i: i, x: e.clientX, y: e.clientY, on: 0, src: ICON.url(it.id) }; e.preventDefault(); }   // 不要讓瀏覽器開始拖曳圖片
+    host.addEventListener('pointerdown', scrDown); host2.addEventListener('pointerdown', scrDown);
     document.addEventListener('pointermove', function (e) { if (!sd) return;
-      if (!sd.on && Math.hypot(e.clientX - sd.x, e.clientY - sd.y) > 10) { sd.on = 1; var S = UI.st; S.scroll = sd.i; S.scrollMode = 1; S.scrConf = null; S.tab = 'equip'; S.sel = null; UI.render();
+      if (!sd.on && Math.hypot(e.clientX - sd.x, e.clientY - sd.y) > 10) { sd.on = 1; var S = UI.st; S.scroll = sd.i; S.scrollMode = 1; S.scrConf = null; S.sel = null; UI.render(); if (S.win !== 'eq' && S.win2 !== 'eq') G.sys('打開「裝備」視窗，把卷軸拖到要衝的裝備上');
         ghost = document.createElement('img'); ghost.className = 'scrghost'; ghost.src = sd.src; document.body.appendChild(ghost); }
       if (sd.on && ghost) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; e.preventDefault(); } }, { passive: false });
     document.addEventListener('pointerup', function (e) { if (!sd) return; var d = sd; sd = null; if (!d.on) return; if (ghost) { ghost.remove(); ghost = null; }
       var el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest && el.closest('.mscell'), S = UI.st, it = null, w = null, k = null;
-      if (c && c.hasAttribute('data-i') && S.win === 'inv') { w = 'inv'; k = +c.getAttribute('data-i'); it = G.me.inv.equip[k]; } else if (c && c.hasAttribute('data-s')) { w = 'eq'; k = c.getAttribute('data-s'); it = G.me.eq[k]; }
-      if (it && canScroll(it)) { S.scrConf = { w: w, k: k }; G.snd('click'); } else { if (it) { G.sys('這件裝備不能用這張卷軸'); G.snd('fail'); } else { S.scrollMode = 0; S.tab = 'use'; } }
-      UI.suppressClick = Date.now(); UI.render(); });
+      if (c && c.hasAttribute('data-s')) { w = 'eq'; k = c.getAttribute('data-s'); it = G.me.eq[k]; }
+      S.scrollMode = 0; S.scrConf = null; UI.suppressClick = Date.now();
+      if (it && canScroll(it)) { doScroll(w, k); return; } if (it) { G.sys('這件裝備不能用這張卷軸'); G.snd('fail'); }
+      UI.render(); });
   }, 100);
 })();

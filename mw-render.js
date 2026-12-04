@@ -72,7 +72,7 @@
     (G.map.npcs || []).forEach(function (n, i) { var D = MW.NPCS[n[0]];
       if (D.look) { npcDoll(c, D, n[1], n[2], G.t + i * 1.37); nameTag(c, D.n, n[1], n[2] + 6, '#ffe27a'); return; }
       var art = A.npcs[D.art], I = G.img.npc && G.img.npc[D.art]; if (!I) return;
-      var f = Math.floor(G.t * art.fps) % art.n, s = CS; c.drawImage(I, f * art.w, 0, art.w, art.h, n[1] - art.foot[0] * s, n[2] - art.foot[1] * s, art.w * s, art.h * s);
+      var f = Math.floor(G.t * art.fps) % art.n, s = art.scale || CS; if (n[3]) { c.save(); c.translate(n[1], 0); c.scale(-1, 1); c.drawImage(I, f * art.w, 0, art.w, art.h, -art.foot[0] * s, n[2] - art.foot[1] * s, art.w * s, art.h * s); c.restore(); } else c.drawImage(I, f * art.w, 0, art.w, art.h, n[1] - art.foot[0] * s, n[2] - art.foot[1] * s, art.w * s, art.h * s);   // n[3]＝原著朝向（翻轉）
       nameTag(c, D.n, n[1], n[2] + 6, '#ffe27a'); });
   }
   function nameTag(c, t, x, y, col) { c.font = 'bold 12px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; var w = c.measureText(t).width + 10; c.fillStyle = 'rgba(0,0,0,.62)'; c.fillRect(x - w / 2, y, w, 16); c.fillStyle = col || '#fff'; c.fillText(t, x, y + 12); }
