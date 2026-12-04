@@ -264,13 +264,13 @@
       '<button class="msx" data-a="close" style="left:' + cx + 'px;top:6px"></button>' + inner + '</div>' + (side ? '<div class="msside det">' + side + '</div>' : '') + '</div>'; }
   function at(x, y, w, h) { return 'left:' + x + 'px;top:' + y + 'px' + (w ? ';width:' + w + 'px' : '') + (h ? ';height:' + h + 'px' : ''); }
   function win(title, body, wide) { return '<div class="win"' + (wide ? ' style="width:min(96vw,520px)"' : '') + '><h3><span>' + title + '</span><button data-a="close">✕</button></h3><div class="wb">' + body + '</div></div>'; }
-  function stline(s) { var N = { watk: '物理攻擊', matk: '魔法攻擊', def: '防禦', str: 'STR', dex: 'DEX', int: 'INT', luk: 'LUK', hpMax: 'HP', mpMax: 'MP', speed: '移動速度', jump: '跳躍力' }; return Object.keys(s || {}).filter(function (k) { return s[k]; }).map(function (k) { return (N[k] || k) + ' +' + s[k]; }).join('、'); }
+  function stline(s) { var N = { watk: '物理攻擊', matk: '魔法攻擊', def: '防禦', str: 'STR', dex: 'DEX', int: 'INT', luk: 'LUK', hpMax: 'HP', mpMax: 'MP', speed: '移動速度', jump: '跳躍力', mdef: '魔法防禦', acc: '命中', eva: '迴避' }; return Object.keys(s || {}).filter(function (k) { return s[k]; }).map(function (k) { return (N[k] || k) + ' +' + s[k]; }).join('、'); }
   function itemDet(it, where) {
     var D = MW.ITEMS[it.id], h = '<b>' + esc(G.itemName(it)) + '</b>';
     if (D.type === 'equip') {
       var me = G.me, req = D.req || {}, okLv = me.lv >= (req.lv || 0), okJob = !req.job || req.job === me.job || (Array.isArray(req.job) && req.job.indexOf(me.job) >= 0);
-      h += '<br>部位：' + (MW.SLOTS.filter(function (s) { return s[0] === D.slot; })[0] || ['', ''])[1] + (D.wt ? '　類型：' + { sword: '劍', staff: '法杖', bow: '弓', claw: '拳刃', knuckle: '指虎', any: '武器' }[D.wt] : '');
-      h += '<br><span class="' + (okLv ? '' : 'bad') + '">需求等級 ' + (req.lv || 0) + '</span>' + (req.job ? '　<span class="' + (okJob ? '' : 'bad') + '">需求職業 ' + [].concat(req.job).map(function (j) { return MW.JOBS[j].n; }).join('、') + '</span>' : '');
+      h += '<br>部位：' + (MW.SLOTS.filter(function (s) { return s[0] === D.slot; })[0] || ['', ''])[1] + (D.wt ? '　類型：' + ({ sword: '單手劍', axe: '單手斧', blunt: '單手棍', dagger: '短劍', wand: '短杖', staff: '長杖', sword2: '雙手劍', axe2: '雙手斧', blunt2: '雙手棍', spear: '槍', polearm: '矛', bow: '弓', xbow: '弩', claw: '拳套', knuckle: '指虎', gun: '火槍', any: '武器' }[D.wt] || '武器') : '');
+      h += '<br><span class="' + (okLv ? '' : 'bad') + '">需求等級 ' + (req.lv || 0) + '</span>' + (req.job ? '　<span class="' + (okJob ? '' : 'bad') + '">需求職業 ' + [].concat(req.job).map(function (j) { return MW.JOBS[j].n; }).join('、') + '</span>' : '') + ['str', 'dex', 'int', 'luk'].filter(function (k) { return req[k]; }).map(function (k) { return '　<span class="' + (G.total(k) >= req[k] ? '' : 'bad') + '">需求 ' + k.toUpperCase() + ' ' + req[k] + '</span>'; }).join('');
       h += '<br>' + (stline(it.s) || '無屬性') + '<br>可衝次數：' + (it.upg || 0) + (it.fail ? '　（失敗 ' + it.fail + ' 次）' : '');
     } else { if (D.d) h += '<br>' + esc(D.d); if (it.q > 1) h += '<br>數量：' + it.q; }
     if (D.price) h += '<br><span style="opacity:.7">賣價 ' + sellPrice(it.id) + ' 葉幣</span>';
@@ -330,7 +330,7 @@
       H = win('背包', H);
     } else if (w === 'eq' && MW.UI2 && MW.UI2.bg_eq) {
       // 原著裝備欄（EQUIPMENT INVENTORY）：帽子 CAP、上衣 CLOTHES、褲裙 PANTS、鞋子 SHOES、手套 GLOVES、武器 WEAPON 放在原著格子
-      var POS = { hat: [1, 0], top: [1, 3], bottom: [1, 4], shoes: [2, 5], gloves: [0, 4], weapon: [3, 3] }, E2 = '', esel = S.eqSel && me.eq[S.eqSel] ? me.eq[S.eqSel] : null;
+      var POS = { hat: [1, 0], top: [1, 3], bottom: [1, 4], shoes: [2, 5], gloves: [0, 4], weapon: [3, 3], face: [1, 1], eye: [1, 2], ear: [3, 2], cape: [0, 3], shield: [4, 3], ring: [3, 1], pendant: [2, 3] }, E2 = '', esel = S.eqSel && me.eq[S.eqSel] ? me.eq[S.eqSel] : null;
       MW.SLOTS.forEach(function (sl) { var it = me.eq[sl[0]], q = POS[sl[0]]; if (!q || !it) return; E2 += '<div class="mscell eqc' + (S.scrollMode ? (canScroll(it) ? ' scok' : ' scno') : '') + (S.eqSel === sl[0] ? ' sel' : '') + '" data-a="eqsel" data-s="' + sl[0] + '" style="' + at(10 + q[0] * 33, 27 + q[1] * 33, 32, 32) + '"><img class="ic" src="' + ICON.url(it.id) + '"></div>'; });
       var eside = S.scrollMode ? scrSide() : esel ? itemDet(esel) + '<br><button class="btn g" data-a="unequip" data-s="' + S.eqSel + '">脫下</button>' : '';
       if (!S.scrollMode) eside += cashSide();
@@ -584,6 +584,11 @@
     if (!it) return; var me = G.me, D = MW.ITEMS[it.id], req = D.req || {};
     if (me.lv < (req.lv || 0)) { G.sys('等級不足'); G.snd('fail'); return; }
     if (req.job && [].concat(req.job).indexOf(me.job) < 0) { G.sys('職業不符'); G.snd('fail'); return; }
+    if (['str', 'dex', 'int', 'luk'].some(function (k) { return req[k] && G.total(k) < req[k]; })) { G.sys('能力值不足'); G.snd('fail'); return; }   // 原著：STR／DEX／INT／LUK 需求
+    // 原著：雙手武器（14x）不能拿盾牌
+    var two = function (x) { return x && Math.floor(+String(x.id).slice(1) / 100000) === 14; };
+    var off2 = D.slot === 'shield' && two(me.eq.weapon) ? 'weapon' : (D.slot === 'weapon' && two(it) && me.eq.shield ? 'shield' : null);
+    if (off2) { if (me.inv.equip.length >= 48) { G.sys('背包滿了'); G.snd('fail'); return; } me.inv.equip.push(me.eq[off2]); me.eq[off2] = null; }
     var old = me.eq[D.slot]; me.inv.equip.splice(idx, 1); me.eq[D.slot] = it; if (old) me.inv.equip.splice(idx, 0, old);
     // 原著：套服（長袍）佔上衣＋褲子，穿套服就脫褲子，穿褲子就脫套服
     var off = D.set ? 'bottom' : (D.slot === 'bottom' && me.eq.top && (MW.ITEMS[me.eq.top.id] || {}).set ? 'top' : null); if (off && me.eq[off]) { if (me.inv.equip.length >= 48) { G.sys('背包滿了，無法換下' + (off === 'top' ? '套服' : '褲子')); } else { me.inv.equip.push(me.eq[off]); me.eq[off] = null; } }
