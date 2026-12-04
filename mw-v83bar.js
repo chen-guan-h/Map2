@@ -156,7 +156,7 @@
       if (S.chat === 3) { var b = logBox(); if (bx >= 0 && bx < BAND_W && p.y >= b.top - 6 && p.y < S.y) return Math.abs(p.y - b.top) <= 6 ? 'edge' : 'log'; }
       return null; }
     var drag = null, held = -1, idrag = null;
-    window.addEventListener('pointerdown', function (e) { if (e.target !== R.cv) return; var p = toUI(e), r = region(p); if (!r) { if (S.menu) S.menu = null; return; }
+    window.addEventListener('pointerdown', function (e) { if (e.target !== R.cv || (MW.V83WIN && MW.V83WIN.hit(e))) return; var p = toUI(e), r = region(p);   // 視窗蓋在上面時讓視窗先處理 if (!r) { if (S.menu) S.menu = null; return; }
       e.stopImmediatePropagation(); e.preventDefault(); var bx = p.x - S.ox, by = p.y - S.y;
       if (r === 'emobt') { S.emo = S.emo ? 0 : 1; ls('mw_emo', S.emo); G.snd('click'); return; }
       if (r === 'emo') { G.setExpr(MW.AV.EXPR_KEYS[emoAt(p.x, p.y)]); return; }
