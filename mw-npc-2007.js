@@ -1,0 +1,1 @@
+window.MW_NPC_ADD&&window.MW_NPC_ADD("n2007",{"w":1,"h":1,"n":1,"fps":3.33,"foot":[0,0],"img":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4//+/IAAJDQMPrvGikwAAAABJRU5ErkJggg=="});
