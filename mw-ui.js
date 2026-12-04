@@ -276,7 +276,7 @@
     if (D.price) h += '<br><span style="opacity:.7">賣價 ' + sellPrice(it.id) + ' 葉幣</span>';
     return h;
   }
-  function canScroll(it) { var sc = G.me.inv.use[UI.st.scroll]; if (!sc || !it) return false; var F = MW.ITEMS[sc.id].scroll, D = MW.ITEMS[it.id]; if (!F || !D || D.type !== 'equip') return false; if (F.for !== 'any' && D.slot !== F.for) return false; return F.white ? (it.fail || 0) > 0 : (it.upg || 0) > 0; }
+  function canScroll(it) { var sc = G.me.inv.use[UI.st.scroll]; if (!sc || !it) return false; var F = MW.ITEMS[sc.id].scroll, D = MW.ITEMS[it.id]; if (!F || !D || D.type !== 'equip') return false; if (F.for !== 'any' && D.slot !== F.for) return false; if (F.wt && String(D.art || '').slice(0, 3) !== String(F.wt)) return false; return F.white ? (it.fail || 0) > 0 : (it.upg || 0) > 0; }
   function scrSide() { var S = UI.st, sc = G.me.inv.use[S.scroll]; if (!sc) return ''; var SD = MW.ITEMS[sc.id], c = S.scrConf, it = c ? (c.w === 'eq' ? G.me.eq[c.k] : G.me.inv.equip[c.k]) : null;
     var h = '<b style="color:#ffd84a">使用卷軸中</b><br>' + esc(SD.n) + '（成功率 ' + SD.scroll.rate + '%）<br>' + esc(SD.d || '') + '<br>';
     if (it) h += '<br>要對「' + esc(G.itemName(it)) + '」使用嗎？<br><small>' + stline(it.s) + '　可衝 ' + (it.upg || 0) + '</small><br><button class="btn" data-a="scrOk">確定</button><button class="btn g" data-a="scrNo">取消</button>';
@@ -451,6 +451,7 @@
     var w = G.mkItem(JOB_WEAPON[j]); if (w) G.addItem(w); me.giftPend = 1; setTimeout(function () { UI.open('gift'); }, 600);
     G.fxAdd('levelup', G.pl.x, G.pl.y, 1, 0); G.snd('levelup'); G.announce('轉職成功！你現在是「' + J.n + '」'); G.sys('職業武器已放進背包，記得穿上'); NET.send('ch', { n: '系統', t: me.name + ' 轉職為「' + J.n + '」！', sys: 1 }); G.save();
   }
+  UI.doJob = doJob;   // 原著轉職教官的對話（mw-npcscr-vic.js）用
   // ---------- 卷軸（衝裝備） ----------
   function doScroll(where, key) {
     var me = G.me, S = UI.st, sc = me.inv.use[S.scroll]; if (!sc) return; var F = MW.ITEMS[sc.id].scroll;
@@ -467,7 +468,7 @@
       it.upg--; it.fail = (it.fail || 0) + 1; msg = '卷軸失敗……';
       if (F.boom && Math.random() * 100 < F.boom) { if (where === 'eq') me.eq[key] = null; else me.inv.equip.splice(+key, 1); msg = '卷軸失敗，裝備損毀了！'; }
     }
-    G.snd(ok ? 'ok' : 'fail'); if (MW.FX2 && MW.FX2.ready()) MW.FX2.mine(ok ? 'encOk' : 'encNo'); else G.fxAdd(ok ? 'buff' : 'hit', G.pl.x, G.pl.y - (ok ? 0 : 50), 1, 0); G.announce(msg); G.save();
+    G.snd(ok ? 'encOk' : 'encNo'); if (MW.FX2 && MW.FX2.ready()) MW.FX2.mine(ok ? 'encOk' : 'encNo'); else G.fxAdd(ok ? 'buff' : 'hit', G.pl.x, G.pl.y - (ok ? 0 : 50), 1, 0); G.announce(msg); G.save();
     if (!me.inv.use[S.scroll] || me.inv.use[S.scroll].id !== sc.id) { UI.st.sel = null; }
     UI.render();
   }

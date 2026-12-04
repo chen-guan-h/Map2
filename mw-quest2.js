@@ -1,0 +1,298 @@
+// ==========================================================================
+// 原著任務與 NPC 對話（Quest.wz：Check 接取／完成條件、Act 獎勵、Say 對話、QuestInfo 任務說明；NPC 對話照原著 HeavenMS／Cosmic 腳本）
+//   任務資料：mw-q-<區域>.js（MW_Q_ADD）；NPC 腳本：mw-npcscr-<區域>.js（MW_NPCSCR_ADD）
+//   遊戲保留的調整：
+//     任務經驗：30 等以下 3 倍、70 等以上 10 倍、中間線性增加
+//     組隊：隊伍所有人的道具加起來夠就能交任務（從隊員背包合計扣除）；一人交任務，全隊每個人都完成並各自拿到完整獎勵
+// ==========================================================================
+(function () {
+  var MW = window.MW, QD = MW.QD = { q: {}, it: {}, dl: {}, scr: {}, qs: {} };   // qs：有原著任務腳本的任務（start／end）
+  function G() { return MW.G; } function NET() { return MW.NET; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // ---------- 資料 ----------
+  window.MW_Q_ADD = function (o) { var k; for (k in o.q || {}) QD.q[k] = o.q[k]; for (k in o.it || {}) QD.it[k] = o.it[k]; for (k in o.dl || {}) QD.dl[k] = o.dl[k]; regItems(); };
+  window.MW_NPCSCR_ADD = function (o) { for (var k in o) QD.scr[k] = o[k]; };
+  window.MW_QSCR_ADD = function (o) { for (var k in o) QD.qs[k] = o[k]; };
+  var POT = { 2000000: 'potR', 2000001: 'potO', 2000002: 'potW', 2000003: 'potB', 2040704: 'scJ60', 2040705: 'scJ10', 2040707: 'scS60', 2040708: 'scS10' };
+  function itemKey(id) { id = +id; if (POT[id] && MW.ITEMS[POT[id]]) return POT[id]; var c = ['o' + id, 'e' + id, 'c' + id]; for (var i = 0; i < c.length; i++) if (MW.ITEMS[c[i]]) return c[i]; return null; }
+  QD.itemKey = itemKey;
+  // 遊戲裡沒有的原著道具（任務道具、其他、消耗）：名稱、圖示、說明照原著（Item.wz）
+  function regItems() { if (!MW.ITEMS) return; Object.keys(QD.it).forEach(function (id) { if (itemKey(id)) return; var x = QD.it[id], k = 'o' + id;
+    MW.ITEMS[k] = { n: x[0], type: x[1], d: x[2] || '', price: x[4] || 0, q2: 1 }; if (x[5]) for (var j in x[5]) MW.ITEMS[k][j] = x[5][j];
+    if (x[3]) { window.MW_UI_ART = window.MW_UI_ART || {}; (window.MW_UI_ART.item = window.MW_UI_ART.item || {})[k] = x[3]; } }); }
+  function itemName(id) { var k = itemKey(id); return k ? MW.ITEMS[k].n : (QD.it[id] ? QD.it[id][0] : '道具'); }
+  function mobName(id) { id = +id; var k = Object.keys(MW.MOBS).filter(function (x) { return MW.MOBS[x].id === id; })[0]; return k ? MW.MOBS[k].n : (MW_WORLD.mobs[id] ? MW_WORLD.mobs[id][0] : '怪物'); }
+  function npcName(id) { var N = MW.NPCS['o' + (+id)]; return N ? N.n : ((window.MW_WORLD.npcs || {})[+id] || 'NPC'); }
+  function mapName(id) { if (+id === 60000) id = 2000000; var M = MW.MAPS[String(+id)]; return M ? M.n : '某個地方'; }
+  // ---------- 狀態 ----------
+  function st() { var me = G().me; return me.q2 || (me.q2 = {}); }   // { id: { s: 1 進行中／2 完成, k: {怪物: 數量}, t: 完成時間 } }
+  QD.state = function (id) { var s = st()[id]; return s ? s.s : 0; };
+  var JC = { beginner: 0, sword: 100, arcane: 200, ranger: 300, shade: 400, brawler: 500 }, J2C = { fighter: 110, page: 120, spearman: 130, fp: 210, il: 220, cleric: 230, hunter: 310, xbowman: 320, assassin: 410, bandit: 420, infighter: 510, gunslinger: 520 };
+  function jobCode() { var me = G().me; return (me.j2 && J2C[me.j2]) || JC[me.job] || 0; }
+  QD.jobCode = jobCode;
+  function count(id) { var k = itemKey(id), n = 0, me = G().me; if (!k) return 0; ['use', 'etc', 'setup', 'equip'].forEach(function (t) { (me.inv[t] || []).forEach(function (x) { if (x.id === k) n += x.q || 1; }); });
+    if (me.eq) Object.keys(me.eq).forEach(function (s) { var x = me.eq[s]; if (x && x.id === k) n++; }); return n; }
+  QD.count = count;
+  // 任務經驗倍率：30 等以下 3 倍、70 等以上 10 倍、中間線性增加
+  QD.expMul = function (lv) { return lv < 30 ? 3 : lv >= 70 ? 10 : 3 + 7 * (lv - 30) / 40; };
+  function canStart(id) { var D = QD.q[id], me = G().me, s = st()[id]; if (!D) return false;
+    if (s && !(s.s === 2 && D.iv && Date.now() - (s.t || 0) >= D.iv * 60000)) return false;
+    if (D.lv && ((D.lv[0] && me.lv < D.lv[0]) || (D.lv[1] && me.lv > D.lv[1]))) return false;
+    if (D.job && D.job.length && D.job.indexOf(jobCode()) < 0) return false;
+    if (D.pre && !D.pre.every(function (p) { var x = QD.state(p[0]); return p[1] === 2 ? x === 2 : p[1] === 1 ? x === 1 : !x; })) return false;
+    if (D.it0 && !D.it0.every(function (p) { return p[0] === 1042003 || (p[1] > 0 ? count(p[0]) >= p[1] : count(p[0]) === 0); })) return false;
+    return true; }
+  QD.canStart = canStart;
+  function mobProg(id) { var D = QD.q[id], S = st()[id] || {}; return (D.mob || []).map(function (m) { return [m[0], Math.min(((S.k || {})[m[0]]) || 0, m[1]), m[1]]; }); }
+  // 道具合計：自己＋隊員（隊員數量由連線查詢）
+  var PC = {};   // 隊員道具數量快取 { peer: { 道具: 數量 } }
+  function pooled(id) { var n = count(id); Object.keys(PC).forEach(function (p) { n += (PC[p][id] || 0); }); return n; }
+  function endReason(id) { var D = QD.q[id], S = st()[id]; if (!S || S.s !== 1) return 'npc';
+    if ((D.it1 || []).some(function (p) { return p[1] > 0 ? pooled(p[0]) < p[1] : count(p[0]) > 0; })) return 'item';   // 數量 0＝身上不能有（例如蘋果要吃完）
+    if (mobProg(id).some(function (m) { return m[1] < m[2]; })) return 'mob';
+    if (D.mz && (G().me.meso || 0) < D.mz) return 'meso';
+    if (D.pre1 && !D.pre1.every(function (p) { return QD.state(p[0]) === p[1]; })) return 'quest';
+    return ''; }
+  QD.canEnd = function (id) { return endReason(id) === ''; };
+  // ---------- 文字格式（原著標記：#b 藍 #r 紅 #g 綠 #d 紫 #k 黑 #e 粗 #n 一般 #h # 角色名 #p NPC #o 怪物 #t／#z 道具 #i／#v 道具圖 #m 地圖 #c 持有數 #L…#l 選項） ----------
+  var curQ = null;
+  function fmt(s, opt) {
+    s = String(s || ''); var out = '', col = '', bold = 0, i = 0, inOpt = false;
+    function open() { return '<span style="' + (col ? 'color:' + col + ';' : '') + (bold ? 'font-weight:700;' : '') + '">'; }
+    var C = { b: '#1d4fd8', r: '#d6201b', g: '#138a2a', d: '#7a2ea8', k: '' };
+    out = open();
+    while (i < s.length) { var ch = s[i];
+      if (ch === '\\' && (s[i + 1] === 'n' || s[i + 1] === 'r')) { if (s[i + 1] === 'n') out += '<br>'; i += 2; continue; }
+      if (ch === '\r') { i++; continue; } if (ch === '\n') { out += '<br>'; i++; continue; }
+      if (ch !== '#') { out += esc(ch); i++; continue; }
+      var t = s[i + 1], m;
+      if (C.hasOwnProperty(t)) { col = C[t]; out += '</span>' + open(); i += 2; continue; }
+      if (t === 'e') { bold = 1; out += '</span>' + open(); i += 2; continue; }
+      if (t === 'n') { bold = 0; col = ''; out += '</span>' + open(); i += 2; continue; }
+      if (t === 'l') { if (inOpt) { out += '</span></button>' + open(); inOpt = false; } i += 2; continue; }
+      if ((m = /^#L(\d+)#/.exec(s.slice(i)))) { if (inOpt) out += '</span></button>'; out += '</span><button class="q2o" data-o="' + m[1] + '">' + open(); inOpt = true; i += m[0].length; continue; }
+      if ((m = /^#h\s*\d*#/.exec(s.slice(i)))) { out += esc(G().me.name); i += m[0].length; continue; }
+      if ((m = /^#([poftzimcvaqsxyu])(\d+)(:\d*)?#/.exec(s.slice(i)))) { var id = +m[2], k = m[1], r = '';
+        if (k === 'p') r = esc(npcName(id)); else if (k === 'o') r = esc(mobName(id)); else if (k === 't' || k === 'z') r = esc(itemName(id)); else if (k === 'm') r = esc(mapName(id));
+        else if (k === 'c') r = String(count(id));
+        else if (k === 'i' || k === 'v') { var ik = itemKey(id), u = ik && window.MW_UI_ART && window.MW_UI_ART.item && window.MW_UI_ART.item[ik]; r = u ? '<img class="q2i" src="' + u + '">' : '[' + esc(itemName(id)) + ']'; }
+        else if (k === 'a') { var q = String(Math.floor(id / 10)), ix = id % 10, P = QD.q[q] ? mobProg(q) : []; r = P[ix - 1] ? String(P[ix - 1][1]) : (P[ix] ? String(P[ix][1]) : '0'); }
+        else if (k === 'y') r = esc(QD.q[id] ? QD.q[id].n : ''); else if (k === 'u') r = ['未開始', '進行中', '已完成'][QD.state(id)];
+        else if (k === 'q' || k === 's') { var S = Object.keys(MW.SKILLS).filter(function (x) { return MW.SKILLS[x].o === id || x === 'k' + id; })[0]; r = S ? esc(MW.SKILLS[S].n) : ''; }
+        out += r; i += m[0].length; continue; }
+      if ((m = /^#[fj][^#]*#/.exec(s.slice(i))) || (m = /^#[WRx]\d*#?/.exec(s.slice(i)))) { i += m[0].length; continue; }
+      out += '#'; i++; }
+    if (inOpt) out += '</span></button>';
+    return out + '</span>';
+  }
+  QD.fmt = fmt;
+  // ---------- 原著 NPC 對話框 ----------
+  var css = document.createElement('style');
+  css.textContent = '#q2dlg{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(560px,96vw);background:#fff;border:2px solid #6b5a3a;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.5);z-index:60;color:#222;font:14px/1.55 sans-serif;display:flex;flex-direction:column}' +
+    '#q2dlg .q2b{display:flex;gap:8px;padding:10px 12px 4px}#q2dlg canvas{flex:none;align-self:flex-start;max-width:110px;image-rendering:pixelated}#q2dlg .q2n{font-weight:700;color:#6b4a12;margin-bottom:2px}' +
+    '#q2dlg .q2t{flex:1;max-height:38vh;overflow:auto;word-break:break-word}#q2dlg .q2f{display:flex;justify-content:flex-end;gap:6px;padding:6px 10px 10px}#q2dlg .q2f button{min-width:64px;padding:6px 10px;border:1px solid #8a7444;border-radius:6px;background:linear-gradient(#fff8e2,#e9d7a6);font-weight:700;color:#4a360c}' +
+    '#q2dlg .q2f .q2x{margin-right:auto;background:linear-gradient(#f4f4f4,#d8d8d8);color:#444}#q2dlg button.q2o{display:block;width:100%;text-align:left;border:0;background:none;padding:3px 4px;color:inherit;font:inherit;cursor:pointer}#q2dlg button.q2o:active{background:#e8f0ff}' +
+    '#q2dlg .q2i{height:28px;vertical-align:middle;image-rendering:pixelated}';
+  document.head.appendChild(css);
+  var dlg = null, END = { end: 1 };
+  function portrait(cv, npc) { var A = window.MWA.npcs, N = MW.NPCS['o' + npc], art = N && A[N.art], im = art && art._im || (MW.G.img.npc || {})[N && N.art]; if (!art || !im) { cv.width = 1; return; }
+    var s = Math.min(1, 100 / art.w, 120 / art.h); cv.width = Math.round(art.w * s); cv.height = Math.round(art.h * s); var c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+    try { c.drawImage(im, 0, 0, art.w, art.h, 0, 0, cv.width, cv.height); } catch (e) { } }
+  // 顯示一頁：btns＝要顯示的按鈕；回傳按下的按鈕或選項
+  function page(npc, text, btns) {
+    return new Promise(function (res, rej) {
+      if (!dlg) { dlg = document.createElement('div'); dlg.id = 'q2dlg'; document.body.appendChild(dlg); }
+      dlg.style.display = 'flex';
+      dlg.innerHTML = '<div class="q2b"><canvas></canvas><div class="q2t"><div class="q2n">' + esc(npcName(npc)) + '</div>' + fmt(text) + '</div></div><div class="q2f"><button class="q2x" data-b="end">結束對話</button>' +
+        btns.map(function (b) { return '<button data-b="' + b + '">' + { prev: '上一頁', next: '下一頁', ok: '確定', yes: '是', no: '否', acc: '接受', dec: '拒絕' }[b] + '</button>'; }).join('') + '</div>';
+      portrait(dlg.querySelector('canvas'), npc);
+      dlg.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; G().snd && G().snd('click'); var o = b.getAttribute('data-o'), k = b.getAttribute('data-b');
+        if (o != null) { res(+o); return; } if (k === 'end') { close(); rej(END); return; } res(k); };
+    });
+  }
+  function close() { if (dlg) { dlg.style.display = 'none'; dlg.innerHTML = ''; } QD.busy = false; }
+  QD.close = close;
+  // 對話工具（照原著腳本的 sendNext／sendNextPrev／sendPrev／sendOk／sendYesNo／sendAcceptDecline／sendSimple）
+  function Ctx(npc) { this.npc = npc; this.hist = []; }
+  Ctx.prototype._run = function (t, btns) { var c = this; return page(c.npc, t, btns).then(function (b) {
+      if (b === 'prev' && c.hist.length) { var h = c.hist.pop(); return page(c.npc, h[0], h[1]).then(function (b2) { if (b2 === 'next') return c._run(t, btns); return b2; }); }
+      if (b === 'next') c.hist.push([t, btns]); else c.hist = []; return b; }); };
+  Ctx.prototype.next = function (t) { return this._run(t, this.hist.length ? ['prev', 'next'] : ['next']); };
+  Ctx.prototype.nextPrev = function (t) { return this._run(t, ['prev', 'next']); };
+  Ctx.prototype.prev = function (t) { var c = this; return this._run(t, ['prev']).then(function () { close(); throw END; }); };
+  Ctx.prototype.ok = function (t) { this.hist = []; return page(this.npc, t, ['ok']).then(function () { }); };
+  Ctx.prototype.yesNo = function (t) { this.hist = []; return page(this.npc, t, ['no', 'yes']).then(function (b) { return b === 'yes'; }); };
+  Ctx.prototype.acceptDecline = function (t) { this.hist = []; return page(this.npc, t, ['dec', 'acc']).then(function (b) { return b === 'acc'; }); };
+  Ctx.prototype.menu = function (t) { this.hist = []; return page(this.npc, t, []).then(function (b) { return typeof b === 'number' ? b : -1; }); };
+  // 腳本可用的動作
+  Ctx.prototype.me = function () { return G().me; };
+  Ctx.prototype.lv = function () { return G().me.lv; };
+  Ctx.prototype.job = function () { return jobCode(); };
+  Ctx.prototype.meso = function (d) { var me = G().me; if (d) { me.meso = (me.meso || 0) + d; G().sys((d > 0 ? '得到' : '花費') + ' 楓幣 ' + Math.abs(d), 'exp'); G().save(); } return me.meso || 0; };
+  Ctx.prototype.have = function (id, n) { return count(id) >= (n || 1); };
+  Ctx.prototype.gain = function (id, n) { return giveItem(id, n); };
+  Ctx.prototype.warp = function (m, p) { close(); G().enterMap(String(m), p); };
+  Ctx.prototype.qs = function (id) { return QD.state(id); };
+  Ctx.prototype.qStart = function (id) { startQ(id, true); };
+  Ctx.prototype.qEnd = function (id) { return endQ(id, true); };
+  Ctx.prototype.shop = function () { close(); openOld(this.npc, 'shop'); };
+  Ctx.prototype.storage = function () { close(); openOld(this.npc, 'storage'); };
+  Ctx.prototype.taxi = function () { close(); openOld(this.npc, 'taxi'); };
+  Ctx.prototype.hp = function (v) { var me = G().me; if (v != null) me.hp = v; return me.hp; };
+  Ctx.prototype.hpMax = function () { return G().hpMax(); };
+  Ctx.prototype.gender = function () { return G().me.g === 'f' ? 1 : 0; };
+  Ctx.prototype.exp = function (x) { var me = G().me, e = Math.round(x * QD.expMul(me.lv)); G().gainExp(e / (G().rates ? G().rates.exp : 1), false); G().sys('經驗 +' + e, 'exp'); };
+  Ctx.prototype.forceStart = function (id) { st()[id] = { s: 1, k: {} }; G().save(); };
+  Ctx.prototype.forceEnd = function (id) { var D = QD.q[id], S = st()[id] || (st()[id] = { s: 1, k: {} }); S.s = 2; S.t = Date.now(); G().announce('任務完成「' + D.n + '」'); G().snd && G().snd('questClear'); G().save(); };
+  Ctx.prototype.info = function (k) { tuto(k); };
+  Ctx.prototype.cnt = function (id) { return count(id); };
+  // 原著伺服器自訂的進度旗標（例：二轉 100003～100011），不會出現在任務視窗
+  Ctx.prototype.flag = function (id, s) { if (s) st()[id] = { s: s, k: {}, t: Date.now() }; else delete st()[id]; G().save(); };
+  QD.Ctx = Ctx;
+  // ---------- 道具給與／收回 ----------
+  function giveItem(id, n) { var g = G(), k = itemKey(id); if (!k) { regItems(); k = itemKey(id); } if (!k) { g.sys('（' + itemName(id) + '：遊戲裡還沒有這個道具）'); return false; }
+    if (n < 0) { takeItem(k, -n); g.sys('交出 ' + MW.ITEMS[k].n + (-n > 1 ? ' ×' + (-n) : ''), 'exp'); return true; }
+    var D = MW.ITEMS[k]; if (D.type === 'equip' || /^e/.test(k)) { for (var i = 0; i < n; i++) { var it = g.mkItem(k); if (it) g.addItem(it); } }
+    else { var it2 = g.mkItem(k); if (!it2) return false; it2.q = n; g.addItem(it2); }
+    g.sys('得到 ' + D.n + (n > 1 ? ' ×' + n : ''), 'exp'); return true; }
+  function takeItem(k, n) { var me = G().me; ['etc', 'use', 'setup', 'equip'].forEach(function (t) { var L = me.inv[t] || []; for (var i = L.length - 1; i >= 0 && n > 0; i--) if (L[i].id === k) { var d = Math.min(n, L[i].q || 1); L[i].q = (L[i].q || 1) - d; n -= d; if (L[i].q <= 0) L.splice(i, 1); } }); return n; }
+  // 原著獎勵（Act）：經驗、楓幣、名聲、道具（prop＝隨機抽一樣；gender、job 限制）、下一個任務
+  function act(A, give) { if (!A) return; var g = G(), me = g.me, L = [];
+    if (A.x) { var e = Math.round(A.x * QD.expMul(me.lv)); g.gainExp(e / (g.rates ? g.rates.exp : 1), false); L.push('經驗 ' + e); }
+    if (A.m) { me.meso = Math.max(0, (me.meso || 0) + A.m); L.push('楓幣 ' + (A.m > 0 ? '+' : '') + A.m); }
+    if (A.f) { me.fame = (me.fame || 0) + A.f; L.push('名聲 +' + A.f); }
+    var its = (A.it || []).filter(function (x) { if (x[3] != null && x[3] !== 2 && x[3] !== (me.g === 'f' ? 1 : 0)) return false; if (x[4] > 0) { var jc = jobCode(), ok = false; [[1, 0], [2, 100], [4, 200], [8, 300], [16, 400], [32, 500]].forEach(function (b) { if ((x[4] & b[0]) && Math.floor(b[1] / 100) === Math.floor(jc / 100)) ok = true; }); if (!ok) return false; } return true; });
+    var rnd = its.filter(function (x) { return x[2] > 0; }), fix = its.filter(function (x) { return !(x[2] > 0); });
+    if (rnd.length) { var tot = rnd.reduce(function (a, x) { return a + x[2]; }, 0), r = Math.random() * tot; for (var i = 0; i < rnd.length; i++) { r -= rnd[i][2]; if (r < 0) { fix.push(rnd[i]); break; } } }
+    fix.forEach(function (x) { if (x[1] < 0 && give === 'noTake') return; giveItem(x[0], x[1]); if (x[1] > 0) L.push(itemName(x[0]) + (x[1] > 1 ? ' ×' + x[1] : '')); });
+    return L; }
+  // ---------- 接任務、交任務 ----------
+  function startQ(id, quiet) { var D = QD.q[id]; st()[id] = { s: 1, k: {} }; act(D.a0); if (!quiet) G().sys('接受任務「' + D.n + '」', 'exp'); G().save(); QD.dirty = 1; }
+  function endQ(id, quiet, noTake) { var D = QD.q[id], g = G(); var S = st()[id] || (st()[id] = { s: 1, k: {} });
+    if (!noTake) takePooled(id);
+    var L = act(D.a1, 'noTake') || []; S.s = 2; S.t = Date.now();   // 要收回的道具已經在上面（或隊友那邊）扣過
+    g.announce('任務完成「' + D.n + '」' + (L.length ? '：' + L.join('、') : '')); g.snd && g.snd('questClear'); MW.FX2 && MW.FX2.ready && MW.FX2.ready() && MW.FX2.mine && MW.FX2.mine('questClear');
+    if (D.a1 && D.a1.nx && QD.q[D.a1.nx] && canStart(D.a1.nx)) startQ(D.a1.nx);
+    g.save(); QD.dirty = 1; return true; }
+  // 隊伍合計扣道具：先扣自己的，不夠的部分依序從隊員扣（送訊息給隊員）
+  function takePooled(id) { var D = QD.q[id], need = {}, ask = {};
+    (D.it1 || []).forEach(function (p) { if (p[1] > 0) need[p[0]] = p[1]; });
+    // 交任務時 Act 裡的負數道具＝原著要收回的數量（通常等於需求）；需求以 Check 為準
+    (D.a1 && D.a1.it || []).forEach(function (x) { if (x[1] < 0 && need[x[0]] == null) need[x[0]] = -x[1]; });
+    Object.keys(need).forEach(function (iid) { var k = itemKey(iid), n = need[iid]; if (!k) return; var mine = Math.min(count(iid), n); if (mine) takeItem(k, mine); n -= mine;
+      Object.keys(PC).forEach(function (p) { if (n <= 0) return; var h = Math.min(PC[p][iid] || 0, n); if (h > 0) { (ask[p] = ask[p] || {})[iid] = h; PC[p][iid] -= h; n -= h; } }); });
+    var P = MW.QUEST && MW.QUEST.party; if (P) P.mem.forEach(function (m) { if (m[0] === meId()) return; qsend({ k: 'fin', q: id, take: ask[m[0]] || {} }, m[0]); }); }
+  function qsend(d, to) { NET().send('pt', { k: 'q2', q2: d }, to); }   // 走組隊的連線頻道
+  function meId() { return (NET() && NET().me) || 'me'; }
+  // ---------- 連線：隊員道具查詢、全隊完成 ----------
+  function partyPeers() { var P = MW.QUEST && MW.QUEST.party; return P ? P.mem.map(function (m) { return m[0]; }).filter(function (p) { return p !== meId(); }) : []; }
+  function askCounts(ids) { PC = {}; var peers = partyPeers(); if (!peers.length || !ids.length) return Promise.resolve();
+    peers.forEach(function (p) { qsend({ k: 'cnt', ids: ids }, p); });
+    return new Promise(function (r) { var t0 = Date.now(), iv = setInterval(function () { if (Object.keys(PC).length >= peers.length || Date.now() - t0 > 900) { clearInterval(iv); r(); } }, 60); }); }
+  function onQ2(d, from) { var g = G(); if (!g || !g.me) return;
+    if (d.k === 'cnt') { var c = {}; (d.ids || []).forEach(function (i) { c[i] = count(i); }); qsend({ k: 'cr', c: c }, from); return; }
+    if (d.k === 'cr') { PC[from] = d.c || {}; return; }
+    if (d.k === 'fin' && QD.q[d.q]) { var D = QD.q[d.q]; Object.keys(d.take || {}).forEach(function (i) { var k = itemKey(i); if (k) takeItem(k, d.take[i]); });
+      var nm = ((g.others || {})[from] || {}).n || '隊友'; g.sys(nm + ' 交了任務「' + D.n + '」，全隊一起完成', 'exp'); endQ(d.q, false, true); MW.UI && MW.UI.render && MW.UI.render(); } }
+  // ---------- 任務流程（原著 Say：0＝接任務、1＝交任務；yes／no／stop／lost／ask） ----------
+  function lines(o) { return Object.keys(o || {}).filter(function (k) { return /^\d+$/.test(k); }).sort(function (a, b) { return a - b; }).map(function (k) { return o[k]; }).filter(function (x) { return typeof x === 'string'; }); }
+  function seq(c, L, last) { var p = Promise.resolve(), i = 0; L.forEach(function (t, j) { p = p.then(function () { return j === L.length - 1 && last ? last(t) : c.next(t); }); }); return p; }
+  function flowStart(c, id) { if (QD.qs[id] && QD.qs[id].start) return QD.qs[id].start(c, id); var D = QD.q[id], S = D.y0 || {}, L = lines(S);
+    var ask = S.yes || S.no ? function (t) { return c.acceptDecline(t); } : null;
+    if (!L.length) { startQ(id); return Promise.resolve(); }
+    return seq(c, L, ask ? function (t) { return ask(t); } : function (t) { return c.ok(t).then(function () { return true; }); }).then(function (yes) {
+      if (yes === false) { var N = lines(S.no); return N.length ? seq(c, N, function (t) { return c.ok(t); }) : null; }
+      startQ(id); var Y = lines(S.yes); if (Y.length) return seq(c, Y, function (t) { return c.ok(t); }); }); }
+  function flowEnd(c, id) { if (QD.qs[id] && QD.qs[id].end && !endReason(id)) return QD.qs[id].end(c, id); var D = QD.q[id], S = D.y1 || {}, r = endReason(id);
+    if (r) { var stp = S.stop || {}, t = stp[r === 'meso' ? 'money' : r]; t = t && (typeof t === 'string' ? t : lines(t)[0]); t = t || lines(stp)[0] || (stp['default'] && lines(stp['default'])[0]);
+      // 原著：任務道具弄丟了可以再要一次（lost）
+      if (r === 'item' && S.lost && D.a0 && (D.a0.it || []).some(function (x) { return x[1] > 0 && count(x[0]) === 0; })) {
+        return seq(c, lines(S.lost), function (t2) { return c.ok(t2); }).then(function () { (D.a0.it || []).forEach(function (x) { if (x[1] > 0 && count(x[0]) === 0) giveItem(x[0], x[1]); }); }); }
+      return c.ok(t || ('#b' + D.n + '#k 還沒完成。\\n\\n' + progTxt(id))); }
+    var L = lines(S);
+    if (S.ask) {   // 原著問答：第 0 頁是題目，答錯的選項在 stop 裡
+      return c.menu(L[0]).then(function (sel) { var wrong = S.stop && S.stop['0'] && S.stop['0'][String(sel)]; if (wrong) return c.ok(typeof wrong === 'string' ? wrong : lines(wrong)[0]);
+        endQ(id); var R = L.slice(1); return R.length ? seq(c, R, function (t) { return c.ok(t); }) : null; }); }
+    var after = lines(S.yes);
+    if (!L.length) { endQ(id); return after.length ? seq(c, after, function (t) { return c.ok(t); }) : Promise.resolve(); }
+    return seq(c, L, after.length ? null : function (t) { return c.ok(t); }).then(function () { endQ(id); if (after.length) return seq(c, after, function (t) { return c.ok(t); }); }); }
+  function progTxt(id) { var D = QD.q[id], L = [];
+    (D.it1 || []).forEach(function (p) { if (p[1] > 0) L.push('#t' + p[0] + '# ' + Math.min(pooled(p[0]), p[1]) + '/' + p[1]); });
+    mobProg(id).forEach(function (m) { L.push('#o' + m[0] + '# ' + m[1] + '/' + m[2]); }); return L.join('\\n'); }
+  QD.progTxt = progTxt;
+  // ---------- 點 NPC ----------
+  function rel(npc) { var A = [], B = [];
+    Object.keys(QD.q).forEach(function (id) { var D = QD.q[id], s = QD.state(id);
+      if (s === 1 && (D.e || D.s) === npc) B.push(id); else if (D.s === npc && canStart(id) && !D.auto) A.push(id); });
+    return { start: A, end: B }; }
+  QD.rel = rel;
+  function oldTalk(key) { return QD._talk0 && QD._talk0(key); }
+  function openOld(npc) { oldTalk('o' + npc); }
+  function defLine(npc) { var L = QD.dl[npc]; return L && L.length ? L[Math.floor(Math.random() * L.length)] : null; }
+  function talk(npc) {
+    if (QD.busy) return; var N = MW.NPCS['o' + npc]; if (!N) return;
+    var R = rel(npc), scr = QD.scr[npc], c = new Ctx(npc), qs = R.end.concat(R.start);
+    var ids = []; R.end.forEach(function (id) { (QD.q[id].it1 || []).forEach(function (p) { if (ids.indexOf(p[0]) < 0) ids.push(p[0]); }); });
+    QD.busy = true;
+    askCounts(ids).then(function () {
+      if (!qs.length) { if (scr) return scr(c); if (N.shop || N.storage || N.taxi || N.job) { close(); oldTalk('o' + npc); return; } var t = defLine(npc); return t ? c.ok(t) : (close(), oldTalk('o' + npc)); }
+      // 原著：NPC 有任務時先列出任務（藍色＝可接、綠色＝可交／進行中），最後一項是一般對話
+      var t2 = (defLine(npc) || '有什麼事嗎？') + '\\n\\n'; qs.forEach(function (id, i) { t2 += '#L' + i + '#' + (R.end.indexOf(id) >= 0 ? '#g【進行中】' : '#b【可接】') + QD.q[id].n + '#k#l\\n'; });
+      t2 += '#L99#聊天#l';
+      return c.menu(t2).then(function (sel) { if (sel === 99) { if (scr) return scr(c); if (N.shop || N.storage || N.taxi || N.job) { close(); oldTalk('o' + npc); return; } var t = defLine(npc); return t ? c.ok(t) : null; }
+        var id = qs[sel]; if (!id) return; return R.end.indexOf(id) >= 0 ? flowEnd(c, id) : flowStart(c, id); });
+    }).then(function () { close(); MW.UI && MW.UI.st && MW.UI.st.win === 'quest' && MW.UI.render(); }, function (e) { close(); if (e !== END) console.error(e); });
+  }
+  QD.talk = talk;
+  // ---------- 任務記號（NPC 頭上）、任務視窗 ----------
+  function mark(npc) { var R = rel(npc); if (R.end.some(function (id) { return QD.canEnd(id); })) return '?'; if (R.start.length) return '!'; if (R.end.length) return '…'; return ''; }
+  function logHtml() { var H = '<div class="det" style="margin:6px 0"><b>原著任務</b></div>', on = [], done = [];
+    Object.keys(st()).forEach(function (id) { var D = QD.q[id]; if (!D) return; (st()[id].s === 1 ? on : done).push(id); });
+    on.forEach(function (id) { var D = QD.q[id], t = (D.i && (D.i[1] || D.i[0])) || ''; H += '<div class="det" style="margin:6px 0"><b>【進行中】' + esc(D.n) + '</b><br><small>' + fmt(t) + '</small>' + (progTxt(id) ? '<br>' + fmt(progTxt(id)) : '') + '<br><small>找 ' + esc(npcName(D.e || D.s)) + ' 交任務' + (QD.canEnd(id) ? '（可以交了）' : '') + '</small></div>'; });
+    if (done.length) H += '<div class="det" style="margin:6px 0"><b>已完成 ' + done.length + ' 個</b><br><small>' + done.slice(-30).map(function (id) { return esc(QD.q[id].n); }).join('、') + '</small></div>';
+    return H; }
+  // ---------- 原著傳送點腳本（pi.*）：按上鍵或碰觸觸發；blockPortal＝這次登入不再觸發 ----------
+  var PS = MW.PSCR = {}, blk = {};
+  window.MW_PSCR_ADD = function (o) { for (var k in o) PS[k] = o[k]; };
+  function Pi(name) { this.name = name; }
+  Pi.prototype.qStarted = function (id) { return QD.state(id) === 1; };
+  Pi.prototype.qDone = function (id) { return QD.state(id) === 2; };
+  Pi.prototype.lv = function () { return G().me.lv; };
+  Pi.prototype.job = function () { return jobCode(); };
+  Pi.prototype.warp = function (m, p) { G().snd && G().snd('portal'); G().enterMap(String(m), p == null ? undefined : (typeof p === 'number' ? '#' + p : p)); };
+  Pi.prototype.msg = function (t) { G().sys(t); };
+  Pi.prototype.block = function () { blk[G().mapId + '/' + this.name] = 1; };
+  // 原著教學圖（UI.wz tutorial.img）：有圖才顯示
+  Pi.prototype.info = function (k) { tuto(k); };
+  // 教學圖 2.6MB：第一次用到才下載 mw-tuto.js
+  var tutoLd = 0; function tuto(k) { if (window.MW_TUTO) { if (MW_TUTO[k]) showTuto(MW_TUTO[k]); return; } if (tutoLd) return; tutoLd = 1; var sc = document.createElement('script'); sc.src = 'mw-tuto.js?v=31'; sc.onload = function () { if (window.MW_TUTO && MW_TUTO[k]) showTuto(MW_TUTO[k]); }; sc.onerror = function () { tutoLd = 0; }; document.head.appendChild(sc); }
+  Pi.prototype.instr = function (t) { MW.UI && MW.UI.banner ? MW.UI.banner(t) : G().sys(t); };
+  Pi.prototype.npc = function (id) { talk(id); };
+  function showTuto(F) { var el = document.getElementById('q2tuto'); if (!el) { el = document.createElement('div'); el.id = 'q2tuto'; el.style.cssText = 'position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:55;pointer-events:none'; document.body.appendChild(el); }
+    var im = document.createElement('img'); im.style.imageRendering = 'pixelated'; el.innerHTML = ''; el.appendChild(im); var i = 0, tot = 0;
+    (function step() { if (i >= F.length) { setTimeout(function () { el.innerHTML = ''; }, 2500); return; } im.src = F[i][0]; var d = F[i][3] || 100; i++; setTimeout(step, d); })(); }
+  MW.PSCR_RUN = function (sc, name) { var f = PS[sc]; if (!f) { G().sys('（這個入口的原著腳本還沒做）'); return; } try { f(new Pi(name)); } catch (e) { console.error(e); } };
+  function touchCheck() { var g = G(), M = g && g.map, P = g && g.pl; if (!M || !M.scp || !P || P.dead) return;
+    M.scp.forEach(function (p) { var k = g.mapId + '/' + p.id; if (blk[k] || Math.abs(p.x - P.x) > 30 || Math.abs(p.y - P.y) > 50) return; if (PS[p.sc]) { blk[k] = 1; var r = new Pi(p.id); try { PS[p.sc](r); } catch (e) { console.error(e); } } }); }
+  // 原著任務掉落：任務進行中才會掉（Mob 掉落表第 4 欄是任務編號）；機率照原著 × 遊戲掉落倍率
+  function questDrop(id, mob) { var g = G(), T = (window.MW_WORLD && MW_WORLD.drops || {})[id]; if (!T || !MW.J2 || !MW.J2.localDrop) return;
+    T.forEach(function (d) { if (!d[3] || QD.state(d[3]) !== 1) return; var k = itemKey(d[0]); if (!k) { regItems(); k = itemKey(d[0]); } if (!k) return;
+      if (Math.random() >= Math.min(1, d[4] / 1e6 * ((g.rates && g.rates.drop) || 1))) return;
+      var dead = Object.keys(g.mobs).map(function (x) { return g.mobs[x]; }).filter(function (m) { return m.type === mob && m.dead; })[0], P = g.pl;
+      MW.J2.localDrop(dead ? dead.x : P.x + P.face * 30, dead ? dead.y : P.y, { id: k, q: d[1] + Math.floor(Math.random() * (d[2] - d[1] + 1)) }); }); }
+  // ---------- 掛上遊戲 ----------
+  var hook = setInterval(function () {
+    var g = G(), U = MW.UI, N = NET(), Q = MW.QUEST; if (!g || !g.gainExp || !U || !U.talk || !U.render || !N || !N.handlers || !N.handlers.pt || !Q || !Q.mark) return; clearInterval(hook); regItems();
+    QD._talk0 = U.talk; U.talk = function (key) { var m = /^o(\d+)$/.exec(key || ''); if (m && MW.NPCS[key]) { talk(+m[1]); return; } return QD._talk0.apply(this, arguments); };
+    var pt0 = N.handlers.pt; N.on('pt', function (d, from) { if (d && d.k === 'q2') { onQ2(d.q2 || {}, from); return; } return pt0 && pt0.apply(this, arguments); }); setInterval(touchCheck, 150);
+    // 擊倒怪物：原著任務的擊倒數（只算自己擊倒的）
+    var ge = g.gainExp; g.gainExp = function (e, fromMob, mob) { var r = ge.apply(this, arguments); if (mob && MW.MOBS[mob]) { var id = MW.MOBS[mob].id, S = st(), ch = false;
+      Object.keys(S).forEach(function (q) { var s = S[q], D = QD.q[q]; if (!D || s.s !== 1 || !D.mob) return; D.mob.forEach(function (m) { if (m[0] !== id) return; s.k = s.k || {}; var c0 = s.k[id] || 0; if (c0 < m[1]) { s.k[id] = c0 + 1; ch = true; g.sys('「' + D.n + '」' + mobName(id) + ' ' + s.k[id] + '/' + m[1], 'exp'); } }); });
+      if (ch) g.save(); questDrop(id, mob); } return r; };
+    // 原著任務自訂的 k 開頭任務、舊的二轉考驗（j2）刪掉，改用原著流程
+    Object.keys(Q.LIST || {}).forEach(function (k) { if (/^(k\d|j2)/.test(k)) delete Q.LIST[k]; });
+    var oq = g.me && g.me.quests; if (oq) Object.keys(oq).forEach(function (k) { if (/^(k\d|j2)/.test(k)) delete oq[k]; });
+    var mk = Q.mark; Q.mark = function (npc) { var m = /^o(\d+)$/.exec(npc || ''), r = m ? mark(+m[1]) : ''; return r === '?' ? r : (mk.apply(this, arguments) || r); };
+    var r0 = U.render; U.render = function () { var r = r0.apply(this, arguments); if (U.st.win === 'quest') { var h = document.getElementById('winhost'); if (h) h.insertAdjacentHTML('beforeend', logHtml()); } return r; };
+  }, 120);
+})();
