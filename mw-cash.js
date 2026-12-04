@@ -60,9 +60,9 @@
     }
     if (cs.chair && o.anim === 'sit') {
       var ch = get(cs.chair); if (!ch) return R;
-      var cl = C.idx[cs.chair] && C.idx[cs.chair][2] === 'c', cy = cl ? -32 : 0;   // 原著一般椅子：椅子和角色一起往上 32
+      var cl = C.idx[cs.chair] && C.idx[cs.chair][2] === 'c', f0 = cl && (ch.s.effect || ch.s[Object.keys(ch.s)[0]] || [])[0], i0 = f0 && img(f0[0]), cy = cl ? (i0 ? f0[2] - i0.naturalHeight : -52) : 0, cdy = 0;   /* 依原著畫面：椅子底部貼齊地面，角色不往上移 */
       Object.keys(ch.s).sort().forEach(function (k) { if (/^effect\d*$/.test(k) || Object.keys(ch.s).length === 1) drawSeq(c, ch.s[k], G().t, o.x, o.y + 1 + cy, o.face); });
-      if (cl) R.dy = -32; else if (ch.bm) { R.dx = ch.bm[0] * (o.face === 1 ? -1 : 1); R.dy = ch.bm[1]; }
+      if (cl) R.dy = cdy; else if (ch.bm) { R.dx = ch.bm[0] * (o.face === 1 ? -1 : 1); R.dy = ch.bm[1]; }
       if (ch.sa) R.anim = ch.sa === 'stand1' ? 'stand' : ch.sa;
     }
     return R;
