@@ -57,20 +57,20 @@
   // ---------- 文字格式（原著標記：#b 藍 #r 紅 #g 綠 #d 紫 #k 黑 #e 粗 #n 一般 #h # 角色名 #p NPC #o 怪物 #t／#z 道具 #i／#v 道具圖 #m 地圖 #c 持有數 #L…#l 選項） ----------
   var curQ = null;
   function fmt(s, opt) {
-    s = String(s || ''); var out = '', col = '', bold = 0, i = 0, inOpt = false;
+    s = String(s || ''); var out = '', col = '', bold = 0, i = 0, inOpt = false, aft = false;   // aft：選項剛結束，下一個換行不另起空行
     function open() { return '<span style="' + (col ? 'color:' + col + ';' : '') + (bold ? 'font-weight:700;' : '') + '">'; }
-    var C = { b: '#1d4fd8', r: '#d6201b', g: '#138a2a', d: '#7a2ea8', k: '' };
+    var C = { b: '#0000ff', r: '#ff0000', g: '#00ff00', d: '#51378c', k: '' };   // 原著 NPC 對話顏色
     out = open();
     while (i < s.length) { var ch = s[i];
-      if (ch === '\\' && (s[i + 1] === 'n' || s[i + 1] === 'r')) { if (s[i + 1] === 'n') out += '<br>'; i += 2; continue; }
-      if (ch === '\r') { i++; continue; } if (ch === '\n') { out += '<br>'; i++; continue; }
-      if (ch !== '#') { out += esc(ch); i++; continue; }
+      if (ch === '\\' && (s[i + 1] === 'n' || s[i + 1] === 'r')) { if (s[i + 1] === 'n') { if (aft) aft = false; else out += '<br>'; } i += 2; continue; }
+      if (ch === '\r') { i++; continue; } if (ch === '\n') { if (aft) aft = false; else out += '<br>'; i++; continue; }
+      if (ch !== '#') { if (ch !== ' ') aft = false; out += esc(ch); i++; continue; }
       var t = s[i + 1], m;
       if (C.hasOwnProperty(t)) { col = C[t]; out += '</span>' + open(); i += 2; continue; }
       if (t === 'e') { bold = 1; out += '</span>' + open(); i += 2; continue; }
       if (t === 'n') { bold = 0; col = ''; out += '</span>' + open(); i += 2; continue; }
-      if (t === 'l') { if (inOpt) { out += '</span></button>' + open(); inOpt = false; } i += 2; continue; }
-      if ((m = /^#L(\d+)#/.exec(s.slice(i)))) { if (inOpt) out += '</span></button>'; out += '</span><button class="q2o" data-o="' + m[1] + '">' + open(); inOpt = true; i += m[0].length; continue; }
+      if (t === 'l') { if (inOpt) { out += '</span></button>' + open(); inOpt = false; aft = true; } i += 2; continue; }
+      if ((m = /^#L(\d+)#/.exec(s.slice(i)))) { aft = false; if (inOpt) out += '</span></button>'; out += '</span><button class="q2o" data-o="' + m[1] + '">' + open(); inOpt = true; i += m[0].length; continue; }
       if ((m = /^#h\s*\d*#/.exec(s.slice(i)))) { out += esc(G().me.name); i += m[0].length; continue; }
       if ((m = /^#([poftzimcvaqsxyu])(\d+)(:\d*)?#/.exec(s.slice(i)))) { var id = +m[2], k = m[1], r = '';
         if (k === 'p') r = esc(npcName(id)); else if (k === 'o') r = esc(mobName(id)); else if (k === 't' || k === 'z') r = esc(itemName(id)); else if (k === 'm') r = esc(mapName(id));
@@ -86,31 +86,81 @@
     return out + '</span>';
   }
   QD.fmt = fmt;
-  // ---------- 原著 NPC 對話框 ----------
+  // ---------- 原著 NPC 對話框（UIWindow.img/UtilDlgEx：寬 529，內文區 341，上下 8 邊界，內文高 120～240，超過就捲動） ----------
+  var UA = window.MW_UI5 || null, DW = 529, FONT = '"PMingLiU","MingLiU","Noto Sans TC","Microsoft JhengHei",Arial,sans-serif';
+  function u(a) { return a ? 'url(' + a[0] + ')' : 'none'; }
   var css = document.createElement('style');
-  css.textContent = '#q2dlg{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(560px,96vw);background:#fff;border:2px solid #6b5a3a;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.5);z-index:60;color:#222;font:14px/1.55 sans-serif;display:flex;flex-direction:column}' +
-    '#q2dlg .q2b{display:flex;gap:8px;padding:10px 12px 4px}#q2dlg canvas{flex:none;align-self:flex-start;max-width:110px;image-rendering:pixelated}#q2dlg .q2n{font-weight:700;color:#6b4a12;margin-bottom:2px}' +
-    '#q2dlg .q2t{flex:1;max-height:38vh;overflow:auto;word-break:break-word}#q2dlg .q2f{display:flex;justify-content:flex-end;gap:6px;padding:6px 10px 10px}#q2dlg .q2f button{min-width:64px;padding:6px 10px;border:1px solid #8a7444;border-radius:6px;background:linear-gradient(#fff8e2,#e9d7a6);font-weight:700;color:#4a360c}' +
-    '#q2dlg .q2f .q2x{margin-right:auto;background:linear-gradient(#f4f4f4,#d8d8d8);color:#444}#q2dlg button.q2o{display:block;width:100%;text-align:left;border:0;background:none;padding:3px 4px;color:inherit;font:inherit;cursor:pointer}#q2dlg button.q2o:active{background:#e8f0ff}' +
-    '#q2dlg .q2i{height:28px;vertical-align:middle;image-rendering:pixelated}';
+  css.textContent = '#q2dlg{position:fixed;left:0;top:0;width:' + DW + 'px;z-index:60;color:#000;font:12px/18px ' + FONT + ';transform-origin:0 0;user-select:none;-webkit-user-select:none;touch-action:none}' +
+    '#q2dlg .q2bt,#q2dlg .q2bm,#q2dlg .q2bs{position:absolute;left:0;width:' + DW + 'px}' +
+    '#q2dlg .q2nm{position:absolute;width:121px;height:23px;color:#fff;text-align:center;line-height:23px;white-space:nowrap;overflow:hidden}' +
+    '#q2dlg .q2pf{position:absolute;image-rendering:pixelated}' +
+    '#q2dlg .q2t{position:absolute;width:341px;box-sizing:border-box;padding:8px;overflow:hidden;word-break:break-all;white-space:normal}' +
+    '#q2dlg .q2t.sc{overflow-y:auto;touch-action:pan-y}' +
+    '#q2dlg .q2t span{line-height:18px}' +
+    '#q2dlg button.q2o{display:block;position:relative;width:100%;text-align:left;border:0;background:none;margin:0;padding:0 0 0 18px;color:inherit;font:inherit;line-height:18px;cursor:pointer}' +
+    '#q2dlg button.q2o::before{content:"";position:absolute;left:7px;top:5px;width:6px;height:7px;background:' + u(UA && UA.dlg.dot0) + '}' +
+    '#q2dlg button.q2o:hover::before,#q2dlg button.q2o:active::before{background:' + u(UA && UA.dlg.dot1) + '}' +
+    '#q2dlg .q2i{vertical-align:bottom;image-rendering:pixelated}' +
+    '#q2dlg .q2f button{position:absolute;border:0;padding:0;margin:0;font-size:0;background-color:transparent;background-repeat:no-repeat;cursor:pointer}';
+  if (UA) Object.keys(UA.dbt).forEach(function (k) { var B = UA.dbt[k]; css.textContent += '#q2dlg .q2f .' + k + '{width:' + B.normal[3] + 'px;height:' + B.normal[4] + 'px;background-image:' + u(B.normal) + '}' +
+    (B.mouseOver ? '#q2dlg .q2f .' + k + ':hover{background-image:' + u(B.mouseOver) + '}' : '') + (B.pressed ? '#q2dlg .q2f .' + k + ':active{background-image:' + u(B.pressed) + '}' : ''); });
   document.head.appendChild(css);
-  var dlg = null, END = { end: 1 };
-  function portrait(cv, npc) { var A = window.MWA.npcs, N = MW.NPCS['o' + npc], art = N && A[N.art], im = art && art._im || (MW.G.img.npc || {})[N && N.art]; if (!art || !im) { cv.width = 1; return; }
-    var s = Math.min(1, 100 / art.w, 120 / art.h); cv.width = Math.round(art.w * s); cv.height = Math.round(art.h * s); var c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
-    try { c.drawImage(im, 0, 0, art.w, art.h, 0, 0, cv.width, cv.height); } catch (e) { } }
+  var dlg = null, END = { end: 1 }, typer = null, pos = null;
+  // NPC 頭像：原尺寸（不縮放），沒有原著圖的 NPC 用紙娃娃
+  function portrait(cv, npc) { var A = window.MWA.npcs, N = MW.NPCS['o' + npc], art = N && A[N.art], im = art && art._im || (MW.G.img.npc || {})[N && N.art];
+    if (N && N.look && MW.R && MW.R.npcPortrait) { cv.width = 90; cv.height = 110; if (MW.R.npcPortrait(cv, 'o' + npc)) return; }
+    if (!art || !im) { cv.width = 1; cv.height = 1; return; }
+    cv.width = art.w; cv.height = art.h; var c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+    try { c.drawImage(im, 0, 0, art.w, art.h, 0, 0, art.w, art.h); } catch (e) { } }
+  function scaleK() { var R = MW.R, B = MW.V83BAR && MW.V83BAR.S; return R && B && B.U ? R.scale * B.U / R.dpr : 1; }
+  // 原著：內文一個字一個字打出來（每字 30ms），點一下就全部出現；第一張圖以後的內容直接出現
+  function typeOut(box) { if (typer) { clearInterval(typer.id); typer = null; } var L = [], stop = false;
+    (function walk(n) { if (stop) return; for (var c = n.firstChild; c; c = c.nextSibling) { if (stop) return; if (c.nodeType === 1 && (c.tagName === 'IMG' || c.tagName === 'CANVAS')) { stop = true; return; } if (c.nodeType === 1 && c.classList.contains('q2o')) continue; if (c.nodeType === 3) { if (c.data.length) L.push([c, c.data]); } else walk(c); } })(box);
+    if (!L.length) return; L.forEach(function (x) { x[0].data = ''; }); var i = 0, k = 0;
+    typer = { done: function () { L.forEach(function (x) { x[0].data = x[1]; }); if (typer) clearInterval(typer.id); typer = null; } };
+    typer.id = setInterval(function () { var x = L[i]; if (!x) { typer.done(); return; } k++; x[0].data = x[1].slice(0, k); if (k >= x[1].length) { i++; k = 0; } }, 30); }
   // 顯示一頁：btns＝要顯示的按鈕；回傳按下的按鈕或選項
   function page(npc, text, btns) {
     return new Promise(function (res, rej) {
       if (!dlg) { dlg = document.createElement('div'); dlg.id = 'q2dlg'; document.body.appendChild(dlg); }
-      dlg.style.display = 'flex';
-      dlg.innerHTML = '<div class="q2b"><canvas></canvas><div class="q2t"><div class="q2n">' + esc(npcName(npc)) + '</div>' + fmt(text) + '</div></div><div class="q2f"><button class="q2x" data-b="end">結束對話</button>' +
-        btns.map(function (b) { return '<button data-b="' + b + '">' + { prev: '上一頁', next: '下一頁', ok: '確定', yes: '是', no: '否', acc: '接受', dec: '拒絕' }[b] + '</button>'; }).join('') + '</div>';
-      portrait(dlg.querySelector('canvas'), npc);
-      dlg.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; G().snd && G().snd('click'); var o = b.getAttribute('data-o'), k = b.getAttribute('data-b');
-        if (o != null) { res(+o); return; } if (k === 'end') { close(); rej(END); return; } res(k); };
+      dlg.style.display = 'block';
+      var menu = /#L\d+#/.test(String(text || '')), pn = btns.indexOf('prev') >= 0 || btns.indexOf('next') >= 0;
+      dlg.innerHTML = '<div class="q2bt"></div><div class="q2bm"></div><div class="q2bs"></div><canvas class="q2pf"></canvas><div class="q2nm"></div><div class="q2t">' + fmt(text) + '</div><div class="q2f"></div>';
+      var box = dlg.querySelector('.q2t'), cv = dlg.querySelector('.q2pf'), nm = dlg.querySelector('.q2nm');
+      // 量內文高度，決定視窗大小
+      box.style.height = 'auto'; var textH = box.offsetHeight + (menu ? 24 : 0) + (pn ? 18 : 0), scrolls = textH > 240 && textH - 240 > 8, bodyH = scrolls ? 240 : Math.max(textH, 120), h = bodyH + 86;
+      var textY = scrolls ? 22 : 28 + Math.trunc((bodyH - Math.min(textH, bodyH) - 6) / 2);
+      if (scrolls) { box.classList.add('sc'); box.style.height = bodyH + 'px'; } else box.style.height = '';
+      box.style.left = '157px'; box.style.top = textY + 'px'; dlg.style.height = h + 'px';
+      var T = dlg.querySelector('.q2bt'), M = dlg.querySelector('.q2bm'), S = dlg.querySelector('.q2bs');
+      if (UA) { T.style.cssText = 'top:0;height:28px;background:' + u(UA.dlg.t); M.style.cssText = 'top:28px;height:' + (h - 86) + 'px;background:' + u(UA.dlg.c) + ' repeat-y'; S.style.cssText = 'top:' + (h - 58) + 'px;height:58px;background:' + u(UA.dlg.s); }
+      else dlg.style.background = '#fff';
+      portrait(cv, npc); var fh = cv.height > 1 ? cv.height : 0, total = fh + 23, top = bodyH >= total ? Math.trunc((bodyH - total) / 2) + 28 : h - total - 62, barY = bodyH >= total ? top + fh : h - total - 52 + fh;
+      cv.style.left = (80 - Math.trunc(cv.width / 2)) + 'px'; cv.style.top = top + 'px';
+      nm.textContent = npcName(npc); nm.style.left = '20px'; nm.style.top = barY + 'px'; if (UA) nm.style.background = u(UA.dlg.bar) + ' no-repeat 0 3px';
+      // 原著按鈕位置：END CHAT 左下；下一頁／上一頁在內文下緣；OK、是／否、接受／拒絕在右下
+      var low = h - 26, mid = h - 77, B = [['end', 'BtClose', 9, low]];
+      if (btns.indexOf('prev') >= 0) B.push(['prev', 'BtPrev', DW - 10 - 122, mid]);
+      if (btns.indexOf('next') >= 0) B.push(['next', 'BtNext', DW - 10 - 68, mid]);
+      else if (btns.indexOf('prev') >= 0 || btns.indexOf('ok') >= 0) B.push(['ok', 'BtOK', DW - 54, low]);
+      if (btns.indexOf('yes') >= 0) { B.push(['yes', 'BtYes', DW - 108, low]); B.push(['no', 'BtNo', DW - 54, low]); }
+      if (btns.indexOf('acc') >= 0) { B.push(['acc', 'BtQYes', DW - 130, low]); B.push(['dec', 'BtQNo', DW - 65, low]); }
+      var lab = { end: '結束對話', prev: '上一頁', next: '下一頁', ok: '確定', yes: '是', no: '否', acc: '接受', dec: '拒絕' };
+      dlg.querySelector('.q2f').innerHTML = B.map(function (b) { return '<button class="' + b[1] + '" data-b="' + b[0] + '" title="' + lab[b[0]] + '" style="left:' + b[2] + 'px;top:' + b[3] + 'px"></button>'; }).join('');
+      // 位置：畫面中央（拖曳標題列可移動，關掉再開會留在原處）
+      var k = scaleK(), vw = window.innerWidth, vh = window.innerHeight; dlg.style.transform = 'scale(' + k + ')';
+      var x = pos ? pos[0] - DW * k / 2 : (vw - DW * k) / 2, y = pos ? pos[1] - h * k / 2 : (vh - h * k) / 2;
+      x = Math.max(0, Math.min(vw - DW * k, x)); y = Math.max(0, Math.min(vh - h * k, y)); dlg.style.left = Math.round(x) + 'px'; dlg.style.top = Math.round(y) + 'px';
+      typeOut(box);
+      dlg.onpointerdown = function (e) { if (e.target.closest('button')) return; var r = dlg.getBoundingClientRect();
+        if ((e.clientY - r.top) / k < textY) { var sx = e.clientX - r.left, sy = e.clientY - r.top, mv = function (ev) { dlg.style.left = (ev.clientX - sx) + 'px'; dlg.style.top = (ev.clientY - sy) + 'px'; },
+          up = function () { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); var r2 = dlg.getBoundingClientRect(); pos = [r2.left + r2.width / 2, r2.top + r2.height / 2]; };
+          window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); } };
+      dlg.onclick = function (e) { var b = e.target.closest('button'); if (!b) { if (typer) typer.done(); return; } G().snd && G().snd('click'); if (typer) typer.done(); var o = b.getAttribute('data-o'), kk = b.getAttribute('data-b');
+        if (o != null) { res(+o); return; } if (kk === 'end') { close(); rej(END); return; } res(kk); };
     });
   }
-  function close() { if (dlg) { dlg.style.display = 'none'; dlg.innerHTML = ''; } QD.busy = false; }
+  function close() { if (typer) { clearInterval(typer.id); typer = null; } if (dlg) { dlg.style.display = 'none'; dlg.innerHTML = ''; } QD.busy = false; }
   QD.close = close;
   // 對話工具（照原著腳本的 sendNext／sendNextPrev／sendPrev／sendOk／sendYesNo／sendAcceptDecline／sendSimple）
   function Ctx(npc) { this.npc = npc; this.hist = []; }

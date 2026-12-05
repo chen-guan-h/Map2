@@ -4,8 +4,8 @@
 //   操作（原著）：拖曳道具／技能（放到別格、裝備欄、快捷欄、地上）；連點兩下使用、穿上、脫下；
 //                 電腦滑鼠停在道具上、手機點一下，顯示原著道具說明框（ToolTip）
 //   位置、大小：參考 Voyage Client（MIT，v83 網頁客戶端）從原著圖量出的數字
-//   商店、倉庫開著的時候，背包暫時用舊的視窗（商店、倉庫在第 3 階段換成原著）
-//   素材：mw-ms-ui4.js（build_ui4.py 從 UI.wz、Skill.wz 產生）
+//   商店（Shop）、倉庫（Trunk）也是原著視窗（第 3 階段）
+//   素材：mw-ms-ui4.js（build_ui4.py 從 UI.wz、Skill.wz 產生）、mw-ms-ui5.js（build_ui5.py）
 // ==========================================================================
 (function () {
   var MW = window.MW, A = window.MW_UI4; if (!A) return;
@@ -143,10 +143,153 @@
       o.tip = function (lx, ly) { var r = o.rowAt(lx, ly), id = r >= 0 && o.list()[r]; return id ? { skill: id } : null; };
       o.wheel = function (d) { o.first = Math.max(0, Math.min(Math.max(0, o.list().length - 4), o.first + d)); };
       return o; }
+    var BAR_H0 = 71;
     var MAKE = { inv: mkInv, eq: mkEq, stat: mkStat, skill: mkSkill };
+    // ==================== 商店（UIWindow.img/Shop 463×339）、倉庫（UIWindow.img/Trunk 463×318） ====================
+    var A5 = window.MW_UI5 || null, TABN5 = ['equip', 'use', 'setup', 'etc', 'cash'];
+    function notice(msg) { dialog(msg, null, function () { }); var d = WM.dlg; d.btns = [Btn(A.basic.ok, 205, d.h - 30, function () { d.done(true); })]; }
+    function ask(msg, def, max, done) { dialog(msg, { def: def }, function (ok, v) { if (ok && v >= 1) done(Math.min(v, max)); }); }
+    function tabs5(c, labels, n, sel, span, y, fixed) { var T = A.basic.tab2, rects = [], width = fixed ? fixed - 8 : Math.trunc((span - (n - 1) * 8 - 8) / n), rem = fixed ? 0 : span - (width + 8) * n, x = 7;
+      drawAt(c, T[sel === 0 ? 'left1' : 'left0'], 3, y);
+      for (var i = 0; i < n; i++) { var size = width + (i < rem ? 1 : 0), on = i === sel, last = i === n - 1;
+        drawAt(c, T[on ? 'fill1' : 'fill0'], x, y, size, 19); drawAt(c, T[last ? (on ? 'right1' : 'right0') : 'middle' + (on ? 1 : i + 1 === sel ? 2 : 0)], x + size, y);
+        var lb = labels[String(i)]; if (lb) { c.globalAlpha = on ? 1 : 0.55; drawAt(c, lb, x + Math.trunc(size / 2) - Math.trunc(lb[3] / 2), y + 11 - Math.trunc(lb[4] / 2)); c.globalAlpha = 1; }
+        rects.push([x, size + 8, y]); x += size + 8; } return rects; }
+    // 原著 Basic.img/Tab3：倉庫的道具分頁
+    function tabs3(c, labels, n, sel, x0, y0, span) { var T = A5.tab3, rects = [], w = Math.trunc((span - (n - 1) * 12 - 12) / n), extra = span - (w + 12) * n, x = 6;
+      drawAt(c, T[sel === 0 ? 'left1' : 'left0'], x0, y0);
+      for (var i = 0; i < n; i++) { var on = i === sel, last = i === n - 1, x1 = x; x += w + (extra-- > 0 ? 1 : 0);
+        drawAt(c, T[on ? 'fill1' : 'fill0'], x0 + x1, y0, x - x1, 21); drawAt(c, T[last ? (on ? 'right1' : 'right0') : 'middle' + (on ? 1 : i + 1 === sel ? 2 : 0)], x0 + x, y0);
+        var lb = labels[String(i)]; if (lb) { c.globalAlpha = on ? 1 : 0.55; drawAt(c, lb, x0 + x1 + Math.trunc((x - x1) / 2) - (lb[3] >> 1), y0 + 10 - (lb[4] >> 1) + 2); c.globalAlpha = 1; }
+        rects.push([x0 + x1 - 6, x - x1 + 12, y0]); x += 12; } return rects; }
+    function fit(c, s, w) { c.font = '12px ' + FONT; if (c.measureText(s).width <= w) return s; while (s && c.measureText(s + '..').width > w) s = s.slice(0, -1); return s + '..'; }
+    function rowIcon(c, it, x, y) { var ic = icon(it); if (ic) c.drawImage(ic, x + Math.round((32 - ic.width) / 2), y + 32 - ic.height); }
+    // 站著的角色（面向左）、NPC（原著圖原尺寸；flip＝面向右）
+    function avatarAt(c, x, y) { var me = G.me; if (!MW.DOLL || !MW.AV) return; var lk = MW.AV.withEquip(MW.AV.fix(me.look, me.g), me.eq);
+      c.save(); c.translate(x, y); c.scale(-1, 1); try { MW.DOLL.draw(c, { g: me.g, anim: 'stand', t: G.t, look: lk, behind: 1, blinkT: G.t % 4.3 }); } catch (e) { } c.restore(); }
+    function npcAt(c, key, x, y, flip) { var D = MW.NPCS[key]; if (!D) return;
+      if (D.look) { c.save(); c.translate(x, y + 1); c.scale((D.f || -1) * (flip ? -1 : 1), 1); try { MW.DOLL.draw(c, { g: D.look.g, anim: 'stand', t: G.t, look: D.look }); } catch (e) { } c.restore(); return; }
+      var art = (window.MWA.npcs || {})[D.art], I = G.img.npc && G.img.npc[D.art]; if (!art || !I) return; var f = Math.floor(G.t * (art.fps || 6)) % (art.n || 1);
+      c.save(); c.translate(x, y); if (flip) c.scale(-1, 1); c.drawImage(I, f * art.w, 0, art.w, art.h, -art.foot[0], -art.foot[1], art.w, art.h); c.restore(); }
+    function invTab(D) { return D.type === 'equip' || D.type === 'use' || D.type === 'setup' || D.type === 'cash' ? D.type : 'etc'; }
+    function stackable(D) { return D.type !== 'equip' && !D.rech; }
+    function sellPrice(it) { var D = MW.ITEMS[it.id]; return D.rech ? (D.price || 0) + Math.ceil((it.q || 0) * (D.unit || 0)) : (D.price || 0); }   // 原著：賣價＝道具資料的 price（飛鏢、子彈另加 數量×unitPrice）
+    // ---------- 商店 ----------
+    function mkShop(key, npc) { var SH = MW.SHOPS[key], o = win('shop', A5.shop.bg); o.btns = []; o.key = key; o.npc = npc; o.btab = 0; o.tab = 'use'; o.fb = [0, 0]; o.fs = 0; o.selB = -1; o.selS = -1;
+      var me = G.me, ROWS = 5;
+      o.all = SH.items.filter(function (id) { return MW.ITEMS[id]; });
+      o.must = o.all.filter(function (id) { var D = MW.ITEMS[id], q = D.req || {}; if (D.type !== 'equip' || Math.abs(me.lv - (q.lv || 0)) > 5) return false; if (q.job && [].concat(q.job).indexOf(me.job) < 0) return false;
+        var gd = Math.floor(+(D.art || String(id).slice(1)) / 1000) % 10; return gd > 1 || (gd === 0) === (me.g !== 'f'); });
+      if (o.must.length) o.btab = 1;
+      o.goods = function () { return o.btab === 1 ? o.must : o.all; };
+      o.price = function (id) { return (SH.price && SH.price[id]) || MW.ITEMS[id].price || 0; };
+      o.canRech = o.all.some(function (id) { return MW.ITEMS[id].rech; });
+      o.mine = function () { return (me.inv[o.tab] || []).map(function (it, i) { return { it: it, i: i }; }).filter(function (r) { var D = MW.ITEMS[r.it.id]; return D && !D.quest && !D.notSale && o.tab !== 'cash'; })
+        .map(function (r) { var D = MW.ITEMS[r.it.id]; r.price = sellPrice(r.it); r.rech = o.canRech && D.rech ? Math.ceil((G.slotMax(D) - (r.it.q || 0)) * (D.unit || 0)) : 0; return r; }); };
+      o.btns.push(Btn(A5.shop.exit, 142, 15, function () { closeShop(); }));
+      o.btns.push(Btn(A5.shop.buy, 142, 35, function () { o.buy(); }));
+      o.btns.push(Btn(A5.shop.sell, 372, 35, function () { o.sell(); }));
+      for (var r = 0; r < ROWS; r++) (function (r) { o.btns.push(Btn(A5.shop.rech, 404, 127 + r * 40, function () { o.selS = o.fs + r; o.selB = -1; o.recharge(); }, function () { var x = o.mine()[o.fs + r]; return !!(x && x.rech > 0); })); })(r);
+      o.body = function (c) { npcAt(c, o.npc, 56, 76, true); avatarAt(c, 285, 76);
+        text(c, me.meso.toLocaleString('en-US'), 447, 65, { align: 'right' });
+        c.save(); c.translate(2, 0); o.btabs = tabs5(c, A5.shop.tabBuy, o.must.length ? 2 : 1, o.btab, 222, 95, 50); c.restore();
+        c.save(); c.translate(232, 0); o.stabs = tabs5(c, A5.shop.tabSell, 5, TABN5.indexOf(o.tab), 222, 95); c.restore();
+        var G0 = o.goods(); o.fb[o.btab] = Math.max(0, Math.min(o.fb[o.btab], G0.length - ROWS)); var fb = o.fb[o.btab];
+        for (var i = 0; i < ROWS && fb + i < G0.length; i++) { var id = G0[fb + i], y = 148 + i * 40, D = MW.ITEMS[id];
+          if (fb + i === o.selB) drawAt(c, A5.shop.select, 43, y - 21);
+          rowIcon(c, { id: id }, 8, y - 19); text(c, fit(c, D.n, 152), 49, y - 19);
+          drawAt(c, A5.shop.meso, 49, y - 1); text(c, o.price(id).toLocaleString('en-US') + '楓幣', 64, y + 1); }
+        scrollbar(c, A.basic.vscr, 210, 127, 194, fb, G0.length, ROWS);
+        var M = o.mine(); o.fs = Math.max(0, Math.min(o.fs, M.length - ROWS));
+        for (var j = 0; j < ROWS && o.fs + j < M.length; j++) { var x = M[o.fs + j], yy = 146 + j * 40;
+          if (o.fs + j === o.selS) drawAt(c, A5.shop.select, 273, yy - 19);
+          rowIcon(c, x.it, 238, yy - 17); if (o.tab !== 'equip') count(c, x.it.q || 1, 236, yy + 1);
+          text(c, fit(c, G.itemName(x.it), 152), 279, yy - 17); text(c, x.rech > 0 ? x.price.toLocaleString('en-US') + ' 楓幣 / 充值：' + x.rech : x.price.toLocaleString('en-US') + '楓幣', 279, yy + 1); }
+        scrollbar(c, A.basic.vscr, 441, 127, 194, o.fs, M.length, ROWS); };
+      o.rowAt = function (lx, ly, left) { var x0 = left ? 6 : 236; if (lx < x0 || lx >= x0 + 162 || ly < 127) return -1; var i = Math.floor((ly - 127) / 40); if (i >= ROWS || (ly - 127) % 40 >= 35) return -1;
+        var k = (left ? o.fb[o.btab] : o.fs) + i; return k < (left ? o.goods().length : o.mine().length) ? k : -1; };
+      o.down = function (lx, ly) { var t = tabAt(o.btabs, lx - 2, ly); if (t >= 0) { if (t !== o.btab) { o.btab = t; o.selB = -1; G.snd('click'); } return true; }
+        t = tabAt(o.stabs, lx - 232, ly); if (t >= 0) { if (TABN5[t] !== o.tab) { o.tab = TABN5[t]; o.fs = 0; o.selS = -1; G.snd('click'); } return true; }
+        var s = scrollHit(lx, ly, 210, 127, 194, o.fb[o.btab], o.goods().length, ROWS); if (s !== null) { o.fb[o.btab] = s; return true; }
+        s = scrollHit(lx, ly, 441, 127, 194, o.fs, o.mine().length, ROWS); if (s !== null) { o.fs = s; return true; }
+        var b = o.rowAt(lx, ly, true); if (b >= 0) { o.selB = b; o.selS = -1; return false; }
+        var v = o.rowAt(lx, ly, false); if (v >= 0) { o.selS = v; o.selB = -1; } return false; };
+      o.dbl = function (lx, ly) { var b = o.rowAt(lx, ly, true); if (b >= 0 && b === o.selB) { o.buy(); return; } var v = o.rowAt(lx, ly, false); if (v >= 0 && v === o.selS) o.sell(); };
+      o.wheel = function (d) { if (WM.mouse.x - o.x < 230) o.fb[o.btab] = Math.max(0, Math.min(o.goods().length - ROWS, o.fb[o.btab] + d)); else o.fs = Math.max(0, Math.min(o.mine().length - ROWS, o.fs + d)); };
+      o.tip = function (lx, ly) { var b = o.rowAt(lx, ly, true); if (b >= 0) return { item: { id: o.goods()[b] } }; var v = o.rowAt(lx, ly, false); return v >= 0 ? { item: o.mine()[v].it } : null; };
+      o.drop = function (lx, ly, cr) { if (cr.kind === 'item' && cr.tab === o.tab || cr.kind === 'item') { o.tab = cr.tab; var M = o.mine(); for (var i = 0; i < M.length; i++) if (M[i].it === cr.it) { o.selS = i; o.selB = -1; o.sell(); return; } } };
+      o.buy = function () { var id = o.goods()[o.selB]; if (!id) return; var D = MW.ITEMS[id], p = o.price(id), lim = D.req && D.req.lv;
+        function go(n) { if (p * n > me.meso) { notice('楓幣不足。'); return; } var it = G.mkItem(id); if (D.type !== 'equip') it.q = D.rech ? G.slotMax(D) : n;
+          if (!G.addItem(it)) { notice('請確認背包是否有空位。'); return; } me.meso -= p * n; G.snd('buy'); UI.slotDirty = 1; G.save();
+          o.tab = invTab(D); var M = o.mine(); for (var i = M.length - 1; i >= 0; i--) if (M[i].it.id === id) { o.selS = i; o.fs = Math.max(0, Math.min(i, Math.max(o.fs, i - ROWS + 1))); break; } }
+        if (stackable(D)) ask('要購買幾個？', 1, Math.max(1, Math.min(G.slotMax(D), Math.floor(me.meso / Math.max(1, p)) || 1)), go);
+        else dialog('確定要購買嗎？', null, function (ok) { if (ok) go(1); }); };
+      o.sell = function () { var r = o.mine()[o.selS]; if (!r) return; var D = MW.ITEMS[r.it.id], it = r.it;
+        function go(n) { var L = me.inv[o.tab], k = L.indexOf(it); if (k < 0) return; n = Math.min(n, it.q || 1); me.meso += D.rech ? r.price : r.price * n; if (!D.rech && (it.q || 1) > n) it.q -= n; else L.splice(k, 1);
+          G.snd('buy'); UI.slotDirty = 1; G.save(); if (o.selS >= o.mine().length) o.selS = o.mine().length - 1; }
+        if (stackable(D) && (it.q || 1) > 1) ask('要賣出幾個？', it.q, it.q, go);
+        else dialog('確定要賣出嗎？', null, function (ok) { if (ok) go(1); }); };
+      o.recharge = function () { var r = o.mine()[o.selS]; if (!r || !(r.rech > 0)) return; dialog('確定要充值嗎？', null, function (ok) { if (!ok) return; if (me.meso < r.rech) { notice('楓幣不足。'); return; }
+        me.meso -= r.rech; r.it.q = G.slotMax(MW.ITEMS[r.it.id]); G.snd('buy'); UI.slotDirty = 1; G.save(); }); };
+      return o; }
+    function closeShop() { close('shop'); }
+    // ---------- 倉庫 ----------
+    var TRUNK_PUT = 100, TRUNK_GET = 0;   // 原著倉庫：存放 100 楓幣、取出免費（伺服器預設值；Npc.wz 讀不到 trunkPut／trunkGet）
+    function mkTrunk(npc) { var o = win('trunk', A5.trunk.bg); o.btns = []; o.npc = npc; o.tab = 'equip'; o.first = [0, 0]; o.sel = { side: -1, idx: -1 };
+      var me = G.me, st = me.store = me.store || { items: [], meso: 0 }; if (!st.slots) st.slots = Math.max(4, st.items.length);
+      var L = { rows: 5, y: 87, bar: 210, barY: 88, barH: 197 }, Rr = { rows: 4, y: 127, bar: 441, barY: 127, barH: 158 };
+      o.mine = function () { return (me.inv[o.tab] || []).map(function (it, i) { return { it: it, i: i }; }).filter(function (r) { var D = MW.ITEMS[r.it.id]; return D && !D.quest && !D.untrade && o.tab !== 'cash'; }); };
+      o.btns.push(Btn(A5.trunk.exit, 154, 15, function () { close('trunk'); }));
+      o.btns.push(Btn(A5.trunk.get, 154, 35, function () { o.take(); }));
+      o.btns.push(Btn(A5.trunk.sort, 189, 64, function () { st.items.sort(function (a, b) { var x = TABN5.indexOf(invTab(MW.ITEMS[a.id] || {})), y = TABN5.indexOf(invTab(MW.ITEMS[b.id] || {})); return x - y || String(a.id).localeCompare(String(b.id)); }); o.sel = { side: -1, idx: -1 }; G.save(); }));
+      o.btns.push(Btn(A5.trunk.put, 384, 15, function () { o.store(); }));
+      o.btns.push(Btn(A5.trunk.outCoin, 5, 294, function () { if (st.meso < 1) return; ask('要領出多少楓幣？', st.meso, st.meso, function (v) { st.meso -= v; me.meso += v; G.snd('buy'); G.save(); }); }));
+      o.btns.push(Btn(A5.trunk.inCoin, 236, 294, function () { if (me.meso < 1) return; ask('要存入多少楓幣？', me.meso, me.meso, function (v) { me.meso -= v; st.meso += v; G.snd('buy'); G.save(); }); }));
+      function row(c, X, top, it) { rowIcon(c, it, X.icon, top + 2); var D = MW.ITEMS[it.id]; if (D && D.type !== 'equip' && (it.q || 1) > 1) count(c, it.q, X.icon - 2, top + 22); text(c, fit(c, G.itemName(it), 141), X.name, top + 2); }
+      o.body = function (c) { npcAt(c, o.npc, 53, 76, false); avatarAt(c, 288, 75);
+        o.tabs = tabs3(c, A5.trunk.tab, 5, TABN5.indexOf(o.tab), 235, 92, 222);
+        o.first[0] = Math.max(0, Math.min(o.first[0], Math.max(st.slots, st.items.length) - L.rows));
+        for (var i = 0; i < L.rows; i++) { var k = o.first[0] + i, top = L.y + i * 40, it = st.items[k];
+          if (o.sel.side === 0 && k === o.sel.idx) drawAt(c, A5.trunk.select, 43, top); else if (k < st.slots) drawAt(c, A5.trunk.en, 6, top);
+          if (it) row(c, { icon: 9, name: 50 }, top, it); }
+        scrollbar(c, A.basic.vscr4, L.bar, L.barY, L.barH, o.first[0], Math.max(st.slots, st.items.length), L.rows);
+        var M = o.mine(); o.first[1] = Math.max(0, Math.min(o.first[1], M.length - Rr.rows));
+        for (var j = 0; j < Rr.rows && o.first[1] + j < M.length; j++) { var t2 = Rr.y + j * 40; if (o.sel.side === 1 && o.first[1] + j === o.sel.idx) drawAt(c, A5.trunk.select, 273, t2); row(c, { icon: 238, name: 279 }, t2, M[o.first[1] + j].it); }
+        scrollbar(c, A.basic.vscr4, Rr.bar, Rr.barY, Rr.barH, o.first[1], M.length, Rr.rows);
+        text(c, st.meso.toLocaleString('en-US'), 190, 297, { align: 'right' }); text(c, me.meso.toLocaleString('en-US'), 418, 297, { align: 'right' }); };
+      o.rowAt = function (lx, ly, side) { var X = side ? Rr : L, h = side ? [236, 398] : [7, 169]; if (lx < h[0] || lx > h[1] || ly < X.y) return -1; var i = Math.floor((ly - X.y) / 40); if (i >= X.rows || (ly - X.y) % 40 >= 35) return -1; return o.first[side] + i; };
+      o.down = function (lx, ly) { var t = -1; for (var q = 0; q < (o.tabs || []).length; q++) { var r = o.tabs[q]; if (lx >= r[0] && lx < r[0] + r[1] && ly >= 92 && ly < 113) t = q; }
+        if (t >= 0) { if (TABN5[t] !== o.tab) { o.tab = TABN5[t]; o.first[1] = 0; if (o.sel.side === 1) o.sel = { side: -1, idx: -1 }; G.snd('click'); } return true; }
+        var cnt = [Math.max(st.slots, st.items.length), o.mine().length];
+        for (var side = 0; side < 2; side++) { var X = side ? Rr : L, s = scrollHit(lx, ly, X.bar, X.barY, X.barH, o.first[side], cnt[side], X.rows); if (s !== null) { o.first[side] = s; return true; }
+          var rr = o.rowAt(lx, ly, side); if (rr >= 0 && rr < (side ? cnt[1] : st.items.length)) { o.sel = { side: side, idx: rr }; return false; } } return false; };
+      o.dbl = function (lx, ly) { for (var side = 0; side < 2; side++) { var r = o.rowAt(lx, ly, side); if (r < 0 || o.sel.side !== side || o.sel.idx !== r) continue; if (side === 0) o.take(); else o.store(); return; } };
+      o.wheel = function (d) { var side = WM.mouse.x - o.x < 230 ? 0 : 1, X = side ? Rr : L, n = side ? o.mine().length : Math.max(st.slots, st.items.length); o.first[side] = Math.max(0, Math.min(n - X.rows, o.first[side] + d)); };
+      o.tip = function (lx, ly) { var l = o.rowAt(lx, ly, 0); if (l >= 0 && st.items[l]) return { item: st.items[l] }; var r = o.rowAt(lx, ly, 1), M = o.mine(); return r >= 0 && M[r] ? { item: M[r].it } : null; };
+      o.drop = function (lx, ly, cr) { if (cr.kind !== 'item') return; o.tab = cr.tab; var M = o.mine(); for (var i = 0; i < M.length; i++) if (M[i].it === cr.it) { o.sel = { side: 1, idx: i }; o.store(); return; } };
+      o.take = function () { var it = o.sel.side === 0 ? st.items[o.sel.idx] : null; if (!it) return;
+        dialog(TRUNK_GET > 0 ? '取出需要 ' + TRUNK_GET + ' 楓幣，確定要取出嗎？' : '確定要從倉庫取出道具嗎？', null, function (ok) { if (!ok) return; var k = st.items.indexOf(it); if (k < 0) return;
+          if (me.meso < TRUNK_GET) { notice('楓幣不足。'); return; } if (!G.addItem(it)) { notice('請確認背包是否有空位。'); return; }
+          st.items.splice(k, 1); me.meso -= TRUNK_GET; o.sel = { side: -1, idx: -1 }; o.tab = invTab(MW.ITEMS[it.id] || {}); G.snd('click'); UI.slotDirty = 1; G.save(); }); };
+      o.store = function () { var r = o.sel.side === 1 ? o.mine()[o.sel.idx] : null; if (!r) return; var it = r.it, D = MW.ITEMS[it.id], tab = o.tab;
+        function go(n) { if (st.items.length >= st.slots) { notice('倉庫已滿。'); return; } if (me.meso < TRUNK_PUT) { notice('楓幣不足。'); return; } var Lv = me.inv[tab], k = Lv.indexOf(it); if (k < 0) return; n = Math.min(n, it.q || 1);
+          var out = it; if (stackable(D) && (it.q || 1) > n) { out = {}; Object.keys(it).forEach(function (kk) { out[kk] = it[kk]; }); out.q = n; it.q -= n; } else Lv.splice(k, 1);
+          var same = stackable(D) && st.items.filter(function (x) { return x.id === out.id; })[0]; if (same) same.q = (same.q || 1) + (out.q || 1); else st.items.push(out);
+          me.meso -= TRUNK_PUT; o.sel = { side: -1, idx: -1 }; G.snd('click'); UI.slotDirty = 1; G.save(); }
+        function conf(n) { dialog(TRUNK_PUT > 0 ? '存放需要 ' + TRUNK_PUT + ' 楓幣，確定要存放嗎？' : '確定要存放道具嗎？', null, function (ok) { if (ok) go(n); }); }
+        if (stackable(D) && (it.q || 1) > 1) ask('要存放幾個？', it.q, it.q, conf); else conf(1); };
+      return o; }
+    function openSpecial(o) { ['shop', 'trunk'].forEach(close); WM.list.push(o); place(o); G.snd('click'); }
+    MW.V83WIN_SHOP = function (key, npc) { if (A5 && MW.SHOPS[key]) openSpecial(mkShop(key, npc)); };
+    MW.V83WIN_TRUNK = function (npc) { if (A5) openSpecial(mkTrunk(npc)); };
+    // 舊的商店、倉庫 DOM 視窗 → 原著視窗
+    var r0 = UI.render; UI.render = function () { var S = UI.st, N = S.npc && MW.NPCS[S.npc];
+      if (A5 && S.win === 'shop' && S.shop && MW.SHOPS[S.shop]) { var key = S.shop, npc = S.npc || 'o' + String(key).replace(/^s/, ''); S.win = null; S.shop = null; $('winhost').innerHTML = ''; MW.V83WIN_SHOP(key, npc); return; }
+      if (A5 && (S.win === 'storage' || S.win === 'npc' && N && N.storage && !N.shop && !N.job && !N.taxi)) { var nk = S.npc; S.win = null; S.storage = 0; S.npc = null; $('winhost').innerHTML = ''; MW.V83WIN_TRUNK(nk); return; }
+      return r0.apply(this, arguments); };
     // ---------- 開關 ----------
     function find(n) { for (var i = 0; i < WM.list.length; i++) if (WM.list[i].name === n) return WM.list[i]; return null; }
-    function place(o) { var W = BS.W, H = BS.H; if (!POS[o.name] && !o.placed) { o.placed = 1; var def = { stat: 10, skill: 190, eq: W - 175 * 2 - 20, inv: W - 175 - 10 }; o.x = Math.round(def[o.name]); o.y = 60; }
+    function place(o) { var W = BS.W, H = BS.H; if (!POS[o.name] && !o.placed) { o.placed = 1; var def = { stat: 10, skill: 190, eq: W - 175 * 2 - 20, inv: W - 175 - 10, shop: (W - 463) / 2, trunk: (W - 463) / 2 }; o.x = Math.round(def[o.name]); o.y = o.name === 'shop' ? Math.max(0, Math.round((H - BAR_H0 - 339) / 2)) : 60; }
       o.x = Math.max(-o.w + 40, Math.min(W - 40, o.x)); o.y = Math.max(0, Math.min(H - 40, o.y)); }
     function open(n) { var o = find(n); if (o) { front(o); return; } o = MAKE[n](); place(o); WM.list.push(o); G.snd('click'); }
     function close(n) { WM.list = WM.list.filter(function (o) { return o.name !== n; }); if (WM.tapTip && WM.tapTip.win && WM.tapTip.win.name === n) WM.tapTip = null; }
