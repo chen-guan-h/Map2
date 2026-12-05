@@ -150,6 +150,14 @@
     window.addEventListener('pointermove', function (e) { var o = X.find('sysopt'); if (!o || !o.drag) return; var k = R.dpr / (R.scale * BS.U); o.move(e.clientX * k - o.x); }, true);
     window.addEventListener('pointerup', function () { var o = X.find('sysopt'); if (o) o.drag = null; }, true);
     function closeW(n) { MW.V83WIN.close(n); }
+    // ==================== 原著倒下的提示（UIWindow.img/Notice/0：按確定復活，回到附近安全的村莊） ====================
+    UI.dead = function () { var I = A5.death; if (!I) return; UI.st.win = 'dead'; var d = { w: 286, h: 146 }; d.x = Math.round((BS.W - d.w) / 2); d.y = Math.round(Math.min(BS.H * 97 / 600, BS.H - 71 - d.h));
+      d.btns = [Btn(window.MW_UI4.basic.ok, 124, 115, function () { d.done(true); })];
+      d.done = function () { if (MW.V83WIN.WM.dlg !== d) return; MW.V83WIN.WM.dlg = null; UI.st.win = null; X.act('revive'); };
+      d.draw = function (c) { c.save(); c.translate(d.x, d.y); drawAt(c, I, 0, 0); var im = X.im(I); if (im) c.drawImage(im, 268, 26, 6, 66, 72, 26, 202, 66);   /* 原著圖上的英文蓋掉，換成中文 */
+        text(c, '按下確定就會復活。', 84, 36, { color: '#fff', bold: true }); text(c, '復活後會被送到附近安全的村莊。', 84, 56, { color: '#fff' });
+        d.btns.forEach(function (b) { X.draw(c, b.art.normal, b.x, b.y); }); c.restore(); };
+      MW.V83WIN.WM.dlg = d; };
     X.MAKE.chan = mkChan; X.MAKE.gameopt = mkGame; X.MAKE.sysopt = mkSys;
   }
 })();

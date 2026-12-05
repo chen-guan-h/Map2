@@ -47,7 +47,9 @@
     // ---------- 功能 ----------
     function openW(w) { if (UI.st.win === w) UI.close(); else UI.open(w); }
     function runFn(a) { var B = MW.V83BAR.S;
-      var W = { 0: 'eq', 1: 'inv', 2: 'stat', 3: 'skill', 8: 'quest', 9: 'keys', 19: 'party', 4: 'party' }[a];
+      if (a === 4 || a === 19) { MW.UL_TAB = a === 4 ? 0 : 1; openW('userlist'); return; }
+      if ([6, 22, 25, 26, 27].indexOf(a) >= 0) return;   /* 聊天室、怪物圖鑑、找組隊、家族、勳章：使用者說不做 */
+      var W = { 0: 'eq', 1: 'inv', 2: 'stat', 3: 'skill', 8: 'quest', 9: 'keys' }[a];
       if (W) { openW(W); return; }
       if (a === 7) { if (MW.V83MINI && MW.V83MINI.cycle) MW.V83MINI.cycle(); return; }
       if (a === 15) { B.quick = B.quick ? 0 : 1; return; }
@@ -84,7 +86,8 @@
     function notice(n, done) { var d = { x: Math.round((MW.V83BAR.S.W - 266) / 2), y: Math.round((MW.V83BAR.S.H - 85) / 2), w: 266, h: 85 };
       d.btns = [Btn(K5.ok, 160, 55, function () { d.done(true); }), Btn(window.MW_UI4.basic.cancel, 210, 55, function () { d.done(false); })];
       d.done = function (ok) { if (MW.V83WIN.WM.dlg !== d) return; MW.V83WIN.WM.dlg = null; done(ok); };
-      d.draw = function (c) { c.save(); c.translate(d.x, d.y); drawAt(c, K5.notice[String(n)], 0, 0); var T = ['要恢復成預設的按鍵嗎？', '要清除所有按鍵嗎？', '要儲存修改嗎？'][n]; X.text(c, T, 133, 30, { align: 'center', color: '#fff' }); d.btns.forEach(function (b) { X.draw(c, b.art.normal, b.x, b.y); }); c.restore(); };
+      d.draw = function (c) { c.save(); c.translate(d.x, d.y); drawAt(c, K5.notice[String(n)], 0, 0); var I = X.im(K5.notice[String(n)]); if (I) c.drawImage(I, 232, 12, 12, 18, 40, 12, 192, 18);   /* 原著圖上的英文用旁邊的底色蓋掉，換成中文 */
+        var T = ['要恢復成預設的按鍵嗎？', '要清除所有按鍵嗎？', '要儲存修改嗎？'][n]; X.text(c, T, 44, 14, { color: '#fff' }); d.btns.forEach(function (b) { X.draw(c, b.art.normal, b.x, b.y); }); c.restore(); };
       MW.V83WIN.WM.dlg = d; }
     function mkKeys() { var o = X.win('keys', K5.bg, 629, 373); o.btns = []; o.draft = JSON.parse(JSON.stringify(km())); o.pick = null;
       o.defX = function () { return Math.max(0, (MW.V83BAR.S.W - 629) / 2); }; o.defY = function () { return Math.max(0, (MW.V83BAR.S.H - 71 - 373) / 2); };

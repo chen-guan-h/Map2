@@ -132,6 +132,11 @@
   Q.invite = function (pid) { if (!Q.party) Q.create(); if (Q.party.ldr !== meId()) { G().sys('只有隊長可以邀請'); return; } if (humans(Q.party) >= 6) { G().sys('隊伍已滿 6 人'); return; } NET().send('pt', { k: 'inv', id: Q.party.id, nm: G().me.name }, pid); G().sys('已邀請 ' + ((G().others[pid] || {}).n || '玩家')); };
   Q.leave = function () { if (!Q.party) return; if (Q.party.ldr === meId()) bcast('dis'); else NET().send('pt', { k: 'lv' }, Q.party.ldr); setParty(null); G().sys('離開了隊伍'); };
   var inv = null;
+  // 原著組隊視窗（mw-v83ul.js）用：收到的邀請、接受／拒絕、隊長踢人
+  Q.invitation = function () { return inv; };
+  Q.answer = function (ok) { if (ok && inv && !Q.party) NET().send('pt', { k: 'acc', id: inv.id, nm: G().me.name }, inv.from); inv = null; };
+  Q.kick = function (pid) { var p = Q.party; if (!p || p.ldr !== meId() || pid === meId()) return; var m = p.mem.filter(function (x) { return x[0] === pid; })[0]; if (!m) return;
+    p.mem = p.mem.filter(function (x) { return x[0] !== pid; }); bcast('ros', { p: p }); NET().send('pt', { k: 'ros', p: p }, pid); setParty(p); G().sys(m[1] + ' 被踢出隊伍'); };
   function onPt(d, from) {
     var p = Q.party;
     if (d.k === 'inv') { if (p) { NET().send('pt', { k: 'busy' }, from); return; } inv = { id: d.id, from: from, nm: d.nm }; G().sys(d.nm + ' 邀請你加入隊伍（開「組隊」視窗接受）', 'exp'); MW.UI && MW.UI.st.win === 'party' && MW.UI.render(); return; }

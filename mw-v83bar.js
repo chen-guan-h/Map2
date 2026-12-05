@@ -66,7 +66,7 @@
     var MENU = { GameMenu: ['BtChannel', 'BtGameOpt', 'BtSysOpt', 'BtQuit'], ShortCut: ['BtItem', 'BtEquip', 'BtStat', 'BtSkill', 'BtComm', 'BtQuest'] };
     var ACT = { BtChannel: function () { open('chan'); }, BtGameOpt: function () { open('gameopt'); }, BtSysOpt: function () { open('sysopt'); }, BtQuit: function () { G.save(); location.reload(); },
       BtItem: function () { open('inv'); }, BtEquip: function () { open('eq'); }, BtStat: function () { open('stat'); }, BtSkill: function () { open('skill'); },
-      BtComm: function () { open('party'); }, BtQuest: function () { open('quest'); } };
+      BtComm: function () { MW.UL_TAB = MW.QUEST && MW.QUEST.party ? 1 : 0; open('userlist'); }, BtQuest: function () { open('quest'); } };
     // 選單底圖：按鈕數變少時，把原著底圖中間按鈕的部分截掉（上 24＋每顆 26，下面保留原著的尖角）
     function menuH(name) { var bg = A.menu[name].bg, n = MENU[name].length, full = name === 'ShortCut' ? 8 : 4; return bg[4] - Math.max(0, full - n) * 26; }
     function menu(name, bx) { if (S.menu && S.menu.name === name) { S.menu = null; return; } var M = A.menu[name], bg = M.bg, h = menuH(name), x = Math.round(bx + 27 - bg[3] / 2), y = 36 - h;
