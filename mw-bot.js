@@ -34,7 +34,7 @@
   B.add = function (job) {
     if (!isLdr()) { G().sys('只有隊長可以加入電腦隊員'); return; }
     if (!Q().party) Q().create();
-    var p = Q().party; if (p.mem.length >= 6) { G().sys('隊伍已滿 6 人'); return; }
+    var p = Q().party; if (bots().length >= 6) { G().sys('電腦隊員最多 6 個'); return; }   // 電腦隊員不算在原著組隊 6 人上限裡，另外最多 6 個
     var g = Math.random() < 0.5 ? 'm' : 'f', J = MW.JOBS[job], n = bots().filter(function (b) { return b.job === job; }).length + 1;
     var P = G().pl, b = { id: 'bot:' + String(me()).slice(0, 6) + ':' + (++seq), n: '電腦' + J.n + n, job: job, g: g, look: randLook(g), x: P.x - 30 * (bots().length + 1), y: P.y, vx: 0, vy: 0, seg: null, rope: null, face: 1, anim: 'stand',
       hp: JOB[job].hp, hm: JOB[job].hp, mode: 'auto', cmd: null, ctrl: null, atkT: 0, act: null, actT: 0, inv: 0, cp: 0, pass: 0, need: 0, m: G().mapId, potT: 0, stuck: 0, goal: null };
@@ -237,7 +237,7 @@
     H += L.length ? L.map(function (x) { var o = x[2], c = o.ct; return '<div class="row"><div class="f">' + esc(x[1]) + '　<small>HP ' + (o.hp || 0) + '/' + (o.hm || 0) + '・' + (MODE[o.md] || '自主') + (c ? '・' + (c === me() ? '你在控制' : '有人在控制') : '') + '</small></div>' +
       '<button class="btn g" data-b="win" data-id="' + x[0] + '">指令</button><button class="btn' + (B.myCtrl === x[0] ? '' : ' g') + '" data-b="' + (B.myCtrl === x[0] ? 'rel' : 'take') + '" data-id="' + x[0] + '">' + (B.myCtrl === x[0] ? '交還' : '遠端控制') + '</button></div>'; }).join('') : '<div class="det">目前沒有電腦隊員</div>';
     H += allHtml();
-    if (isLdr()) H += '<div style="margin-top:4px"><small>加入電腦隊員（隊伍最多 6 人）：</small><br>' + ['sword', 'arcane', 'ranger', 'shade', 'brawler'].map(function (j) { return '<button class="btn g" data-b="add" data-id="' + j + '">' + MW.JOBS[j].n + '</button>'; }).join('') + '</div>';
+    if (isLdr()) H += '<div style="margin-top:4px"><small>加入電腦隊員（不算在隊伍 6 人上限裡，最多 6 個）：</small><br>' + ['sword', 'arcane', 'ranger', 'shade', 'brawler'].map(function (j) { return '<button class="btn g" data-b="add" data-id="' + j + '">' + MW.JOBS[j].n + '</button>'; }).join('') + '</div>';
     return H + '</div>';
   };
   function botWin() {

@@ -423,10 +423,10 @@
       var potSel = function (k) { return '<select data-c="pet" data-f="' + k + '.id">' + pots(k).map(function (id) { var c = 0; me.inv.use.forEach(function (x) { if (x.id === id) c += x.q; }); return '<option value="' + id + '"' + (C[k].id === id ? ' selected' : '') + '>' + MW.ITEMS[id].n + '（' + c + '）</option>'; }).join('') + '</select>'; };
       var thSel = function (k) { return '<select data-c="pet" data-f="' + k + '.th">' + [10, 20, 30, 40, 50, 60, 70, 80, 90].map(function (v) { return '<option value="' + v + '"' + (C[k].th === v ? ' selected' : '') + '>' + v + '%</option>'; }).join('') + '</select>'; };
       var onB = function (f, on) { return '<button class="btn ' + (on ? '' : 'g') + '" data-a="petTog" data-f="' + f + '">' + (on ? '開' : '關') + '</button>'; };
-      H = '<div class="row"><div class="f">種類</div>' + esc(MW.CASH && MW.CASH.isPet(C.type) ? MW.CASH.name(C.type.slice(3)) + '（原著寵物，可在「造型」換）' : (MW.PETS[C.type] || MW.PETS.fox).n) + '</div>' + (C.chosen ? '' : '<div class="det" style="margin:0 0 6px">這個角色建立時還沒有寵物可選，可以免費換一次：' + Object.keys(MW.PETS).map(function (k) { return '<button class="btn ' + (k === C.type ? '' : 'g') + '" data-a="petPick" data-k="' + k + '">' + MW.PETS[k].n + '</button>'; }).join('') + '</div>') +
+      H = '<div class="row"><div class="f">種類</div>' + esc(MW.CASH && MW.CASH.isPet(C.type) ? MW.CASH.name(C.type.slice(3)) + '（原著寵物，不會到期）' : (MW.PETS[C.type] || MW.PETS.fox).n) + '</div>' + 
         '<div class="row"><div class="f">名字</div><input class="t" id="petName" maxlength="8" value="' + esc(C.name) + '" style="width:110px"><button class="btn g" data-a="petName">改名</button></div>' +
         '<div class="row"><div class="f">自動撿取</div>' + onB('loot', C.loot) + '</div>' +
-        '<div class="row"><div class="f">撿取範圍</div><select data-c="pet" data-f="range">' + [[150, '近'], [300, '中'], [450, '遠'], [700, '很遠']].map(function (r) { return '<option value="' + r[0] + '"' + (C.range === r[0] ? ' selected' : '') + '>' + r[1] + '（' + r[0] + '）</option>'; }).join('') + '</select></div>' +
+        '<div class="row"><div class="f">撿取範圍</div>原著擴大撿取範圍的 3 倍（左右 825）</div>' +
         '<div class="row"><div class="f">自動 HP 藥水</div>' + onB('hp.on', C.hp.on) + '</div><div class="row"><div class="f">　HP 低於</div>' + thSel('hp') + potSel('hp') + '</div>' +
         '<div class="row"><div class="f">自動 MP 藥水</div>' + onB('mp.on', C.mp.on) + '</div><div class="row"><div class="f">　MP 低於</div>' + thSel('mp') + potSel('mp') + '</div>' +
         '<small style="opacity:.75">寵物會跑去撿範圍內你能撿的東西；藥水用完時不會自動購買。</small>';
@@ -594,10 +594,10 @@
     // 原著：雙手武器（14x）不能拿盾牌
     var two = function (x) { return x && Math.floor(+String(x.id).slice(1) / 100000) === 14; };
     var off2 = D.slot === 'shield' && two(me.eq.weapon) ? 'weapon' : (D.slot === 'weapon' && two(it) && me.eq.shield ? 'shield' : null);
-    if (off2) { if (me.inv.equip.length >= 48) { G.sys('背包滿了'); G.snd('fail'); return; } me.inv.equip.push(me.eq[off2]); me.eq[off2] = null; }
+    if (off2) { if (me.inv.equip.length >= 96) { G.sys('背包滿了'); G.snd('fail'); return; } me.inv.equip.push(me.eq[off2]); me.eq[off2] = null; }
     var old = me.eq[D.slot]; me.inv.equip.splice(idx, 1); me.eq[D.slot] = it; if (old) me.inv.equip.splice(idx, 0, old);
     // 原著：套服（長袍）佔上衣＋褲子，穿套服就脫褲子，穿褲子就脫套服
-    var off = D.set ? 'bottom' : (D.slot === 'bottom' && me.eq.top && (MW.ITEMS[me.eq.top.id] || {}).set ? 'top' : null); if (off && me.eq[off]) { if (me.inv.equip.length >= 48) { G.sys('背包滿了，無法換下' + (off === 'top' ? '套服' : '褲子')); } else { me.inv.equip.push(me.eq[off]); me.eq[off] = null; } }
+    var off = D.set ? 'bottom' : (D.slot === 'bottom' && me.eq.top && (MW.ITEMS[me.eq.top.id] || {}).set ? 'top' : null); if (off && me.eq[off]) { if (me.inv.equip.length >= 96) { G.sys('背包滿了，無法換下' + (off === 'top' ? '套服' : '褲子')); } else { me.inv.equip.push(me.eq[off]); me.eq[off] = null; } }
     UI.st.sel = null; G.snd('click'); G.sys('穿上「' + G.itemName(it) + '」');
   }
   G.sfx = lsGet('mw_sfx') === '0' ? 0 : 1;

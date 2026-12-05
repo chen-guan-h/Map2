@@ -25,7 +25,8 @@
     };
     function full(D) { G.sys('背包「' + MW.TABS.filter(function (t) { return t[0] === D.type; })[0][1] + '」已滿'); return false; }
     // ---------- 彈藥 ----------
-    function ammoIdx(k, n) { var me = G.me, L = me.inv.use; for (var i = 0; i < L.length; i++) { var D = MW.ITEMS[L[i].id]; if (D && D.ammo && D.ammo.k === k && L[i].q >= n && me.lv >= D.ammo.lv) return i; } return -1; }
+    function ammoIdx(k, n) { var me = G.me, L = me.inv.use, O = L.map(function (x, i) { return i; }).sort(function (a, b) { return (L[a].pos == null ? 999 : L[a].pos) - (L[b].pos == null ? 999 : L[b].pos) || a - b; });   /* 原著：用背包格子最前面的那一疊 */
+      for (var j = 0; j < O.length; j++) { var i = O[j], D = MW.ITEMS[L[i].id]; if (D && D.ammo && D.ammo.k === k && L[i].q >= n && me.lv >= D.ammo.lv) return i; } return -1; }
     function soulArrow() { return (G.me.buffs || []).some(function (b) { return (b.id === '3101004' || b.id === '3201004') && b.until > G.t; }); }
     var t0 = G.total; G.total = function (k) { var v = t0.apply(this, arguments); if (k === 'watk' && G._ammoPad) v += G._ammoPad; return v; };
     var a0 = G.attack; G.attack = function (skill) {

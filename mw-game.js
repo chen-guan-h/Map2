@@ -327,19 +327,21 @@
   // ---------- 寵物：跟著主人走、自動範圍撿取、自動吃藥 ----------
   G.pet = { x: 0, y: 0, vx: 0, vy: 0, seg: null, face: 1, anim: 'stand', t: 0, tgt: null, stuck: 0 };
   G.petPlace = function () { var Q = G.pet, P = G.pl; Q.x = P.x - P.face * 40; Q.y = P.y; Q.vx = Q.vy = 0; Q.seg = G.segAt(Q.x, Q.y, 3); if (!Q.seg) { var g = G.groundBelow(Q.x, Q.y - 2); if (g) { Q.y = g.y; Q.seg = g; } } Q.tgt = null; };
+  // 原著寵物撿取（擴大移動範圍＋擴大撿取範圍）：主人左右 275 以內、跟寵物同一層的東西；照使用者要求左右範圍 3 倍＝825
+  var PET_REACH = 275 * 3;
   function petUpdate(dt) {
     var me = G.me, C = me.pet, Q = G.pet, P = G.pl; Q.t += dt; if (!C || P.dead) return;
     G.petLootT = (G.petLootT || 0) - dt;
-    if (C.loot && G.petLootT <= 0) { G.petLootT = 0.25; var best = null, bd = 1e9; Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; if (!G.canPick(d)) return; var dist = Math.hypot(d.x - P.x, (d.y - P.y) * 1.3); if (dist <= C.range && dist < bd) { bd = dist; best = d; } }); Q.tgt = best ? best.id : null; }
+    if (C.loot && G.petLootT <= 0) { G.petLootT = 0.25; var best = null, bd = 1e9; Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; if (!G.canPick(d)) return; if (!(Math.abs(d.x - P.x) < PET_REACH && d.y > Q.y - 50 && d.y < Q.y + 10)) return; var dist = Math.abs(d.x - Q.x); if (dist < bd) { bd = dist; best = d; } }); Q.tgt = best ? best.id : null; }
     // 原著：主人爬繩子／梯子時，寵物也掛在同一條繩子上，跟在主人下面
     if (P.rope) { Q.tgt = null; Q.x = P.rope.x; Q.y = Math.min(P.rope.y1, P.y + 32); Q.vx = Q.vy = 0; Q.seg = null; Q.onRope = 1; Q.anim = 'hang'; Q.stuck = 0; }
     else {
     // 主人爬上平台：寵物跟著一起上去（原著寵物會跟著主人爬到同一層）
     if (Q.onRope) { Q.onRope = 0; if (P.seg) { Q.x = Math.max(P.seg.x0 + 2, Math.min(P.seg.x1 - 2, P.x - P.face * 20)); Q.y = P.seg.y; Q.seg = G.segAt(Q.x, Q.y, 3) || P.seg; Q.vx = Q.vy = 0; } else { var g0 = G.groundBelow(Q.x, Q.y - 2); if (g0 && Math.abs(g0.y - Q.y) < 8) { Q.y = g0.y; Q.seg = g0; } } }
     var tg = Q.tgt && G.drops[Q.tgt], tx = tg ? tg.x : P.x - P.face * 45, ty = tg ? tg.y : P.y;
-    if (tg && Math.abs(Q.x - tg.x) < 22 && Math.abs(Q.y - tg.y) < 30) { G.pickDrop(tg); Q.tgt = null; }
+    if (tg && tg.x >= Q.x - 25 && tg.x < Q.x + 25 && tg.y >= Q.y - 50 && tg.y < Q.y + 10) { G.pickDrop(tg); Q.tgt = null; }   // 原著：寵物左右 25、上 50、下 10 以內撿得到
     var dx = tx - Q.x, far = Math.hypot(dx, ty - Q.y);
-    if (far > 450 || Q.stuck > 2.5) { if (!tg && P.seg) tx = Math.max(P.seg.x0 + 2, Math.min(P.seg.x1 - 2, tx)); Q.x = tx; Q.y = ty; Q.vy = 0; Q.stuck = 0; Q.seg = G.segAt(Q.x, Q.y, 3); if (!Q.seg) { var g = G.groundBelow(Q.x, Q.y - 2); if (g) { Q.y = g.y; Q.seg = g; } } }
+    if ((!tg && far > 450) || Q.stuck > 2.5) { if (!tg && P.seg) tx = Math.max(P.seg.x0 + 2, Math.min(P.seg.x1 - 2, tx)); Q.x = tx; Q.y = ty; Q.vy = 0; Q.stuck = 0; Q.seg = G.segAt(Q.x, Q.y, 3); if (!Q.seg) { var g = G.groundBelow(Q.x, Q.y - 2); if (g) { Q.y = g.y; Q.seg = g; } } }
     var sp = tg ? 280 : Math.min(260, 110 + Math.abs(dx) * 1.2);
     if (Q.seg) {
       if (Math.abs(dx) > 8) { Q.vx = Math.sign(dx) * sp; Q.face = Math.sign(dx); } else Q.vx = 0;
@@ -351,7 +353,7 @@
     if (Q.seg) { if (Q.x < Q.seg.x0 || Q.x > Q.seg.x1) { var n = G.segAt(Q.x, Q.seg.y, 2); if (n) Q.seg = n; else { Q.seg = null; Q.vy = 0; } } else Q.y = Q.seg.y; }
     if (!Q.seg) { Q.vy = Math.min(MAXFALL, Q.vy + GRAV * dt); Q.y += Q.vy * dt; if (Q.vy > 0) { G.segs.forEach(function (s) { if (s === Q.drop) return; if (Q.x >= s.x0 && Q.x <= s.x1 && py <= s.y + 0.5 && Q.y >= s.y && (!Q.seg || s.y < Q.seg.y)) Q.seg = s; }); if (Q.seg) { Q.y = Q.seg.y; Q.vy = 0; } } if (Q.y > G.map.h + 200) { Q.stuck = 9; } }
     Q.anim = !Q.seg ? 'jump' : Math.abs(Q.vx) > 5 ? 'move' : (P.sit || P.prone ? 'sit' : 'stand');
-    if (Math.abs(dx) > 30 || Math.abs(ty - Q.y) > 40) Q.stuck += dt; else Q.stuck = 0;
+    if ((Math.abs(dx) > 30 || Math.abs(ty - Q.y) > 40) && !(Q.seg && Math.abs(Q.vx) > 5)) Q.stuck += dt; else Q.stuck = 0;
     }
     // 自動吃藥
     G.potT = (G.potT || 0) - dt;

@@ -60,32 +60,61 @@
     var TABN = MW.TABS.map(function (t) { return t[0]; });
     function mkInv() { var o = win('inv', A.item.bg); o.tab = UI.st.tab && TABN.indexOf(UI.st.tab) >= 0 ? UI.st.tab : 'use'; o.first = 0;
       o.btns.push(Btn(A.item.coin, 7, 266, function () { dropMeso(); }));
+      // 原著：每一頁先顯示「整理」（BtGather），整理過後換成「排序」（BtSort）；背包格子開到原著上限 96 格（24 列）
+      var I5 = window.MW_UI5 && window.MW_UI5.item; o.sortMode = {};
+      if (I5) { o.btns.push(Btn(I5.gather, 146, 12, function () { gatherInv(o.tab); o.sortMode[o.tab] = 1; }, function () { return !o.sortMode[o.tab]; }));
+        o.btns.push(Btn(I5.sort, 146, 12, function () { sortInv(o.tab); o.sortMode[o.tab] = 0; }, function () { return !!o.sortMode[o.tab]; })); }
       o.cell = function (k) { var i = k - o.first * 4; if (i < 0 || i >= 24) return null; return { x: 8 + 36 * (i % 4), y: 50 + 34 * Math.floor(i / 4) }; };
       o.slotAt = function (lx, ly) { for (var i = 0; i < 24; i++) { var k = o.first * 4 + i, cc = o.cell(k); if (lx >= cc.x && lx < cc.x + 32 && ly >= cc.y && ly < cc.y + 32) return k; } return -1; };
       o.list = function () { return G.me.inv[o.tab] || []; };
-      o.body = function (c) { var L = o.list(); o.tabs = tabStrip(c, { on: A.item.tabOn, off: A.item.tabOff }, 5, TABN.indexOf(o.tab), 170, 23);
-        o.first = Math.max(0, Math.min(o.first, 12 - 6));
-        for (var k = o.first * 4; k < o.first * 4 + 24; k++) { var it = L[k], cc = o.cell(k); if (!it || (WM.carry && WM.carry.from === o && WM.carry.i === k)) continue;
+      // 原著：背包是 96 個固定格子，可以留空格；k＝格子，at(k)＝那一格的道具在清單裡的位置
+      o.at = function (k) { var m = invSlots(o.tab); return k >= 0 && m[k] != null ? m[k] : -1; };
+      o.body = function (c) { var L = o.list(), M = invSlots(o.tab); o.tabs = tabStrip(c, { on: A.item.tabOn, off: A.item.tabOff }, 5, TABN.indexOf(o.tab), 170, 23);
+        o.first = Math.max(0, Math.min(o.first, 24 - 6));
+        for (var k = o.first * 4; k < o.first * 4 + 24; k++) { var it = M[k] != null ? L[M[k]] : null, cc = o.cell(k); if (!it || (WM.carry && WM.carry.from === o && WM.carry.it === it)) continue;
           var ic = icon(it); if (ic) { draw(c, A.item.shadow, cc.x, cc.y + 32); c.drawImage(ic, cc.x + Math.round((32 - ic.width) / 2), cc.y + 32 - ic.height); }
           if (o.tab !== 'equip' && (it.q || 1) >= 1 && !(o.tab === 'cash' && (it.q || 1) < 2)) count(c, it.q || 1, cc.x, cc.y + 20); }
-        if (o.tab === 'use') { var ak = ammoKind(); if (ak) for (var j = 0; j < L.length; j++) { var D = MW.ITEMS[L[j].id]; if (D && D.ammo && D.ammo.k === ak && L[j].q > 0 && G.me.lv >= D.ammo.lv) { var ac = o.cell(j); if (ac) drawAt(c, A.item.active, ac.x - 2, ac.y - 2); break; } } }
-        scrollbar(c, A.basic.vscr, 156, 51, 201, o.first, 12, 6);
+        if (o.tab === 'use') { var ak = ammoKind(); if (ak) { var cand = L.filter(function (x) { var D = MW.ITEMS[x.id]; return D && D.ammo && D.ammo.k === ak && x.q > 0 && G.me.lv >= D.ammo.lv; }).sort(function (x, y) { return x.pos - y.pos; })[0];
+          var ac = cand && o.cell(cand.pos); if (ac) drawAt(c, A.item.active, ac.x - 2, ac.y - 2); } }
+        scrollbar(c, A.basic.vscr, 156, 51, 201, o.first, 24, 6);
         text(c, G.me.meso.toLocaleString('en-US'), 135, 268, { align: 'right', size: 11 }); };
       o.down = function (lx, ly) { var t = tabAt(o.tabs, lx, ly); if (t >= 0) { o.tab = TABN[t]; o.first = 0; UI.st.tab = o.tab; G.snd('click'); return true; }
-        var s = scrollHit(lx, ly, 156, 51, 201, o.first, 12, 6); if (s !== null) { o.first = s; return true; } return false; };
-      o.grab = function (lx, ly) { var k = o.slotAt(lx, ly), it = k >= 0 && o.list()[k]; return it ? { kind: 'item', tab: o.tab, i: k, id: it.id, it: it, from: o } : null; };
-      o.dbl = function (lx, ly) { var k = o.slotAt(lx, ly), it = k >= 0 && o.list()[k]; if (!it) return; var D = MW.ITEMS[it.id];
-        if (o.tab === 'equip') { UI.st.tab = 'equip'; UI.st.sel = { tab: 'equip', i: k }; act('equip'); }
-        else if (o.tab === 'use' && !D.scroll && !D.ammo) UI.useItem(k);
+        var s = scrollHit(lx, ly, 156, 51, 201, o.first, 24, 6); if (s !== null) { o.first = s; return true; } return false; };
+      o.grab = function (lx, ly) { var k = o.slotAt(lx, ly), i = o.at(k), it = i >= 0 && o.list()[i]; return it ? { kind: 'item', tab: o.tab, i: i, k: k, id: it.id, it: it, from: o } : null; };
+      o.dbl = function (lx, ly) { var i = o.at(o.slotAt(lx, ly)), it = i >= 0 && o.list()[i]; if (!it) return; var D = MW.ITEMS[it.id];
+        if (o.tab === 'equip') equipAt(i);
+        else if (o.tab === 'use' && !D.scroll && !D.ammo) UI.useItem(i);
         else if (D.chair && MW.CHAIR) MW.CHAIR.use(it); };
-      o.drop = function (lx, ly, c) { var k = o.slotAt(lx, ly);
-        if (c.kind === 'eq') { if (o.tab !== 'equip') { o.tab = 'equip'; return; } act('unequip', { 'data-s': c.slot }); return; }
+      o.drop = function (lx, ly, c) { var k = o.slotAt(lx, ly), i = o.at(k);
+        if (c.kind === 'eq') { if (o.tab !== 'equip') { o.tab = 'equip'; return; } var e0 = G.me.eq[c.slot]; if (e0) e0.pos = k >= 0 && i < 0 ? k : undefined; act('unequip', { 'data-s': c.slot }); return; }
         if (c.kind !== 'item') return; var L = o.list();
-        if (c.tab === 'use' && MW.ITEMS[c.id].scroll && o.tab === 'equip' && k >= 0 && L[k]) { UI.st.scroll = c.i; act('doScroll', { 'data-w': 'inv', 'data-k': String(k) }); return; }
-        if (c.tab !== o.tab || k < 0 || k === c.i) return; var it = L.splice(c.i, 1)[0]; L.splice(Math.min(k, L.length), 0, it); UI.slotDirty = 1; };
-      o.tip = function (lx, ly) { var k = o.slotAt(lx, ly), it = k >= 0 && o.list()[k]; return it ? { item: it } : null; };
-      o.wheel = function (d) { o.first = Math.max(0, Math.min(6, o.first + d)); };
+        if (c.tab === 'use' && MW.ITEMS[c.id].scroll && o.tab === 'equip' && i >= 0) { UI.st.scroll = c.i; act('doScroll', { 'data-w': 'inv', 'data-k': String(i) }); return; }
+        if (c.tab !== o.tab || k < 0 || L[c.i] !== c.it) return; var it = c.it, other = i >= 0 ? L[i] : null; if (other === it) return;
+        if (!other) { it.pos = k; }
+        else { var D = MW.ITEMS[it.id], max = G.slotMax(D);
+          if (other.id === it.id && D.type !== 'equip' && !D.rech && other.q < max) { var a = Math.min(it.q || 1, max - other.q); other.q += a; it.q = (it.q || 1) - a; if (it.q <= 0) L.splice(L.indexOf(it), 1); }   /* 原著：疊到同樣的道具上會合成一疊 */
+          else { var p0 = it.pos; it.pos = k; other.pos = p0; } }
+        UI.slotDirty = 1; G.save(); };
+      o.tip = function (lx, ly) { var i = o.at(o.slotAt(lx, ly)), it = i >= 0 && o.list()[i]; return it ? { item: it } : null; };
+      o.wheel = function (d) { o.first = Math.max(0, Math.min(18, o.first + d)); };
       return o; }
+    // 格子：每件道具記住自己在第幾格（it.pos）；沒有格子或重複的（新拿到的），放進第一個空格
+    function invSlots(tab) { var L = G.me.inv[tab] || [], used = {}, m = {}, f = 0, nw = [];
+      L.forEach(function (it, i) { var p = it.pos; if (typeof p === 'number' && p >= 0 && p < 96 && !used[p]) { used[p] = 1; m[p] = i; } else nw.push(i); });
+      nw.forEach(function (i) { while (used[f]) f++; if (f >= 96) return; L[i].pos = f; used[f] = 1; m[f] = i; });
+      return m; }
+    MW.INVSLOTS = invSlots;
+    // 穿上裝備：換下來的那件放回原本那一格（原著），其他脫下的放第一個空格
+    function equipAt(i) { var L = G.me.inv.equip, it = L[i]; if (!it) return; invSlots('equip'); var p = it.pos, before = Object.keys(G.me.eq).map(function (k) { return G.me.eq[k]; }).filter(Boolean);
+      UI.st.tab = 'equip'; UI.st.sel = { tab: 'equip', i: i }; act('equip'); var back = before.filter(function (x) { return L.indexOf(x) >= 0; }); back.forEach(function (x, n) { if (n === 0 && L.indexOf(it) < 0) x.pos = p; else delete x.pos; }); }
+    // 原著：整理＝道具往前補滿空格；排序＝照道具編號排好、同樣的道具合成一疊，再補滿空格
+    var POTN = { potR: 2000000, potO: 2000001, potW: 2000002, potB: 2000003 };
+    function itemNum(id) { var D = MW.ITEMS[id] || {}; return POTN[id] || +D.o || +D.art || parseInt(String(id).replace(/^\D+/, ''), 10) || 0; }
+    function gatherInv(tab) { var L = G.me.inv[tab]; if (!L) return; invSlots(tab); L.slice().sort(function (a, b) { return a.pos - b.pos; }).forEach(function (it, n) { it.pos = n; }); UI.slotDirty = 1; G.snd('click'); G.save(); }
+    function sortInv(tab) { var L = G.me.inv[tab]; if (!L) return; invSlots(tab); var S = L.slice().sort(function (a, b) { return itemNum(a.id) - itemNum(b.id) || a.pos - b.pos; }), out = [];
+      S.forEach(function (it) { var D = MW.ITEMS[it.id], max = G.slotMax(D); if (D && D.type !== 'equip' && !D.rech) out.forEach(function (x) { if ((it.q || 1) > 0 && x.id === it.id && x.q < max) { var a = Math.min(it.q || 1, max - x.q); x.q += a; it.q = (it.q || 1) - a; } });
+        if ((it.q == null ? 1 : it.q) > 0) out.push(it); });
+      L.length = 0; out.forEach(function (x, n) { x.pos = n; L.push(x); }); UI.slotDirty = 1; G.snd('click'); G.save(); }
     // ==================== 裝備 ====================
     function mkEq() { var o = win('eq', A.equip.bg);
       o.slotAt = function (lx, ly) { var cc = Math.floor((lx - 5) / 33), r = Math.floor((ly - 35) / 33); for (var k in EQ_CELL) if (EQ_CELL[k][0] === cc && EQ_CELL[k][1] === r) return k; return null; };
@@ -95,10 +124,10 @@
         c.fillStyle = 'rgba(255,0,0,0.25)'; var two = me.eq.weapon && Math.floor(+String(me.eq.weapon.id).slice(1) / 100000) === 14;
         if (two && !me.eq.shield) c.fillRect(5 + 4 * 33, 35 + 3 * 33, 32, 32); if (me.eq.top && (MW.ITEMS[me.eq.top.id] || {}).set && !me.eq.bottom) c.fillRect(5 + 33, 35 + 4 * 33, 32, 32); };
       o.grab = function (lx, ly) { var k = o.slotAt(lx, ly), it = k && G.me.eq[k]; return it ? { kind: 'eq', slot: k, id: it.id, it: it, from: o } : null; };
-      o.dbl = function (lx, ly) { var k = o.slotAt(lx, ly); if (k && G.me.eq[k]) act('unequip', { 'data-s': k }); };
+      o.dbl = function (lx, ly) { var k = o.slotAt(lx, ly); if (k && G.me.eq[k]) { delete G.me.eq[k].pos; act('unequip', { 'data-s': k }); } };
       o.drop = function (lx, ly, c) { if (c.kind !== 'item') return; var k = o.slotAt(lx, ly), D = MW.ITEMS[c.id];
         if (c.tab === 'use' && D.scroll) { if (k && G.me.eq[k]) { UI.st.scroll = c.i; act('doScroll', { 'data-w': 'eq', 'data-k': k }); } return; }
-        if (c.tab === 'equip') { UI.st.tab = 'equip'; UI.st.sel = { tab: 'equip', i: c.i }; act('equip'); } };
+        if (c.tab === 'equip') equipAt(c.i); };
       o.tip = function (lx, ly) { var k = o.slotAt(lx, ly), it = k && G.me.eq[k]; return it ? { item: it } : null; };
       return o; }
     // ==================== 能力 ====================
@@ -236,7 +265,7 @@
     // ---------- 倉庫 ----------
     var TRUNK_PUT = 100, TRUNK_GET = 0;   // 原著倉庫：存放 100 楓幣、取出免費（伺服器預設值；Npc.wz 讀不到 trunkPut／trunkGet）
     function mkTrunk(npc) { var o = win('trunk', A5.trunk.bg); o.btns = []; o.npc = npc; o.tab = 'equip'; o.first = [0, 0]; o.sel = { side: -1, idx: -1 };
-      var me = G.me, st = me.store = me.store || { items: [], meso: 0 }; if (!st.slots) st.slots = Math.max(4, st.items.length);
+      var me = G.me, st = me.store = me.store || { items: [], meso: 0 }; st.slots = 48;   /* 倉庫格子直接開到原著上限 48 格 */
       var L = { rows: 5, y: 87, bar: 210, barY: 88, barH: 197 }, Rr = { rows: 4, y: 127, bar: 441, barY: 127, barH: 158 };
       o.mine = function () { return (me.inv[o.tab] || []).map(function (it, i) { return { it: it, i: i }; }).filter(function (r) { var D = MW.ITEMS[r.it.id]; return D && !D.quest && !D.untrade && o.tab !== 'cash'; }); };
       o.btns.push(Btn(A5.trunk.exit, 154, 15, function () { close('trunk'); }));
@@ -270,7 +299,7 @@
       o.take = function () { var it = o.sel.side === 0 ? st.items[o.sel.idx] : null; if (!it) return;
         dialog(TRUNK_GET > 0 ? '取出需要 ' + TRUNK_GET + ' 楓幣，確定要取出嗎？' : '確定要從倉庫取出道具嗎？', null, function (ok) { if (!ok) return; var k = st.items.indexOf(it); if (k < 0) return;
           if (me.meso < TRUNK_GET) { notice('楓幣不足。'); return; } if (!G.addItem(it)) { notice('請確認背包是否有空位。'); return; }
-          st.items.splice(k, 1); me.meso -= TRUNK_GET; o.sel = { side: -1, idx: -1 }; o.tab = invTab(MW.ITEMS[it.id] || {}); G.snd('click'); UI.slotDirty = 1; G.save(); }); };
+          delete it.pos; st.items.splice(k, 1); me.meso -= TRUNK_GET; o.sel = { side: -1, idx: -1 }; o.tab = invTab(MW.ITEMS[it.id] || {}); G.snd('click'); UI.slotDirty = 1; G.save(); }); };
       o.store = function () { var r = o.sel.side === 1 ? o.mine()[o.sel.idx] : null; if (!r) return; var it = r.it, D = MW.ITEMS[it.id], tab = o.tab;
         function go(n) { if (st.items.length >= st.slots) { notice('倉庫已滿。'); return; } if (me.meso < TRUNK_PUT) { notice('楓幣不足。'); return; } var Lv = me.inv[tab], k = Lv.indexOf(it); if (k < 0) return; n = Math.min(n, it.q || 1);
           var out = it; if (stackable(D) && (it.q || 1) > n) { out = {}; Object.keys(it).forEach(function (kk) { out[kk] = it[kk]; }); out.q = n; it.q -= n; } else Lv.splice(k, 1);
@@ -380,7 +409,7 @@
     function toField(x) { var P = G.pl, id = 'U' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), dr = { id: id, x: P.x, y: P.y, owner: null, t0: G.t, meso: x.meso, item: x.item, pop: 0 };
       G.drops[id] = dr; if (MW.NET && MW.NET.send) MW.NET.send('dr', { m: G.mapId, add: [{ id: id, x: dr.x, y: dr.y, owner: null, meso: dr.meso, item: dr.item }] }); G.snd('pick'); }
     function dropItem(c) { var L = G.me.inv[c.tab], it = L[c.i]; if (!it || it !== c.it) return; var D = MW.ITEMS[it.id], q = it.q || 1;
-      function go(n) { if (n <= 0) return; n = Math.min(n, it.q || 1); var out = { id: it.id }; Object.keys(it).forEach(function (k) { out[k] = it[k]; }); out.q = n;
+      function go(n) { if (n <= 0) return; n = Math.min(n, it.q || 1); var out = { id: it.id }; Object.keys(it).forEach(function (k) { out[k] = it[k]; }); out.q = n; delete out.pos;
         if ((it.q || 1) > n) it.q -= n; else L.splice(L.indexOf(it), 1); UI.slotDirty = 1; if (D.untrade || D.quest) { G.sys('「' + D.n + '」丟掉就消失了。'); return; } toField({ item: out }); }
       if (q > 1) dialog('要丟幾個？', { def: q }, function (ok, v) { if (ok) go(v); });
       else dialog((D.untrade || D.quest ? '這個道具丟掉就會消失。' : '') + '確定要丟掉「' + D.n + '」嗎？', null, function (ok) { if (ok) go(1); }); }
