@@ -171,7 +171,7 @@
     petName(c, name, x, y);
   }
   function petName(c, name, x, y) {
-    if (name) { c.font = '11px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; var w = c.measureText(name).width + 8; c.fillStyle = 'rgba(255,255,255,.8)'; c.fillRect(x - w / 2, y + 3, w, 14); c.fillStyle = '#7a3e00'; c.fillText(name, x, y + 14); }
+    if (name) nameTag(c, name, x, y + 2, '#fff');   // 原著：寵物名字跟角色一樣的深色名牌
   }
   // ---------- 一幀 ----------
   R.draw = function (dt) {
