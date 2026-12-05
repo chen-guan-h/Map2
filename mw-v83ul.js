@@ -109,5 +109,36 @@
     // 名稱輸入框（原著是 Basic 的輸入對話框）：用視窗管理的對話框加一個輸入欄
     function askName(msg, done) { X.dialog(msg, { def: '', text: 1 }, function (ok, v, s) { var nm = String(s || '').trim(); if (ok && nm) done(nm); }); }
     X.MAKE.userlist = mk;
+    // ==================== 角色資訊（原著 UIWindow.img/UserInfo 275×199）：在地圖上連點兩下別的玩家（或自己）打開 ====================
+    //   原著的選單：REQ.PARTY 邀請組隊；交易、道具清單、願望清單、家族、人氣、坐騎／寵物／圖鑑資訊這個遊戲沒有，按鈕灰掉
+    var UI5 = A5.uinfo, infoId = null;
+    function target() { if (infoId === 'self') { var me = G.me; return { self: 1, n: me.name, l: me.lv, jn: G.job().n, lk: MW.AV.withEquip(MW.AV.fix(me.look, me.g), me.eq), g: me.g, fame: me.fame || 0 }; }
+      var o = G.others[infoId]; return o ? { id: infoId, bot: /^bot:/.test(infoId), n: o.n, l: o.l, jn: /^bot:/.test(infoId) ? '電腦隊員' : jobN(o.j), lk: o.lk, g: o.g, fame: o.fame || 0 } : null; }
+    function mkInfo() { var o = X.win('uinfo', UI5.bg, 275, 199); o.btns = []; o.bg = null;
+      o.defX = function () { return 200; }; o.defY = function () { return 60; };
+      var no = function () { return false; };
+      o.btns.push(X.Btn(window.MW_UI4.basic.close, 275 - 17, 6, function () { MW.V83WIN.close('uinfo'); }));
+      o.btns.push(Btn(UI5.BtParty, 149, 23, function () { var t = target(); if (!t || t.self || t.bot) return; if (Q.party && Q.party.ldr !== meId()) { G.sys('只有隊長可以邀請'); return; } Q.invite(t.id); },
+        function () { var t = target(); return !!(t && !t.self && !t.bot && (!Q.party || Q.party.ldr === meId())); }));
+      o.btns.push(Btn(UI5.BtTrade, 149, 42, function () { }, no)); o.btns.push(Btn(UI5.BtItem, 208, 22, function () { }, no)); o.btns.push(Btn(UI5.BtWish, 208, 41, function () { }, no));
+      o.btns.push(Btn(UI5.BtFamily, 105, 23, function () { }, no)); o.btns.push(Btn(UI5.up, 237, 114, function () { }, no)); o.btns.push(Btn(UI5.down, 252, 114, function () { }, no));
+      o.btns.push(Btn(UI5.BtTamingShow, 5, 175, function () { }, no)); o.btns.push(Btn(UI5.BtPetShow, 93, 175, function () { }, no)); o.btns.push(Btn(UI5.BtCollectionShow, 145, 175, function () { }, no)); o.btns.push(Btn(UI5.BtExceptionShow, 199, 175, function () { }, no));
+      o.under = function (c) { drawAt(c, UI5.bg, 0, 0); };
+      o.body = function (c) { var t = target(); if (!t) { MW.V83WIN.close('uinfo'); return; } drawAt(c, UI5.heart, 12, 31);
+        text(c, t.n || '', 52, 144, { color: '#fff', align: 'center' }); text(c, String(t.l || ''), 160, 77, { color: '#000' }); text(c, t.jn || '', 160, 95, { color: '#000', size: 11 });
+        text(c, String(t.fame), 160, 113, { color: '#000' });
+        if (t.lk && MW.DOLL) { c.save(); c.beginPath(); c.rect(7, 26, 91, 118); c.clip(); c.translate(52, 133); c.scale(-1, 1); try { MW.DOLL.draw(c, { g: t.g, anim: 'stand', t: G.t, look: t.lk, behind: 1, blinkT: G.t % 4.3 }); } catch (e) { } c.restore(); } };
+      return o; }
+    X.MAKE.uinfo = mkInfo;
+    MW.V83INFO = function (id) { infoId = id; MW.V83WIN.close('uinfo'); UI.open('uinfo'); };
+    // 連點兩下地圖上的玩家（手機：點兩下）
+    var lastTap = { t: 0, id: null };
+    R.cv.addEventListener('pointerdown', function (e) { if (!G.map || document.getElementById('login')) return;
+      var wx = e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2, wy = e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2, hit = null;
+      function on(x, y) { return Math.abs(wx - x) < 22 && wy > y - 70 && wy < y + 5; }
+      Object.keys(G.others || {}).forEach(function (id) { var o = G.others[id]; if (o.m === G.mapId && o.x != null && on(o.x, o.y)) hit = id; });
+      if (!hit && G.pl && on(G.pl.x, G.pl.y)) hit = 'self';
+      var now = performance.now(); if (hit && lastTap.id === hit && now - lastTap.t < 450) { lastTap = { t: 0, id: null }; MW.V83INFO(hit); return; }
+      lastTap = { t: now, id: hit }; });
   }
 })();
