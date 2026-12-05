@@ -37,7 +37,18 @@
   function charLoad(k) { try { var s = JSON.parse(ls(k) || 'null'); return s && s.name ? s : null; } catch (e) { return null; } }
 
   MW.LOGIN = { run: run };
+  // 手機短暫關掉再打開（瀏覽器把分頁重新載入）：30 分鐘內直接回到遊戲，不用重登
+  var RES = 'mw_resume', RES_MS = 30 * 60 * 1000;
+  function keepResume() { if (!MW.LOGIN.key) return; try { localStorage.setItem(RES, JSON.stringify({ k: MW.LOGIN.key, acc: MW.LOGIN.acc, ch: MW.NET.ch, t: Date.now() })); } catch (e) { } }
+  function bindSave(k) { MW.G.save = function () { if (!MW.G.me) return; try { localStorage.setItem(k, JSON.stringify(MW.G.me)); MW.G.savedAt = Date.now(); } catch (e) { MW.G.saveErr = 1; } keepResume(); }; }   // 存到這個帳號的這個角色
+  document.addEventListener('visibilitychange', function () { if (document.hidden && MW.LOGIN.key && MW.G.me) MW.G.save(); });
+  window.addEventListener('pagehide', function () { if (MW.LOGIN.key && MW.G.me) MW.G.save(); });
+  function resume(opt) { var r = null; try { r = JSON.parse(localStorage.getItem(RES) || 'null'); } catch (e) { } if (!r || !r.k || Date.now() - (r.t || 0) > RES_MS) return false;
+    var me = charLoad(r.k); if (!me) return false; MW.LOGIN.key = r.k; MW.LOGIN.acc = r.acc; MW.NET.ch = r.ch || 1; bindSave(r.k);
+    var s = document.createElement('script'); s.src = 'mw-ms-snd.js?v=30'; document.head.appendChild(s); var tt = document.getElementById('title'); if (tt) tt.style.display = 'none';
+    if (MW.PRELOAD) { MW.PRELOAD.common(); MW.PRELOAD.forChar(me); } opt.start(me); return true; }
   function run(opt) {
+    if (resume(opt)) return;
     L = window.MW_LOGIN; var MS = MW.MSMAP;
     var s = document.createElement('script'); s.src = 'mw-ms-snd.js?v=30'; document.head.appendChild(s);   // 介面音效
     var sc = document.createElement('script'); sc.src = 'mw-map-login.js?v=42'; sc.onload = function () { begin(opt); if (MW.PRELOAD) MW.PRELOAD.common(); }; document.head.appendChild(sc);   // 登入畫面出來後，背景先下載進遊戲要用的資料
@@ -47,6 +58,8 @@
     var tt = document.getElementById('title'); if (tt) tt.style.display = 'none';
     var root = document.createElement('div'); root.id = 'login'; root.style.cssText = 'position:fixed;inset:0;background:#000;z-index:50;overflow:hidden;touch-action:none';
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;image-rendering:pixelated'; root.appendChild(cv); document.body.appendChild(root);
+    // 手機：登入畫面第一次點畫面就切成橫向全螢幕（瀏覽器規定要使用者點擊才能切）
+    root.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse' && !document.fullscreenElement && MW.UI && MW.UI.fullscreen) MW.UI.fullscreen(); }, true);
     var c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
     var S = { camY: 0, camT: 0, pan: null, step: 0, scr: null, dlg: [], mouse: { x: -1, y: -1 }, fields: [], acc: null, accId: '', ch: 0, clock: 0 };
     // ---------- 版面：800×600 等比例縮放、置中 ----------
@@ -220,7 +233,7 @@
       nameBoard(); }
     // ==================== 進遊戲 ====================
     function enter(k, me) { MW.LOGIN.key = k; MW.LOGIN.acc = S.acc; MW.NET.ch = S.ch + 1;
-      MW.G.save = function () { if (!MW.G.me) return; try { localStorage.setItem(MW.LOGIN.key, JSON.stringify(MW.G.me)); MW.G.savedAt = Date.now(); } catch (e) { MW.G.saveErr = 1; } };   // 存到這個帳號的這個角色
+      bindSave(k); keepResume();
       stopped = true; window.removeEventListener('resize', fit); root.remove(); opt.start(me); }
     // ---------- 輸入 ----------
     function pos(e) { return { x: (e.clientX - OX) / K, y: (e.clientY - OY) / K }; }

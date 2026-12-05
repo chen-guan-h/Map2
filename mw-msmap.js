@@ -157,6 +157,12 @@
     G.spawnMob = function () { var m = s0.apply(this, arguments); if (!m || !G.map || !G.map.ms) return m; var x0 = m.x0 - 15, x1 = m.x1 + 15, y = m.y, go = true;
       while (go) { go = false; G.segs.forEach(function (s) { if (Math.abs(s.y - y) <= 6) { if (s.x1 >= x0 - 2 && s.x0 < x0) { x0 = s.x0; go = true; } if (s.x0 <= x1 + 2 && s.x1 > x1) { x1 = s.x1; go = true; } } }); }
       m.x0 = x0 + 15; m.x1 = x1 - 15; return m; }; }, 50);
+  // 牆的正面（-1＝左、1＝右、0＝兩面都擋）：牆頂接著的地面在哪邊，正面就在另一邊；沒有的話看牆底接的地面（正面跟它同一邊）
+  function wallFront(D, w) { var C = D._wf || (D._wf = {}), key = w.join(','); if (C[key] != null) return C[key]; var x = w[0], top = Math.min(w[1], w[2]), bot = Math.max(w[1], w[2]);
+    function side(y) { for (var i = 0; i < D.fh.length; i++) { var f = D.fh[i]; if (f[0] === x && f[1] === y) return Math.sign(f[2] - x); if (f[2] === x && f[3] === y) return Math.sign(f[0] - x); } return 0; }
+    function up(y) { for (var g = 0; g < 50; g++) { var n = null; for (var i = 0; i < D.wall.length; i++) { var v = D.wall[i]; if (v[0] === x && Math.max(v[1], v[2]) === y) { n = Math.min(v[1], v[2]); break; } } if (n == null) return y; y = n; } return y; }   // 牆分好幾段：找到整面牆的頂、底
+    function dn(y) { for (var g = 0; g < 50; g++) { var n = null; for (var i = 0; i < D.wall.length; i++) { var v = D.wall[i]; if (v[0] === x && Math.min(v[1], v[2]) === y) { n = Math.max(v[1], v[2]); break; } } if (n == null) return y; y = n; } return y; }
+    var t = side(up(top)), b = side(dn(bot)); return (C[key] = t ? -t : b); }
   // 原著的牆：走路時不能穿過牆
   var hook2 = setInterval(function () { var G = MW.G; if (!G || !G.update) return; clearInterval(hook2); var u0 = G.update;
     G.update = function (dt) { var P = G.pl, ox = P.x; u0.apply(this, arguments); var M = G.map, D = M && M.ms && MS.data[M.ms]; if (!D || !P) return;
@@ -166,7 +172,7 @@
       if (P.rope || P.x === ox) return;
       for (var i = 0; i < D.wall.length; i++) { var w = D.wall[i], wx = w[0], top = Math.min(w[1], w[2]), bot = Math.max(w[1], w[2]); if ((ox - wx) * (P.x - wx) > 0) continue;
         // 原著：走在地上只會被「從腳下這層地面往上長」的牆擋住（牆底剛好接在這層地面）；在空中則看腳的位置在不在牆的高度範圍內
-        var hit = P.seg ? Math.abs(bot - P.y) <= 3 && top < P.y - 3 : P.y > top + 1 && P.y < bot - 1;
+        var hit = P.seg ? Math.abs(bot - P.y) <= 3 && top < P.y - 3 : P.y > top + 1 && P.y < bot - 1 && (function (f) { return !f || Math.sign(ox - wx) === f; })(wallFront(D, w));   // 原著：空中只會被牆的正面擋住，從背面（例如在土台下面往外跳）可以穿過
         if (hit && P.seg && P.seg.x0 < wx - 2 && P.seg.x1 > wx + 2) hit = false;
         if (hit) { P.x = wx - Math.sign(P.x - ox); P.vx = 0; break; } } }; }, 50);
   // ---------- 畫 ----------

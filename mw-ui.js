@@ -139,6 +139,8 @@
     // 切到別的程式、鎖螢幕、來電：所有按住的鍵、手機按鍵都當作放開（避免角色一直往同一邊走）
     function resetInput() { G.keys = {}; var t = G.touch || {}; ['l', 'r', 'u', 'd', 'j', 'atk', '_u'].forEach(function (k) { t[k] = false; }); G.touch = t; }
     UI.resetInput = resetInput;
+    // 手機：切到別的程式回來會離開全螢幕；再點一下畫面就自動回到橫向全螢幕
+    var fsT = 0; window.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' || !touchUI || document.fullscreenElement || Date.now() - fsT < 3000) return; fsT = Date.now(); UI.fullscreen(); }, true);
     window.addEventListener('blur', resetInput); document.addEventListener('visibilitychange', function () { if (document.hidden) resetInput(); }); window.addEventListener('pagehide', resetInput);
   }
   function anyMoveKey() { var k = G.keys; return k.ArrowLeft || k.ArrowRight; }
@@ -208,10 +210,13 @@
   UI.checkRotate = function () { var r = $('rotate'); if (!r) return; r.style.display = touchUI && innerHeight > innerWidth ? 'flex' : 'none'; };
   // ---------- NPC ----------
   function nearNpc() { var P = G.pl, best = null; ((G.map && G.map.npcs) || []).forEach(function (n) { if (Math.abs(n[1] - P.x) < 70 && Math.abs(n[2] - P.y) < 50) best = n; }); return best; }
+  UI.upTalk = function () { var n = nearNpc(); if (n && !nearPortalOrRope()) { UI.talk(n[0]); return true; } return false; };   // 手機方向鍵「上」：在 NPC 旁邊就對話（跟鍵盤上鍵一樣）
   function nearPortalOrRope() { var P = G.pl; return ((G.map && G.map.portals) || []).some(function (p) { return MW.PORTAL ? MW.PORTAL.near(p, P) : Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; }) || G.ropes.some(function (r) { return Math.abs(P.x - r.x) < 16 && P.y > r.y0 + 4 && P.y <= r.y1 + 6; }); }
   function canvasTap(e) {
     var R = MW.R, wx = e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2, wy = e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2;
-    (G.map.npcs || []).forEach(function (n) { var N = MW.NPCS[n[0]], art = A.npcs[N.art], h = N.look ? 80 : art.h * (art.scale || 0.5), w = N.look ? 44 : art.w * (art.scale || 0.5); if (Math.abs(wx - n[1]) < w / 2 + 10 && wy < n[2] + 20 && wy > n[2] - h) UI.talk(n[0]); });
+    var best = null, bd = 1e9; (G.map.npcs || []).forEach(function (n) { var N = MW.NPCS[n[0]], art = N && (N.look ? {} : A.npcs[N.art]); if (!art) return; var h = N.look ? 80 : art.h * (art.scale || 0.5), w = N.look ? 44 : art.w * (art.scale || 0.5), dx = Math.abs(wx - n[1]);
+      if (dx < w / 2 + 16 && wy < n[2] + 26 && wy > n[2] - h - 12 && dx < bd) { bd = dx; best = n; } });   // 手指點：範圍放寬（含名牌），只找最近的一位
+    if (best) UI.talk(best[0]);
   }
   // ---------- 依道具 id 使用（快捷欄、寵物自動吃藥共用） ----------
   UI.useItemId = function (id, silent) { var i = G.me.inv.use.findIndex(function (x) { return x.id === id; }); if (i < 0) { if (!silent) G.sys('「' + (MW.ITEMS[id] || { n: id }).n + '」用完了'); return false; } var D = MW.ITEMS[id]; if (D.scroll) return false; UI.useItem(i); return true; };

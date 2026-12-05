@@ -183,6 +183,7 @@
     var holds = {};
     function isHeld(arr, i) { for (var k in holds) if (holds[k].arr === arr && holds[k].i === i) return true; return false; }
     function pressSlot(pid, ref) { var sl = ref.arr[ref.i]; if (!sl) return; holds[pid] = { arr: ref.arr, i: ref.i, sl: sl, t0: Date.now() };
+      if (sl.id === 'act:up' && UI.upTalk && UI.upTalk()) return;   // 在 NPC 旁邊按上：對話
       if (HOLD[sl.id]) G.touch[HOLD[sl.id]] = true; else if (sl.t !== 'skill') UI.useItemId(sl.id); }
     function releaseSlot(pid) { var h = holds[pid]; if (!h) return; delete holds[pid]; var k = HOLD[h.sl.id]; if (!k) return;
       var still = Object.keys(holds).some(function (p) { return HOLD[holds[p].sl.id] === k; }); if (!still) setTimeout(function () { if (!Object.keys(holds).some(function (p) { return HOLD[holds[p].sl.id] === k; })) G.touch[k] = false; }, Math.max(0, 80 - (Date.now() - h.t0))); }   // 至少按住幾個畫面，快速點一下也有效

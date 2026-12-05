@@ -134,7 +134,7 @@
     P.prone = onG && I.d && !dir && !I.j && !P.act;   // 原著：按住下又按左右是走路，不是趴下
     if (dir && !P.act) P.face = dir;
     if (onG) {
-      if (P.act && P.act.root) P.vx = 0; else { var tv = P.prone ? 0 : dir * WALK * sk, ac = (tv === 0 ? 800 : 1400) * dt; P.vx += Math.max(-ac, Math.min(ac, tv - P.vx)); }   // 原著：走路加速 1400、放開煞車 800
+      if (P.act) P.vx = 0; else {   /* 原著：地上攻擊、施法時站住（空中攻擊落地也立刻停下） */ var tv = P.prone ? 0 : dir * WALK * sk, ac = (tv === 0 ? 800 : 1400) * dt; P.vx += Math.max(-ac, Math.min(ac, tv - P.vx)); }   // 原著：走路加速 1400、放開煞車 800
       if (dir) P.sit = false;
       // 原著：按住跳躍鍵會一直跳（每次落地再跳）；下跳要每次重新按
       if (I.j && (!P.jHeld || !I.d) && !(P.act && P.act.root) && !P.knock) {
@@ -328,7 +328,7 @@
     // 掉寶（擁有者＝傷害最高的人，15 秒內只有他能撿）
     var T = MW.DROPS[m.type]; if (!T) { setTimeout(function () { delete G.mobs[m.id]; }, G.mobDieMs ? G.mobDieMs(m) + 50 : 700); return; }
     var items = [], R = G.rates;
-    if (Math.random() * 100 < (T.mesoP || 80)) items.push({ meso: Math.round((T.meso[0] + Math.random() * (T.meso[1] - T.meso[0])) * R.meso) });
+    if (Math.random() * 100 < (T.mesoP || 80)) { var mv = Math.round((T.meso[0] + Math.random() * (T.meso[1] - T.meso[0])) * R.meso); if (mv > 0) items.push({ meso: mv }); }   // 0 楓幣不掉（以前會掉出空的東西，畫面就畫不出來）
     T.items.forEach(function (d) { if (Math.random() * 100 < d[1] * R.drop) { var it = G.mkItem(d[0], true); if (MW.ITEMS[d[0]].type !== 'equip') it.q = d[2] + Math.floor(Math.random() * (d[3] - d[2] + 1)); items.push({ item: it }); } });
     var adds = items.map(function (x, i) { var id = 'd' + (NET.me || 'x').slice(0, 4) + (++mobSeq); var d1 = i + 1, dr = { id: id, x: Math.round(m.x) + (d1 % 2 === 0 ? Math.floor(25 * (d1 + 1) / 2) : -25 * Math.floor(d1 / 2)), y: m.y, fx: Math.round(m.x), fy: Math.round(m.y), owner: top, t0: G.t, meso: x.meso, item: x.item, pop: 0 }; /* 原著：掉落位置左右交錯、每個 25 */ G.drops[id] = dr; return dr; });
     if (adds.length) NET.send('dr', { m: G.mapId, add: adds.map(function (d) { return { id: d.id, x: d.x, y: d.y, fx: d.fx, fy: d.fy, owner: d.owner, meso: d.meso, item: d.item }; }) });
@@ -456,7 +456,7 @@
       G.lastRemoteMs = G.t;
     });
     NET.on('me', function (d) { if (d.m !== G.mapId) return; (d.die || []).forEach(function (id) { var m = G.mobs[id]; if (m) { m.dead = true; G.fxAdd('poof', m.x, m.y, 1, 0); setTimeout(function () { delete G.mobs[id]; }, G.mobDieMs ? G.mobDieMs(m) + 50 : 700); } }); });
-    NET.on('dr', function (d) { if (d.m !== G.mapId) return; (d.add || []).forEach(function (x) { if (!G.drops[x.id]) { x.t0 = G.t; x.pop = 0; G.drops[x.id] = x; } }); (d.rm || []).forEach(function (id) { if (G.drops[id]) G.dropGone(G.drops[id], d.by || null); delete G.drops[id]; }); });
+    NET.on('dr', function (d) { if (d.m !== G.mapId) return; (d.add || []).forEach(function (x) { if (!x || (!x.item && !(x.meso > 0))) return; if (!G.drops[x.id]) { x.t0 = G.t; x.pop = 0; G.drops[x.id] = x; } }); (d.rm || []).forEach(function (id) { if (G.drops[id]) G.dropGone(G.drops[id], d.by || null); delete G.drops[id]; }); });
     NET.on('pk', function (d, from) { if (d.m !== G.mapId || !G.auth) return; var dr = G.drops[d.id]; if (!dr) return; if (dr.owner && dr.owner !== from && G.t - dr.t0 < 15 && (G.others[dr.owner] || dr.owner === NET.me)) return;
       G.dropGone(dr, from); delete G.drops[d.id]; NET.send('dr', { m: G.mapId, rm: [d.id], by: from }); NET.send('pg', { d: dr }, from); });
     NET.on('pg', function (d) { G.gotDrop(d.d); });
