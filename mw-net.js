@@ -45,7 +45,8 @@
   var ACTS = ['hi', 'st', 'mh', 'ms', 'me', 'dr', 'pk', 'pg', 'xp', 'ch', 'gm', 'fx', 'lv', 'tr', 'pt', 'pq'];
   N.on = function (name, cb) { N.handlers[name] = cb; };
   N.send = function (name, data, to) { var a = N.acts[name]; if (a && N.room) try { a[0](data, to); } catch (e) { } };
-  N.join = function (no) { join(no); };   // 遊戲中換頻道
+  // 遊戲中換頻道（原著：頻道人數已滿就換不過去，留在原本的頻道）
+  N.join = function (no) { if (no === N.roomNo && N.room) return; N.back = N.roomNo; N.manual = Date.now(); N.joinTs = Date.now() + Math.random(); join(no); };
   function join(no) {
     if (N.room) { try { N.room.leave(); } catch (e) { } }
     N.peers = {}; N.roomNo = no; var id = 'mw-' + String(no).padStart(4, '0');
@@ -65,7 +66,10 @@
     var L = Object.keys(N.peers).map(function (k) { return N.peers[k]; }).filter(function (p) { return p.joinTs != null; });
     if (L.length + 1 <= MAX) return;
     var all = L.map(function (p) { return p.joinTs; }).concat([N.joinTs]).sort(function (a, b) { return a - b; });
-    if (all.indexOf(N.joinTs) >= MAX) { MW.G && MW.G.sys && MW.G.sys('房間 ' + String(N.roomNo).padStart(4, '0') + ' 已滿 6 人，移到下一間'); N.joinTs = Date.now() + Math.random(); join(N.roomNo + 1); }
+    if (all.indexOf(N.joinTs) < MAX) return;
+    var G = MW.G, full = N.roomNo;
+    if (N.manual && Date.now() - N.manual < 15000 && N.back) { N.manual = 0; G && G.sys && G.sys('頻道 ' + full + ' 人數已滿，無法移動。'); N.joinTs = Date.now() + Math.random(); var b = N.back; N.back = null; N.ch = b; join(b); N.handlers.chan && N.handlers.chan(b, true); return; }
+    G && G.sys && G.sys('頻道 ' + full + ' 人數已滿，移到頻道 ' + (full + 1)); N.joinTs = Date.now() + Math.random(); N.ch = full + 1; join(full + 1); N.handlers.chan && N.handlers.chan(full + 1, false);
   };
   N.start = function () {
     N.mode = /[?&]net=local/.test(location.search) ? 'local' : 'p2p';

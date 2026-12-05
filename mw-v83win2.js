@@ -96,7 +96,7 @@
       var rows = Math.ceil(CH_N / 6); o.tiles = Math.max(2, Math.ceil((65 + rows * 22 - 2 - 67) / 10)); o.h = 67 + o.tiles * 10 + 36; o.bg = null;
       o.defX = function () { return (BS.W - 436) / 2; }; o.defY = function () { return Math.max(0, (BS.H - 71 - o.h) / 2); };
       var by = o.h - 36 + 9; o.btns.push(Btn(A5.chan.cancel, 436 - 16 - 47, by, function () { closeW('chan'); })); o.btns.push(Btn(A5.chan.change, 436 - 16 - 47 - 6 - 91, by, function () { go(); }));
-      function go() { var n = o.pick + 1; closeW('chan'); if (n === (MW.NET.ch || 1)) return; MW.NET.ch = n; try { if (MW.NET.join && MW.NET.room) MW.NET.join(n); } catch (e) { console.warn(e); } G.others = {}; G.sys('換到頻道 ' + n, 'exp'); try { if (MW.LOGIN && MW.LOGIN.acc) localStorage.setItem('mw_lastch', String(n)); } catch (e) { } }
+      function go() { var n = o.pick + 1; closeW('chan'); if (n === (MW.NET.ch || 1)) return; MW.NET.ch = n; try { if (MW.NET.join && MW.NET.room) MW.NET.join(n); } catch (e) { console.warn(e); } G.others = {}; G.sys('換到頻道 ' + n, 'exp'); MW.CHAN_RELOAD && MW.CHAN_RELOAD(); try { if (MW.LOGIN && MW.LOGIN.acc) localStorage.setItem('mw_lastch', String(n)); } catch (e) { } }
       o.cellAt = function (lx, ly) { var cc = Math.floor((lx - 6) / 71), r = Math.floor((ly - 65) / 22); if (cc < 0 || cc >= 6 || r < 0 || (lx - 6) % 71 >= 68 || (ly - 65) % 22 >= 20) return -1; var i = r * 6 + cc; return i < CH_N ? i : -1; };
       o.under = function (c) { drawAt(c, A5.chan.t, 0, 0); for (var i = 0; i < o.tiles; i++) drawAt(c, A5.chan.c, 0, 67 + i * 10); drawAt(c, A5.chan.s, 0, o.h - 36); drawAt(c, A5.chan.world0, 13, 30); };
       o.body = function (c) { var cur = (MW.NET.ch || 1) - 1; for (var i = 0; i < CH_N; i++) { var x = 6 + (i % 6) * 71, y = 65 + Math.floor(i / 6) * 22;
@@ -158,6 +158,9 @@
         text(c, '按下確定就會復活。', 84, 36, { color: '#fff', bold: true }); text(c, '復活後會被送到附近安全的村莊。', 84, 56, { color: '#fff' });
         d.btns.forEach(function (b) { X.draw(c, b.art.normal, b.x, b.y); }); c.restore(); };
       MW.V83WIN.WM.dlg = d; };
+    // 原著：換頻道等於重新進入同一張地圖（怪物、掉落物換成新頻道的）
+    MW.CHAN_RELOAD = function () { if (!G.mapId || G.pl.dead) return; var P = G.pl, x = P.x, y = P.y, f = P.face; G.enterMap(G.mapId); setTimeout(function () { P.x = x; P.y = y - 2; P.face = f; P.vx = P.vy = 0; P.seg = null; }, 0); };
+    var ch0 = MW.NET.handlers.chan; MW.NET.on('chan', function (n, back) { G.others = {}; MW.CHAN_RELOAD(); try { localStorage.setItem('mw_lastch', String(n)); } catch (e) { } if (ch0) ch0(n, back); });
     X.MAKE.chan = mkChan; X.MAKE.gameopt = mkGame; X.MAKE.sysopt = mkSys;
   }
 })();

@@ -119,11 +119,11 @@
   }
   // ---------- 撿通行券 ----------
   function pick(b) {
-    var g = G(); Object.keys(g.drops).forEach(function (k) { var d = g.drops[k]; if (!d.item || d.item.id !== 'pqCoupon' || d.pending || (d.pop || 0) < 0.6) return;
+    var g = G(); Object.keys(g.drops).forEach(function (k) { var d = g.drops[k]; if (!d.item || d.item.id !== 'o4001007' || d.pending || (d.pop || 0) < 0.6) return;
       if (Math.abs(d.x - b.x) > 40 || Math.abs(d.y - b.y) > 40) return; if (d.owner && d.owner !== b.id && g.t - d.t0 < 15 && (g.others[d.owner] || d.owner === me())) return;
       if (g.auth) { delete g.drops[k]; NET().send('dr', { m: g.mapId, rm: [k], by: b.id }); got(b, d); } else { d.pending = g.t; NET().send('pk', { m: g.mapId, id: k, b: b.id }); setTimeout(function () { if (g.drops[k]) g.drops[k].pending = 0; }, 1500); } });
   }
-  function got(b, d) { if (d.item && d.item.id === 'pqCoupon') b.cp += d.item.q || 1; }
+  function got(b, d) { if (d.item && d.item.id === 'o4001007') b.cp += d.item.q || 1; }
   // ---------- 自主判斷 ----------
   function mobsHere() { var g = G(); return Object.keys(g.mobs).map(function (k) { return g.mobs[k]; }).filter(function (m) { return !m.dead; }); }
   // 走到目標：同一層用走的；目標在上面就跳或爬繩子；在下面就下跳；太久走不到就瞬移過去（原著沒有，避免卡住）
@@ -179,7 +179,7 @@
       if (!b.need) { var QS = Q().QS || [[0, 6]]; b.need = QS[Math.floor(Math.random() * QS.length)][1]; }
       if (b.cp >= b.need) { b.cp = 0; b.pass = 1; g.sys(b.n + ' 答對問題，拿到通行證', 'exp'); return {}; }
       // 地上有沒人要的通行券：先去撿（同一層、近的優先；被別的電腦隊員鎖定的不搶）
-      var dr = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && d.item.id === 'pqCoupon' && !d.pending && (!d.owner || d.owner === b.id || g.t - d.t0 > 15) && !bots().some(function (x) { return x !== b && x.dr === d.id; }); })
+      var dr = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && d.item.id === 'o4001007' && !d.pending && (!d.owner || d.owner === b.id || g.t - d.t0 > 15) && !bots().some(function (x) { return x !== b && x.dr === d.id; }); })
         .sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
       b.dr = dr ? dr.id : null;
       if (dr) { if (b.drG !== dr.id) { b.drG = dr.id; b.stuck = 0; } return goTo(b, { x: dr.x, y: dr.y, tol: 14 }, dt) || {}; }

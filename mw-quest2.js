@@ -13,7 +13,7 @@
   window.MW_Q_ADD = function (o) { var k; for (k in o.q || {}) QD.q[k] = o.q[k]; for (k in o.it || {}) QD.it[k] = o.it[k]; for (k in o.dl || {}) QD.dl[k] = o.dl[k]; regItems(); };
   window.MW_NPCSCR_ADD = function (o) { for (var k in o) QD.scr[k] = o[k]; };
   window.MW_QSCR_ADD = function (o) { for (var k in o) QD.qs[k] = o[k]; };
-  var POT = { 2000000: 'potR', 2000001: 'potO', 2000002: 'potW', 2000003: 'potB', 2040704: 'scJ60', 2040705: 'scJ10', 2040707: 'scS60', 2040708: 'scS10' };
+  var POT = { 2000000: 'potR', 2000001: 'potO', 2000002: 'potW', 2000003: 'potB' };   // 鞋子卷軸改用原著道具本身
   function itemKey(id) { id = +id; if (POT[id] && MW.ITEMS[POT[id]]) return POT[id]; var c = ['o' + id, 'e' + id, 'c' + id]; for (var i = 0; i < c.length; i++) if (MW.ITEMS[c[i]]) return c[i]; return null; }
   QD.itemKey = itemKey;
   // 遊戲裡沒有的原著道具（任務道具、其他、消耗）：名稱、圖示、說明照原著（Item.wz）

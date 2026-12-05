@@ -37,9 +37,26 @@
     else MW.MOBS[k].n = x[0];
     MW.MOBACC[id] = [x[7], x[8]]; });
   // 新加的原著怪物：掉寶照原著（遊戲裡有的道具才掉；倍率在遊戲設定裡另外乘）
-  function mkDrops() { Object.keys(W.drops || {}).forEach(function (id) { var k = mobKey(+id); if (MW.DROPS[k]) return; var T = { meso: [0, 0], mesoP: 0, items: [] };
-    W.drops[id].forEach(function (d) { if (d[3]) return; if (d[0] === 0) { T.meso = [d[1], d[2]]; T.mesoP = d[4] / 10000; return; } var ik = itemKey(d[0]); if (ik) T.items.push([ik, d[4] / 10000, d[1], d[2]]); });
-    MW.DROPS[k] = T; }); }
+  // 掉寶全部照原著（HeavenMS v83 掉寶資料）：每隻怪的楓幣與道具、機率；任務道具由任務模組在接了任務時才掉（mw-quest2.js）
+  //   怪物卡（怪物圖鑑用）不掉：怪物圖鑑這個系統不做；倍率在遊戲設定裡另外乘
+  //   任務道具但遊戲裡沒有用到它的任務（原著資料裡沒標任務編號）：不掉
+  var DROPOK = 0, NOUSE = { 4001358: 1, 4001359: 1, 4001345: 1, 4032130: 1, 4001342: 1, 4001360: 1, 4031405: 1, 4001077: 1 };
+  function mkDrops() { if (DROPOK) return; DROPOK = 1; Object.keys(W.drops || {}).forEach(function (id) { var T = { meso: [0, 0], mesoP: 0, items: [] };
+    W.drops[id].forEach(function (d) { if (d[3]) return; if (d[0] === 0) { T.meso = [d[1], d[2]]; T.mesoP = d[4] / 10000; return; } if (Math.floor(d[0] / 10000) === 238 || NOUSE[d[0]]) return; var ik = itemKey(d[0]); if (ik) T.items.push([ik, d[4] / 10000, d[1], d[2]]); });
+    MW.DROPS[mobKey(+id)] = T; if (PQK[id] && PQK[id] !== mobKey(+id)) MW.DROPS[PQK[id]] = T; }); }
+  // 原著的武器卷軸：依武器種類（rate 100／60／10、dark70／dark30）
+  var WSC = { 130: 20430, 131: 20431, 132: 20432, 133: 20433, 137: 20437, 138: 20438, 140: 20440, 141: 20441, 142: 20442, 143: 20443, 144: 20444, 145: 20445, 146: 20446, 147: 20447, 148: 20448, 149: 20449 };
+  MW.WSCROLL = function (wid, rate) { var m = /(\d{7})$/.exec(wid || ''), c = m ? Math.floor(+m[1] / 10000) : 130; if (!WSC[c]) c = 130; var k2 = c >= 148;
+    var n = { 100: 0, 60: 1, 10: 2, d70: k2 ? 3 : 4, d30: k2 ? 4 : 5 }[rate]; return 'c' + (WSC[c] * 100 + (n || 0)); };
+  // 舊存檔裡的自創道具換成原著道具（自創的四種素材沒有對應的原著道具：照商店價格換成楓幣）
+  var OLDIT = { scJ60: 'c2040704', scJ10: 'c2040705', scS60: 'c2040707', scS10: 'c2040708', scH60: 'c2040001', scWhite: 'c2049000', scChaos: 'c2049100', pqCoupon: 'o4001007', pqPass: 'o4001008' },
+    OLDW = { scW100: 100, scW60: 60, scW10: 10, scD30: 'd30' }, OLDX = { goo: 1, frogLeg: 1, fur: 1, crown: 1 };
+  MW.MIGRATE_ITEMS = function (me) { if (!me || me.mig56) return; var wid = me.eq && me.eq.weapon && me.eq.weapon.id, back = 0;
+    function to(id) { return OLDIT[id] || (OLDW[id] ? MW.WSCROLL(wid, OLDW[id]) : null); }
+    function fix(L) { if (!L) return L; return L.filter(function (it) { if (!it) return true; if (OLDX[it.id]) { back += ((MW.ITEMS[it.id] || {}).price || 0) * (it.q || 1); return false; } var n = to(it.id); if (n && MW.ITEMS[n]) it.id = n; return true; }); }
+    Object.keys(me.inv || {}).forEach(function (t) { me.inv[t] = fix(me.inv[t]); }); if (me.store && Array.isArray(me.store.items)) me.store.items = fix(me.store.items);
+    (me.quick || []).forEach(function (q) { if (q && q.id && to(q.id)) q.id = to(q.id); });
+    if (back) me.meso = (me.meso || 0) + back; me.mig56 = 1; };
   window.MW_MOB_ADD = function (art, O) { window.MWA.mobs[art] = O; var G = MW.G; O._p = Promise.all(Object.keys(O.anims).map(function (a) { return new Promise(function (r) { var im = new Image(); im.onload = im.onerror = function () { r(); }; im.src = O.anims[a].img;
     if (G && G.img) ((G.img.mob = G.img.mob || {})[art] = G.img.mob[art] || {})[a] = im; }); })); };
   // ---------- 下載 ----------
@@ -103,7 +120,7 @@
     M.npcs = L.npcs.filter(function (n) { return !n[4] && W.npcs[n[0]] && window.MWA.npcs['n' + n[0]]; }).map(function (n) { return ['o' + n[0], n[1], n[2], n[3]]; });
   }
   // ---------- 進地圖 ----------
-  var hook = setInterval(function () { var G = MW.G; if (!G || !G.enterMap || !MW.UI) return; clearInterval(hook); var e0 = G.enterMap; mkDrops();
+  var hook = setInterval(function () { var G = MW.G; if (!G || !G.enterMap || !MW.UI) return; clearInterval(hook); var e0 = G.enterMap;
     // 自製任務拿掉（NPC 已經不存在的任務）
     var Q = MW.QUEST; if (Q && Q.LIST) Object.keys(Q.LIST).forEach(function (k) { var q = Q.LIST[k]; if (q.npc && !MW.NPCS[q.npc]) delete Q.LIST[k]; });
     function put(xy) { var P = G.pl; P.x = xy[0]; P.y = xy[1] - 2; P.vx = 0; P.vy = 0; P.seg = null; P.rope = null; G.cam.x = P.x; G.cam.y = P.y - 60; }
@@ -115,7 +132,7 @@
     function real(id) { id = String(id);
       if (id === 'town' || id === 'field1') return /^pq/.test(G.mapId || '') ? '103000000' : (G.me && G.me.lv >= 10 && (!G.mapId || id === 'field1' || !MW.MAPS[G.mapId]) ? '104000000' : '10000');   // 新角色從原著蘑菇村開始；舊存檔在晨光村的角色到維多利亞港
       return AL[id] || id; }
-    G.enterMap = function (id, portal) { if (/^__sc:/.test(String(id))) { MW.PSCR_RUN && MW.PSCR_RUN(String(id).slice(5), portal); return; } id = real(id); var M = MW.MAPS[id]; if (!M) return; if (M.ms && !(MS.data[M.ms] && MS.data[M.ms]._ok)) { /* 原著沒有載入提示：畫面黑著等（mw-portal.js） */ MS.load(M.ms).then(function () { if (MS.data[M.ms]) go(id, portal); }); return; } return go(id, portal); };
+    G.enterMap = function (id, portal) { mkDrops(); if (G.me) MW.MIGRATE_ITEMS(G.me); if (/^__sc:/.test(String(id))) { MW.PSCR_RUN && MW.PSCR_RUN(String(id).slice(5), portal); return; } id = real(id); var M = MW.MAPS[id]; if (!M) return; if (M.ms && !(MS.data[M.ms] && MS.data[M.ms]._ok)) { /* 原著沒有載入提示：畫面黑著等（mw-portal.js） */ MS.load(M.ms).then(function () { if (MS.data[M.ms]) go(id, portal); }); return; } return go(id, portal); };
     // 原著：死亡後回到該地圖的 returnMap
     G.revive = function () { var me = G.me, M = G.map; me.hp = Math.round(G.hpMax() * 0.5); me.mp = Math.round(G.mpMax() * 0.5); G.pl.dead = false; G.pl.inv = 2; G.enterMap((M && M.ret) || (/^pq/.test(G.mapId) ? '103000000' : G.mapId)); };
   }, 50);

@@ -10,8 +10,6 @@
   function G() { return MW.G; } function NET() { return MW.NET; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // ---------- 道具（組隊任務用） ----------
-  MW.ITEMS.pqCoupon = { n: '通行券', type: 'etc', price: 0, d: '嫩葉組隊任務第 1 關用，離開任務時會收回' };
-  MW.ITEMS.pqPass = { n: '通行證', type: 'etc', price: 0, d: '答對嚮導的問題得到，交給隊長過關' };
   // ---------- 任務資料 ----------
   // need: lv、pre（前置任務）；goal: kill {怪物: 數量}、item {道具: 數量}、visit [地圖]；rew: exp、meso、items [[道具, 數量]]
   Q.LIST = {
@@ -179,10 +177,10 @@
   MW.MOBS.pqNecki = { n: '小青蛇', id: 9300000, lv: 21, hp: 320, exp: 240, atk: 100, def: 60, speed: 110, ai: 'walk', art: 'ms_necki', resp: 99999 };
   MW.MOBS.pqEye = { n: '詛咒之眼', id: 9300002, lv: 35, hp: 2000, exp: 280, atk: 120, def: 90, speed: 85, ai: 'walk', art: 'ms_curseeye', resp: 99999 };
   MW.MOBS.pqKing = { n: '超級綠水靈', id: 9300003, lv: 40, hp: 8000, exp: 800, atk: 130, def: 160, speed: 80, ai: 'walk', art: 'ms_kingslime', resp: 99999, boss: 1 };
-  MW.DROPS.pqLig = { meso: [0, 0], mesoP: -1, items: [['pqCoupon', 100, 1, 1]] };
+  MW.DROPS.pqLig = { meso: [0, 0], mesoP: -1, items: [['o4001007', 100, 1, 1]] };
   // 刺菇菇（原著 2110200 數值與原著圖）；掉寶照原著機率，裝備與卷軸對應遊戲現有道具
   MW.MOBS.pqHorny = { n: '刺菇菇', id: 2110200, lv: 22, hp: 300, exp: 35, atk: 90, def: 30, speed: 80, ai: 'walk', art: 'ms_horny', resp: 15 };
-  MW.DROPS.pqHorny = { meso: [36, 54], mesoP: 40, items: [['o4000015', 60.0, 1, 1], ['potO', 2.0, 1, 1], ['scW10', 0.03, 1, 1], ['hBand', 0.44, 1, 1], ['tVest', 0.3, 1, 1], ['bPants', 0.31, 1, 1], ['sBoots', 0.08, 1, 1], ['o4010000', 0.9, 1, 1], ['o4020006', 0.9, 1, 1], ['potB', 2.0, 1, 1], ['wBow', 0.19, 1, 1], ['gGlove', 0.1, 1, 1], ['wBlade', 0.07, 1, 1], ['wStaff', 0.07, 1, 1], ['scW60', 0.075, 1, 1]] };
+  // 刺菇菇的掉寶照原著（mw-msmap.js 依原著掉寶資料產生）
   MW.NPCS.pqguide = { n: '組隊任務嚮導 露娜', art: 'q_king', f: -1, look: { g: 'f', skin: 0, hair: '31050', face: '21002', cap: '1007047', top: '1057013', shoes: '1077000', h: 1, w: 1 }, say: ['我負責組隊任務。'] };
   // 原著嚮導在墮落城市（地圖載入後放在出生點旁）
   if (MW.MAPS.kerning && !MW.MAPS.kerning.npcs.some(function (n) { return n[0] === 'pqguide'; })) MW.MAPS.kerning.npcs.push(['pqguide', 1960, 1869]);   // 原著拉克里斯的位置（墮落城市地鐵入口旁，原著座標 -540, 426）
@@ -219,24 +217,24 @@
   function stageExp(s) { var e = PQ_EXP[s - 1] * Q.EXP_K; if (e) { G().gainExp(e / (G().rates ? G().rates.exp : 1), false); G().sys('過關獎勵：經驗 +' + e, 'exp'); } }
   function next(s) { stageExp(s - 1); pq.st = s; pqSend({ k: 'go', st: s, t0: pq.t0, n: pq.n }); enterPq(s); }
   // 原著獎勵（KerningPQ.js）：從卷軸、耳環、帽子、藥水、礦石等抽，數量照原著；遊戲沒有的耳環、萬能藥水等略過；另外加入鞋子速度／跳躍卷軸 10%、60%
-  var REW = [['scH60', 1], ['e1002132', 1], ['e1002133', 1], ['e1002017', 1], ['scJ60', 1], ['scJ10', 1], ['scS60', 1], ['scS10', 1], ['potB', 80], ['potO', 80], ['potW', 80], ['o4003000', 30], ['o4010000', 15], ['o4010001', 15], ['o4010002', 15], ['o4010003', 15], ['o4010004', 8], ['o4010005', 8], ['o4010006', 8], ['o4010007', 8],
+  var REW = [['c2040001', 1], ['e1002132', 1], ['e1002133', 1], ['e1002017', 1], ['c2040704', 1], ['c2040705', 1], ['c2040707', 1], ['c2040708', 1], ['potB', 80], ['potO', 80], ['potW', 80], ['o4003000', 30], ['o4010000', 15], ['o4010001', 15], ['o4010002', 15], ['o4010003', 15], ['o4010004', 8], ['o4010005', 8], ['o4010006', 8], ['o4010007', 8],
     ['o4020000', 8], ['o4020001', 8], ['o4020002', 8], ['o4020003', 8], ['o4020004', 8], ['o4020005', 8], ['o4020006', 8], ['o4020007', 3], ['o4020008', 3]];
   // 每人從原著清單抽 3 樣不同的獎勵，另外固定送武器攻擊卷軸 60% ×1、10% ×5
   function pqReward() { stageExp(5); var pool = REW.slice(), got = [], txt = [];
     while (got.length < 3 && pool.length) { var R = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; if (got.some(function (g) { return g[0] === R[0]; })) continue; got.push(R); }
-    got.concat([['scW60', 1], ['scW10', 5]]).forEach(function (R) { var it = G().mkItem(R[0]); if (MW.ITEMS[R[0]].type !== 'equip') it.q = R[1]; G().addItem(it); txt.push(MW.ITEMS[R[0]].n + '×' + R[1]); });
+    got.concat([[MW.WSCROLL(G().me.eq.weapon && G().me.eq.weapon.id, 60), 1], [MW.WSCROLL(G().me.eq.weapon && G().me.eq.weapon.id, 10), 5]]).forEach(function (R) { var it = G().mkItem(R[0]); if (MW.ITEMS[R[0]].type !== 'equip') it.q = R[1]; G().addItem(it); txt.push(MW.ITEMS[R[0]].n + '×' + R[1]); });
     G().announce('組隊任務完成！獎勵：' + txt.join('、')); }
   Q._reward = pqReward;
   // 原著：第 5 關過關 → 每人領獎勵 → 進獎勵關（時間沿用組隊任務剩下的時間）
-  function pqBonus() { if (!pq) return; pqReward(); take2('pqCoupon', 999); take2('pqPass', 999); pq.st = 6; G().enterMap('pq6'); setTimeout(function () { G().announce('獎勵關：在時間內盡量狩獵，可以隨時找嚮導離開'); }, 1500); G().save(); }
+  function pqBonus() { if (!pq) return; pqReward(); take2('o4001007', 999); take2('o4001008', 999); pq.st = 6; G().enterMap('pq6'); setTimeout(function () { G().announce('獎勵關：在時間內盡量狩獵，可以隨時找嚮導離開'); }, 1500); G().save(); }
   function pqEnd(msg, reward) {
     if (reward) pqReward();
     else if (msg) G().announce(msg);
-    take2('pqCoupon', 999); take2('pqPass', 999); pq = null; if (/^pq/.test(G().mapId)) G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); G().save();
+    take2('o4001007', 999); take2('o4001008', 999); pq = null; if (/^pq/.test(G().mapId)) G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); G().save();
   }
   function onPq(d, from) {
     if (!Q.party || (d.k !== 'pass' && from !== Q.party.ldr)) return;
-    if (d.k === 'go') { if (pq && d.st > pq.st) stageExp(pq.st); pq = { st: d.st, t0: d.t0, n: d.n }; if (d.st === 1) { take2('pqCoupon', 999); take2('pqPass', 999); } enterPq(d.st); }
+    if (d.k === 'go') { if (pq && d.st > pq.st) stageExp(pq.st); pq = { st: d.st, t0: d.t0, n: d.n }; if (d.st === 1) { take2('o4001007', 999); take2('o4001008', 999); } enterPq(d.st); }
     else if (d.k === 'end') pqEnd(d.msg, d.rew);
     else if (d.k === 'bonus') pqBonus();
     else if (d.k === 'pass' && isLdr() && pq) { pq.pass++; G().sys('隊員交來通行證（' + pq.pass + '/' + passNeed() + '）', 'exp'); }
@@ -258,7 +256,7 @@
     else if (m === 'pq6') return H + '這裡是獎勵關，盡量狩獵吧！時間到會自動送你回墮落城市。<br><button class="btn g" data-q="pqout">離開獎勵關</button></div>';
     return H + '<br><button class="btn g" data-q="pqout">放棄並離開</button></div>';
   }
-  function qHtml() { var me = G().me, qi = me.pqQ != null ? me.pqQ : (me.pqQ = Math.floor(Math.random() * QS.length)); if (count('pqPass')) return '你已經拿到通行證，已通知隊長。'; return '問題：' + QS[qi][0] + '<br>請帶著和答案一樣數量的通行券來。（你有 ' + count('pqCoupon') + ' 張）<br><button class="btn" data-q="pq1ans">回答</button>'; }
+  function qHtml() { var me = G().me, qi = me.pqQ != null ? me.pqQ : (me.pqQ = Math.floor(Math.random() * QS.length)); if (count('o4001008')) return '你已經拿到通行證，已通知隊長。'; return '問題：' + QS[qi][0] + '<br>請帶著和答案一樣數量的通行券來。（你有 ' + count('o4001007') + ' 張）<br><button class="btn" data-q="pq1ans">回答</button>'; }
   function check() {
     var A = areaOf(pq.st), on = A.map(function () { return 0; }), mid = 'pq' + pq.st;
     function chk(x, y, rope, ground) { A.forEach(function (a, i) { if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1 && (a.rope ? rope : ground)) on[i] = 1; }); }
@@ -271,8 +269,8 @@
   function act(a, id) {
     if (a === 'take') take(id); else if (a === 'fin') finish(id);
     else if (a === 'pqstart') pqStart();
-    else if (a === 'pqout') { if (G().mapId === 'pq6') { pq = null; G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); G().save(); } else if (isLdr() && pq) { pqSend({ k: 'end', msg: '隊長放棄了組隊任務' }); pqEnd('放棄了組隊任務'); } else { take2('pqCoupon', 999); take2('pqPass', 999); pq = null; G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); } }
-    else if (a === 'pq1ans') { var me = G().me, qi = me.pqQ || 0; if (count('pqCoupon') === QS[qi][1]) { take2('pqCoupon', 999); me.pqQ = null; if (isLdr()) { pq.pass = pq.n; G().sys('答對了！', 'exp'); } else { G().addItem(G().mkItem('pqPass')); NET().send('pq', { k: 'pass' }, Q.party.ldr); G().sys('答對了！得到通行證，已通知隊長', 'exp'); } } else G().sys('數量不對，要剛好和答案一樣多的通行券'); }
+    else if (a === 'pqout') { if (G().mapId === 'pq6') { pq = null; G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); G().save(); } else if (isLdr() && pq) { pqSend({ k: 'end', msg: '隊長放棄了組隊任務' }); pqEnd('放棄了組隊任務'); } else { take2('o4001007', 999); take2('o4001008', 999); pq = null; G().enterMap(MW.MAPS.kerning ? 'kerning' : 'town'); } }
+    else if (a === 'pq1ans') { var me = G().me, qi = me.pqQ || 0; if (count('o4001007') === QS[qi][1]) { take2('o4001007', 999); me.pqQ = null; if (isLdr()) { pq.pass = pq.n; G().sys('答對了！', 'exp'); } else { G().addItem(G().mkItem('o4001008')); NET().send('pq', { k: 'pass' }, Q.party.ldr); G().sys('答對了！得到通行證，已通知隊長', 'exp'); } } else G().sys('數量不對，要剛好和答案一樣多的通行券'); }
     else if (a === 'pqnext' && isLdr() && pq && pq.st === 1) next(2);
     else if (a === 'pqcheck' && isLdr() && pq && AREAS[pq.st]) check();
     MW.UI.render();
