@@ -168,7 +168,7 @@
     else if (!P.seg) P.anim = 'jump';
     else if (P.prone) P.anim = 'prone';
     else if (P.sit) P.anim = 'sit';
-    else if (Math.abs(P.vx) > 1) P.anim = 'walk';
+    else if (Math.abs(P.vx) > 1 || dir) P.anim = 'walk';   // 原著：頂著牆按方向鍵，原地繼續走路的動作
     else P.anim = (G.t - (P.lastHitT || -99) < 4) ? 'alert' : 'stand';
     // 攻擊、技能、撿東西
     if (!P.knock) {

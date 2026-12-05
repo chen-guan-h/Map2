@@ -74,7 +74,9 @@
     function setChat(v) { S.chat = v; S.scroll = 0; if (v !== 2) ls('mw_chatst', v); }
     function buttons() { var L = big.concat(tabs, [S.quick ? quickBtD : quickBt, S.chat === 3 ? minBt : maxBt]); if (S.menu) L = L.concat(S.menu.bt); return L; }
     function rect(b) { var n = b.art.normal; return { x: b.x - n[1], y: b.y - n[2], w: n[3], h: n[4] }; }
-    function hitBtn(x, y) { var L = buttons(); for (var i = L.length - 1; i >= 0; i--) { var r = rect(L[i]); if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return L[i]; } return null; }
+    function smallB(b) { var n = b.art.normal; return TOUCH && n && n[3] <= 22 && n[4] <= 22; }   // 手機：很小的按鈕畫兩倍大、點到附近也算
+    function hitBtn(x, y) { var L = buttons(); for (var i = L.length - 1; i >= 0; i--) { var r = rect(L[i]); if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return L[i]; }
+      var best = null, bd = 1e9; L.forEach(function (b) { if (!smallB(b)) return; var r = rect(b), dx = Math.abs(x - r.x - r.w / 2), dy = Math.abs(y - r.y - r.h / 2); if (dx <= r.w + 8 && dy <= r.h + 8 && dx + dy < bd) { bd = dx + dy; best = b; } }); return best; }
     // ---------- 版面（介面單位＝遊戲像素 × U） ----------
     // 下方：左快捷欄（左下角）｜狀態列｜右快捷欄（右下角），剛好接滿整個寬度；狀態列多出來的寬度給聊天長條
     function layout() { var PW = QW * QK, need = BAR_W + 2 * PW;
@@ -137,7 +139,8 @@
       c.restore(); c.restore();
       placeInput(); placeTouch();
     }
-    function btn(c, b, Y) { var s = S.down === b && S.hover === b ? 'pressed' : S.hover === b ? 'mouseOver' : 'normal', a = b.art[s] || b.art.normal; draw(c, a, b.x, Y + b.y); }
+    function btn(c, b, Y) { var s = S.down === b && S.hover === b ? 'pressed' : S.hover === b ? 'mouseOver' : 'normal', a = b.art[s] || b.art.normal;
+      if (smallB(b)) { var r = rect(b), cx = r.x + r.w / 2, cy = Y + r.y + r.h / 2; c.save(); c.translate(cx, cy); c.scale(2, 2); c.translate(-cx, -cy); draw(c, a, b.x, Y + b.y); c.restore(); } else draw(c, a, b.x, Y + b.y); }
     function chatLog(c) { var b = logBox(), L = G.chat, end = L.length - S.scroll, shown = L.slice(Math.max(0, end - b.rows), end), x0 = bandX();
       c.save(); c.fillStyle = BAND; c.fillRect(x0, b.top, BAND_W - x0, b.h); c.beginPath(); c.rect(x0, b.top, BAND_W - 15 - x0, b.h); c.clip();
       shown.forEach(function (l, i) { text(c, l.t, x0 + 3, b.line - (shown.length - 1 - i) * LINE_H, COLOR[l.cls] || '#fff'); });

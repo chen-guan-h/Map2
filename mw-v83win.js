@@ -42,8 +42,16 @@
     // ---------- 共用：按鈕、分頁、捲軸 ----------
     function Btn(art, x, y, fn, vis, en) { return { art: art, x: x, y: y, fn: fn, vis: vis, en: en }; }
     function btnRect(b) { var n = b.art.normal || b.art[Object.keys(b.art)[0]]; return { x: b.x - n[1], y: b.y - n[2], w: n[3], h: n[4] }; }
-    function drawBtn(c, w, b) { if (b.vis && !b.vis()) return; var dis = b.en && !b.en(), st = dis ? 'disabled' : WM.press && WM.press.btn === b ? 'pressed' : WM.hoverBtn === b ? 'mouseOver' : 'normal'; draw(c, b.art[st] || b.art.normal, b.x, b.y); }
-    function hitBtn(w, lx, ly) { for (var i = w.btns.length - 1; i >= 0; i--) { var b = w.btns[i]; if (b.vis && !b.vis()) continue; var r = btnRect(b); if (lx >= r.x && lx < r.x + r.w && ly >= r.y && ly < r.y + r.h) return b; } return null; }
+    // 手機：很小的按鈕（關閉 X、技能／能力的 +、地圖的 ±……）畫成兩倍大，點到附近也算
+    var TOUCHB = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || /[?&]touch=1/.test(location.search);
+    function small(b) { var n = b.art.normal || b.art[Object.keys(b.art)[0]]; return TOUCHB && n && n[3] <= 22 && n[4] <= 22; }
+    function big2(c, r, fn) { var cx = r.x + r.w / 2, cy = r.y + r.h / 2; c.save(); c.translate(cx, cy); c.scale(2, 2); c.translate(-cx, -cy); fn(); c.restore(); }
+    function nearSmall(L, lx, ly, rectOf) { var best = null, bd = 1e9; L.forEach(function (b) { if (!small(b) || (b.vis && !b.vis())) return; var r = rectOf(b), dx = Math.abs(lx - (r.x + r.w / 2)), dy = Math.abs(ly - (r.y + r.h / 2));
+      if (dx <= r.w + 8 && dy <= r.h + 8 && dx + dy < bd) { bd = dx + dy; best = b; } }); return best; }
+    function drawBtn(c, w, b) { if (b.vis && !b.vis()) return; var dis = b.en && !b.en(), st = dis ? 'disabled' : WM.press && WM.press.btn === b ? 'pressed' : WM.hoverBtn === b ? 'mouseOver' : 'normal', a = b.art[st] || b.art.normal;
+      if (small(b)) big2(c, btnRect(b), function () { draw(c, a, b.x, b.y); }); else draw(c, a, b.x, b.y); }
+    function hitBtn(w, lx, ly) { for (var i = w.btns.length - 1; i >= 0; i--) { var b = w.btns[i]; if (b.vis && !b.vis()) continue; var r = btnRect(b); if (lx >= r.x && lx < r.x + r.w && ly >= r.y && ly < r.y + r.h) return b; } return nearSmall(w.btns, lx, ly, btnRect); }
+    WM.small = { touch: TOUCHB, big2: big2 };
     function tabStrip(c, labels, n, sel, span, y) { var T = A.basic.tab2, rects = [], width = Math.trunc((span - (n - 1) * 8 - 8) / n), rem = span - (width + 8) * n, x = 7;
       drawAt(c, T[sel === 0 ? 'left1' : 'left0'], 3, y);
       for (var i = 0; i < n; i++) { var size = width + (i < rem ? 1 : 0), on = i === sel, last = i === n - 1;

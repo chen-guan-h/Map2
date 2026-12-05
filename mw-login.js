@@ -111,16 +111,19 @@
         d.buttons.forEach(function (b) { b.draw(c); }); c.restore(); };
       snd('DlgNotice'); S.dlg.push(d); }); }
     // ==================== 標題（帳號、密碼） ====================
+    var REM_PW = '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022';
     function title() { var sx = 325, sy = 211, saveId = ls('mw_saveid') !== '0', id, pw, sent = false;
       function submit() { if (sent || S.pan || S.dlg.length) return; var u = id.el.value.trim(), p = pw.el.value;
         if (u.length < 4 || u.length > 12) { notice('帳號請輸入 4～12 個字。').then(function () { id.el.focus(); }); return; }
         if (p.length < 4 || p.length > 12) { notice('密碼請輸入 4～12 個字。').then(function () { pw.el.focus(); }); return; }
-        sent = true; hash(u.toLowerCase() + '|' + p).then(function (h) { var A = accounts(), key = u.toLowerCase(), a = A[key];
+        var rem = null; try { rem = JSON.parse(ls('mw_rem') || 'null'); } catch (e) { }
+        var hp = p === REM_PW && rem && rem.u === u.toLowerCase() ? Promise.resolve(rem.h) : hash(u.toLowerCase() + '|' + p);   // 記住的密碼：直接用存下來的雜湊
+        sent = true; hp.then(function (h) { var A = accounts(), key = u.toLowerCase(), a = A[key];
           if (a && a.pw !== h) { sent = false; notice('密碼錯誤。', false, true).then(function () { pw.el.focus(); }); return; }
           var isNew = !a; if (!a) { a = A[key] = { id: u, pw: h, chars: [], n: 0 }; }
           // 舊版的單一存檔：第一個登入的帳號接手（原本的角色不會不見）
           if (!ls('mw_legacy_done')) { var old = charLoad('mw_save_v1'); if (old) { var k = 'mw_c_' + key + '_' + (++a.n); ls(k, JSON.stringify(old)); a.chars.push(k); } ls('mw_legacy_done', '1'); }
-          saveAcc(A); ls('mw_saveid', saveId ? '1' : '0'); ls('mw_user', saveId ? u : ''); S.acc = key; S.accId = u;
+          saveAcc(A); ls('mw_saveid', saveId ? '1' : '0'); ls('mw_user', saveId ? u : ''); ls('mw_rem', saveId ? JSON.stringify({ u: key, h: h }) : null); S.acc = key; S.accId = u;
           (isNew ? notice('已建立新帳號「' + u + '」。\n帳號、密碼存在這台裝置上。') : Promise.resolve()).then(world); }); }
       var bt = [Btn(L['Title/BtLogin'], sx + 270, sy + 12, submit), Btn(L['Title/BtLoginIDSave'], sx + 91, sy + 93, function () { saveId = !saveId; }),
         Btn(L['Title/BtLoginIDLost'], sx + 184, sy + 93, function () { notice('帳號存在這台裝置上：用過的帳號會自動記住（勾選「記住帳號」）。'); }),
@@ -129,7 +132,7 @@
         Btn(L['Title/BtHomePage'], sx + 171, sy + 137, function () { notice('目前沒有官方網站。'); }),
         Btn(L['Title/BtQuit'], sx + 271, sy + 137, function () { notice('直接關掉這個網頁就可以離開遊戲。'); })];
       setScreen({ buttons: bt, ui: 3, enter: submit,
-        fields: function () { id = field(sx + 116, sy + 24, 145, 22, {}); pw = field(sx + 116, sy + 53, 145, 22, { pw: 1 }); if (saveId) id.el.value = ls('mw_user') || '';
+        fields: function () { id = field(sx + 116, sy + 24, 145, 22, {}); pw = field(sx + 116, sy + 53, 145, 22, { pw: 1 }); if (saveId) { id.el.value = ls('mw_user') || ''; var rm = null; try { rm = JSON.parse(ls('mw_rem') || 'null'); } catch (e) { } if (rm && id.el.value && rm.u === id.el.value.toLowerCase()) pw.el.value = REM_PW; }   // 預設記住帳號密碼：下次只要按登入
           [id, pw].forEach(function (f) { f.el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); submit(); } }); }); },
         draw: function (c) { bt.forEach(function (b) { b.draw(c); }); draw(c, L['Title/check'][saveId ? 1 : 0], sx + 73, sy + 93); } }, 'title'); }
     // ==================== 選世界、頻道 ====================

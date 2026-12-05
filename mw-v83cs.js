@@ -35,7 +35,7 @@
     function me() { return G.me; }
     function nx() { return (me() && me().nx) || 0; }
     function gainNx(n, why) { var m = me(); if (!m) return; m.nx = (m.nx || 0) + n; G.sys('獲得購物商城點數 ' + n + ' 點（' + why + '）', 'exp'); G.save(); }
-    var an0 = G.announce; G.announce = function (t) { var r = an0.apply(this, arguments); try { var s = String(t); if (/^任務完成「/.test(s)) gainNx(10, '完成任務'); else if (/^組隊任務完成/.test(s)) gainNx(/^pq/.test(G.mapId || '') ? 10 : 20, '完成組隊任務'); } catch (e) { } return r; };
+    var an0 = G.announce; G.announce = function (t) { var r = an0.apply(this, arguments); try { var s = String(t); if (/^任務完成「/.test(s)) gainNx(100, '完成任務'); else if (/^組隊任務完成/.test(s)) gainNx(/^pq/.test(G.mapId || '') ? 100 : 200, '完成組隊任務'); else if (/^(第二次)?轉職成功/.test(s)) gainNx(1000, '轉職'); } catch (e) { } return r; };
     // ---------- 資料 ----------
     var loading = null;
     function load() { if (D) return Promise.resolve(); if (!loading) loading = new Promise(function (ok) { var s = document.createElement('script'); s.src = 'mw-ms-cs.js?v=59'; s.onload = function () { D = window.MW_CS; build(); ok(); }; s.onerror = function () { loading = null; ok(); }; document.head.appendChild(s); }); return loading; }

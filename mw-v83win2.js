@@ -43,6 +43,7 @@
       else { mm.barMapW = tw2(c, nm); mm.w = mm.barMapW + 5 + 80 + tw2(c, stn) + 5; mm.h = 20; mm.top = 0; }
       mm.vw = vw; mm.vh = vh; mm.left = Math.floor((mm.w - vw) / 2); mm.mk = mk; mm.nm = nm; mm.stn = stn;
       var bar = st === 2; mm.btns[0].x = mm.w - (bar ? 71 : 69); mm.btns[1].x = mm.w - (bar ? 58 : 56); mm.btns[2].x = mm.w - (bar ? 44 : 42); mm.btns.forEach(function (b) { b.y = bar ? 4 : 6; });
+      if (SMB()) { mm.w += 30; mm.btns[2].x += 30; mm.btns[1].x = mm.btns[2].x - 26; mm.btns[0].x = mm.btns[1].x - 28; }   // 手機：－＋畫兩倍大，拉開間隔
       mm.x = Math.max(0, Math.min(BS.W - mm.w, MM.x)); mm.y = Math.max(0, Math.min(BS.H - mm.h, MM.y)); };
     function nine(c, P, w, h, top, bot) { drawAt(c, P.c, 6, top, w - 12, h - top - bot); drawAt(c, P.nw, 0, 0); drawAt(c, P.n, 6, 0, w - 12, top); drawAt(c, P.ne, w - 6, 0); drawAt(c, P.w, 0, top, 6, h - top - bot); drawAt(c, P.e, w - 6, top, 6, h - top - bot);
       drawAt(c, P.sw, 0, h - bot); drawAt(c, P.s, 6, h - bot, w - 12, bot); drawAt(c, P.se, w - 6, h - bot); }
@@ -76,13 +77,15 @@
     /* M 鍵：改由按鍵設定（mw-v83keys.js，原著功能 7）處理 */ if (0) window.addEventListener('keydown', function (e) { if (e.code !== 'KeyM' || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return; if (mm.ok) { MM.state = (MM.state + 2) % 3; mmSave(); } });
     // 畫：在視窗之前（視窗可以蓋在小地圖上）
     var d0 = R.draw; R.draw = function () { d0.apply(this, arguments); try { if (!G.map || !G.me || document.getElementById('login')) return; var c = R.cx; c.save(); c.setTransform(R.scale * BS.U, 0, 0, R.scale * BS.U, 0, 0); c.imageSmoothingEnabled = false;
-      mm.layout(c); c.translate(mm.x, mm.y); mm.paint(c); mm.btns.forEach(function (b) { if (b.vis && !b.vis()) return; var dis = b.en && !b.en(); X.draw(c, b.art[dis ? 'disabled' : mmPress === b ? 'pressed' : 'normal'] || b.art.normal, b.x, b.y); }); c.restore(); } catch (err) { console.error(err); } };
+      mm.layout(c); c.translate(mm.x, mm.y); mm.paint(c); mm.btns.forEach(function (b) { if (b.vis && !b.vis()) return; var dis = b.en && !b.en(), a = b.art[dis ? 'disabled' : mmPress === b ? 'pressed' : 'normal'] || b.art.normal, n = b.art.normal; if (SMB() && n[3] <= 22 && n[4] <= 22) MW.V83WIN.WM.small.big2(c, { x: b.x, y: b.y, w: n[3], h: n[4] }, function () { X.draw(c, a, b.x, b.y); }); else X.draw(c, a, b.x, b.y); }); c.restore(); } catch (err) { console.error(err); } };
     MW.V83MINI = { cycle: function () { if (mm.ok) { MM.state = (MM.state + 2) % 3; mmSave(); } }, box: function () { return { x: mm.x, y: mm.y, w: mm.w, h: mm.h }; } };
     // 小地圖的點擊：按鈕；其他地方拖曳移動
     var mmPress = null, mmDrag = null;
     function toUI(e) { var k = R.dpr / (R.scale * BS.U); return { x: e.clientX * k, y: e.clientY * k }; }
     function inMM(p) { return p.x >= mm.x && p.x < mm.x + mm.w && p.y >= mm.y && p.y < mm.y + mm.h; }
-    function mmBtn(p) { for (var i = 0; i < mm.btns.length; i++) { var b = mm.btns[i], n = b.art.normal; if (p.x - mm.x >= b.x && p.x - mm.x < b.x + n[3] && p.y - mm.y >= b.y && p.y - mm.y < b.y + n[4]) return b; } return null; }
+    function SMB() { var W = MW.V83WIN && MW.V83WIN.WM; return !!(W && W.small && W.small.touch); }
+    function mmBtn(p) { for (var i = 0; i < mm.btns.length; i++) { var b = mm.btns[i], n = b.art.normal; if (p.x - mm.x >= b.x && p.x - mm.x < b.x + n[3] && p.y - mm.y >= b.y && p.y - mm.y < b.y + n[4]) return b; }
+      if (!SMB()) return null; var best = null, bd = 1e9; mm.btns.forEach(function (b) { var n = b.art.normal, dx = Math.abs(p.x - mm.x - b.x - n[3] / 2), dy = Math.abs(p.y - mm.y - b.y - n[4] / 2); if (n[3] <= 22 && dx <= n[3] + 6 && dy <= n[4] + 10 && dx + dy < bd) { bd = dx + dy; best = b; } }); return best; }   // 手機：點到附近也算
     window.addEventListener('pointerdown', function (e) { if (e.target !== R.cv || document.getElementById('login')) return; var p = toUI(e); if (!inMM(p) || MW.V83WIN.hit(e)) return; e.stopImmediatePropagation(); e.preventDefault();
       var b = mmBtn(p); if (b) { if (!b.en || b.en()) mmPress = b; return; } mmDrag = { dx: p.x - mm.x, dy: p.y - mm.y }; }, true);
     window.addEventListener('pointermove', function (e) { if (!mmDrag) return; var p = toUI(e); MM.x = Math.round(p.x - mmDrag.dx); MM.y = Math.round(p.y - mmDrag.dy); }, true);

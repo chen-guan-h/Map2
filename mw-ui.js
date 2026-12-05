@@ -215,7 +215,7 @@
   function canvasTap(e) {
     var R = MW.R, wx = e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2, wy = e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2;
     var best = null, bd = 1e9; (G.map.npcs || []).forEach(function (n) { var N = MW.NPCS[n[0]], art = N && (N.look ? {} : A.npcs[N.art]); if (!art) return; var h = N.look ? 80 : art.h * (art.scale || 0.5), w = N.look ? 44 : art.w * (art.scale || 0.5), dx = Math.abs(wx - n[1]);
-      if (dx < w / 2 + 16 && wy < n[2] + 26 && wy > n[2] - h - 12 && dx < bd) { bd = dx; best = n; } });   // 手指點：範圍放寬（含名牌），只找最近的一位
+      if (dx < w / 2 + 24 && wy < n[2] + 75 && wy > n[2] - h - 12 && dx < bd) { bd = dx; best = n; } });   // 手指點：範圍放寬（含名牌、名牌下面的「Click」提示），只找最近的一位
     if (best) UI.talk(best[0]);
   }
   // ---------- 依道具 id 使用（快捷欄、寵物自動吃藥共用） ----------
@@ -455,7 +455,8 @@
   function doJob(j) {
     var me = G.me, J = MW.JOBS[j], st = J.stat || ['str', 0]; if (me.job !== 'beginner' || me.lv < J.req || me[st[0]] < st[1]) return;
     function rnd(a) { return a[0] + Math.floor(Math.random() * (a[1] - a[0] + 1)); }   // 原著：轉職加 HP／MP（劍士 HP 200～250、法師 MP 100～150、其他 HP 100～150＋MP 25～50）、SP＋1
-    me.job = j; me.sp += 1; me.hpMax += rnd(J.jobHp || [0, 0]); me.mpMax += rnd(J.jobMp || [0, 0]); me.hp = G.hpMax(); me.mp = G.mpMax();
+    var late = Math.max(0, me.lv - J.req) * 3;   // 原著：超過轉職等級才轉職，多出來的每一級補 3 點 SP
+    me.job = j; me.sp += 1 + late; if (late) G.sys('超過轉職等級 ' + (me.lv - J.req) + ' 級，補給你 ' + late + ' 點技能點數', 'exp'); me.hpMax += rnd(J.jobHp || [0, 0]); me.mpMax += rnd(J.jobMp || [0, 0]); me.hp = G.hpMax(); me.mp = G.mpMax();
     var w = G.mkItem(JOB_WEAPON[j]); if (w) G.addItem(w); me.giftPend = 1; setTimeout(function () { UI.open('gift'); }, 600);
     G.fxAdd('levelup', G.pl.x, G.pl.y, 1, 0); G.snd('levelup'); G.announce('轉職成功！你現在是「' + J.n + '」'); G.sys('職業武器已放進背包，記得穿上'); NET.send('ch', { n: '系統', t: me.name + ' 轉職為「' + J.n + '」！', sys: 1 }); G.save();
   }
