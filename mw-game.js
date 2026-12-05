@@ -426,7 +426,7 @@
   function netSetup() {
     NET.on('st', function (d, from) {
       var o = G.others[from] || (G.others[from] = { id: from, x: d.x, y: d.y, at: 0, rx: d.x, ry: d.y });
-      o.m = d.m; o.tx = d.x; o.ty = d.y; o.f = d.f; o.a = d.a; o.n = d.n; o.g = d.g; o.j = d.j; o.l = d.l; o.hp = d.hp; o.hm = d.hm; o.w = d.w; o.seen = G.t; o.c = d.c; o.p = d.p; if (d.lk && MW.AV) { var lk = MW.AV.fix(d.lk, d.g); if (!o.lk || MW.AV.key(o.lk) !== MW.AV.key(lk)) MW.AV.preload(lk, d.g); o.lk = lk; } o.rp = d.rp; o.e = typeof d.e === 'string' ? d.e : ''; o.cs = d.cs && MW.CASH ? MW.CASH.fix(d.cs) : null;
+      o.m = d.m; o.tx = d.x; o.ty = d.y; o.f = d.f; o.a = d.a; o.n = d.n; o.g = d.g; o.j = d.j; o.j2 = d.j2 || null; o.x2 = d.x2 || null; o.l = d.l; o.hp = d.hp; o.hm = d.hm; o.w = d.w; o.seen = G.t; o.c = d.c; o.p = d.p; if (d.lk && MW.AV) { var lk = MW.AV.fix(d.lk, d.g); if (!o.lk || MW.AV.key(o.lk) !== MW.AV.key(lk)) MW.AV.preload(lk, d.g); o.lk = lk; } o.rp = d.rp; o.e = typeof d.e === 'string' ? d.e : ''; o.cs = d.cs && MW.CASH ? MW.CASH.fix(d.cs) : null;
       if (o.x == null) { o.x = d.x; o.y = d.y; }
     });
     NET.on('leave', function (pid) { delete G.others[pid]; });
@@ -446,7 +446,7 @@
     NET.on('pg', function (d) { G.gotDrop(d.d); });
     NET.on('xp', function (d) { G.gainExp(d.e, true, d.mob); });
     NET.on('ch', function (d) { G.chat.push({ t: (d.sys ? '' : d.n + '：') + d.t, cls: d.sys ? 'sys' : 'chat', ts: G.t }); MW.UI && (MW.UI.chatDirty = 1); var o = Object.keys(G.others).map(function (k) { return G.others[k]; }).filter(function (o) { return o.n === d.n; })[0]; if (o && !d.sys) { o.say = d.t; o.sayT = G.t; } });
-    NET.on('fx', function (d, from) { if (d.m !== G.mapId) return; G.fxAdd(d.k, d.x, d.y, d.f, d.l || 0, d.tx, d.o); var o = G.others[from]; if (o) { o.act = d.a; o.actT = G.t; } });
+    NET.on('fx', function (d, from) { if (d.m !== G.mapId) return; G.fxFrom = from; try { G.fxAdd(d.k, d.x, d.y, d.f, d.l || 0, d.tx, d.o); } finally { G.fxFrom = null; } var o = G.others[from]; if (o) { o.act = d.a; o.actT = G.t; } });
     NET.on('lv', function (d, from) { var o = G.others[from]; if (o && d.m === G.mapId) G.fxAdd('levelup', o.x, o.y, 1, 0); if (o) G.sys((o.n || '玩家') + ' 升到 Lv.' + d.lv + '！'); });
     NET.on('gm', function (d) { if (d.op) { if (d.m === G.mapId && G.auth) { if (d.op === 'spawn') for (var i = 0; i < (d.n || 1); i++) G.spawnMob(d.type, d.x + (i - (d.n - 1) / 2) * 30, d.y, 'gm'); if (d.op === 'clear') Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; if (!m.dead) { m.dead = true; G.fxAdd('poof', m.x, m.y, 1, 0); NET.send('me', { m: G.mapId, die: [m.id] }); setTimeout(function () { delete G.mobs[m.id]; }, 700); } }); } return; } if (d.ts > G.rates.ts) { G.rates = d; G.sys('房間倍率：經驗 ×' + d.exp + '、掉寶 ×' + d.drop + '、葉幣 ×' + d.meso); } });
     NET.on('hi', function (d, from) { if (G.rates.ts) NET.send('gm', G.rates, from); });
@@ -454,7 +454,7 @@
   }
   function netTick() {
     G.stT = (G.stT || 0) + 1; var P = G.pl, me = G.me;
-    if (G.t - (G.lastSt || 0) > 0.08) { G.lastSt = G.t; NET.send('st', { m: G.mapId, x: Math.round(P.x), y: Math.round(P.y), f: P.face, a: P.anim, n: me.name, g: me.g, j: me.job, l: me.lv, hp: me.hp, hm: G.hpMax(), w: me.eq.weapon ? me.eq.weapon.id : null, c: P.climbMove ? 1 : 0, rp: P.rope && P.rope.kind !== 'ladder' ? 1 : 0, lk: MW.AV.withEquip(me.look, me.eq), e: G.exprNow(), cs: (G.csOut ? G.csOut() : me.cash) || null, p: me.pet ? [me.pet.type, Math.round(G.pet.x), Math.round(G.pet.y), G.pet.face, G.pet.anim, me.pet.name] : null }); }
+    if (G.t - (G.lastSt || 0) > 0.08) { G.lastSt = G.t; NET.send('st', { m: G.mapId, x: Math.round(P.x), y: Math.round(P.y), f: P.face, a: P.anim, n: me.name, g: me.g, j: me.job, j2: me.j2 || null, x2: MW.V83FX2 && MW.V83FX2.mine ? MW.V83FX2.mine() : null, l: me.lv, hp: me.hp, hm: G.hpMax(), w: me.eq.weapon ? me.eq.weapon.id : null, c: P.climbMove ? 1 : 0, rp: P.rope && P.rope.kind !== 'ladder' ? 1 : 0, lk: MW.AV.withEquip(me.look, me.eq), e: G.exprNow(), cs: (G.csOut ? G.csOut() : me.cash) || null, p: me.pet ? [me.pet.type, Math.round(G.pet.x), Math.round(G.pet.y), G.pet.face, G.pet.anim, me.pet.name] : null }); }
     // 負責人：自己是同地圖最早進房的人
     var a = nearestAuth();
     if (a && !G.auth) { G.auth = true; if (G.lastRemoteMs) { Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; m.x = m.tx != null ? m.tx : m.x; m.dmgBy = m.dmgBy || {}; m.stT = 1; m.st = m.st || 'stand'; if (m.x0 == null) { var s = G.segAt(m.x, m.y, 3); if (s) { m.x0 = s.x0 + 15; m.x1 = s.x1 - 15; } } }); } }

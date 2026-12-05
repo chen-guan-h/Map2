@@ -14,7 +14,7 @@
     function seqDur(s) { var t = 0; s.forEach(function (f) { t += f[3]; }); return t / 1000; }
     function frameAt(s, t) { var ms = t * 1000; for (var i = 0; i < s.length; i++) { if (ms < s[i][3]) return s[i]; ms -= s[i][3]; } return null; }
     // 誰放的：自己或同地圖的別人（用位置找）
-    function who(x, y) { var P = G.pl; if (Math.abs(x - P.x) < 3 && Math.abs(y - P.y) < 3) return { self: 1, wid: G.me.eq.weapon && G.me.eq.weapon.id, x: P.x, y: P.y };
+    function who(x, y) { var P = G.pl, fo = G.fxFrom && G.others && G.others[G.fxFrom]; if (fo) return { id: G.fxFrom, wid: fo.w, o: fo };   // 連線收到的：就是送來的那個人 if (Math.abs(x - P.x) < 3 && Math.abs(y - P.y) < 3) return { self: 1, wid: G.me.eq.weapon && G.me.eq.weapon.id, x: P.x, y: P.y };
       var best = null; Object.keys(G.others || {}).forEach(function (k) { var o = G.others[k]; if (o.m === G.mapId && Math.abs((o.x || 0) - x) < 40 && Math.abs((o.y || 0) - y) < 40) best = { id: k, wid: o.w, o: o }; }); return best; }
     function wart(wid) { var D = wid && MW.ITEMS[wid]; return D ? String(D.art || String(wid).slice(1)) : ''; }
     // 殘影等級：武器精通技能的等級 ÷ 2（原著 Afterimage 依精通分 0、1、2…）
@@ -35,13 +35,14 @@
       return r; };
     function ammoSeq(w) { var B = AF.bul, wid = w && w.wid, cat = Math.floor(+wart(wid) / 10000);
       var kind = cat === 145 ? 'bow' : cat === 146 ? 'xbow' : cat === 147 ? 'claw' : cat === 149 ? 'gun' : '';
+      if (w && !w.self && w.o && w.o.x2 && w.o.x2[1] && B[w.o.x2[1]]) return B[w.o.x2[1]];   // 別的玩家：連線帶來正在用的飛鏢／箭／子彈
       if (w && w.self) { var L = (G.me.inv.use || []).slice().sort(function (a, b) { return (a.pos == null ? 999 : a.pos) - (b.pos == null ? 999 : b.pos); });
         for (var i = 0; i < L.length; i++) { var D = MW.ITEMS[L[i].id]; if (D && D.ammo && B[L[i].id] && (!kind || D.ammo.k === kind || (kind === 'claw' && D.ammo.k === 'star'))) return B[L[i].id]; } }
       return B[{ bow: 'c2060000', xbow: 'c2061000', claw: 'c2070000', gun: 'c2330000' }[kind] || 'c2070000']; }
     function drawSeq(c, s, t, x, y, flip) { var fr = frameAt(s, t); if (!fr) return false; var im = img(fr[0]); if (!im) return true; c.save(); c.translate(Math.round(x), Math.round(y)); if (flip) c.scale(-1, 1); c.drawImage(im, -fr[1], -fr[2]); c.restore(); return true; }
     function world(c) { LIST = LIST.filter(function (e) { var t = G.t - e.t0; if (t < 0) return true;
         if (e.kind === 'trail') {
-          if (!e.seq) { var P = G.pl, o = e.w.o, anim = e.w.self ? (P.act && P.act.anim) || P.anim : o && o.a, act = actOf(anim), nm = AF.wa[wart(e.w.wid)], set = nm && AF.aft[nm], lv = e.w.self ? mastLv(e.w.wid) : 0;
+          if (!e.seq) { var P = G.pl, o = e.w.o, anim = e.w.self ? (P.act && P.act.anim) || P.anim : o && o.a, act = actOf(anim), nm = AF.wa[wart(e.w.wid)], set = nm && AF.aft[nm], lv = e.w.self ? mastLv(e.w.wid) : (o && o.x2 ? +o.x2[0] || 0 : 0);   // 別的玩家：連線帶來的精通等級
             var L = set && (set[String(lv)] || set[String(Math.min(lv, Object.keys(set).length - 1))] || set['0']), A = L && L[act]; if (!A) return false;
             var k = Math.min.apply(null, Object.keys(A).map(Number)), sp = specs(act) || [], st = 0; for (var i = 0; i < k && i < sp.length; i++) st += sp[i];
             e.seq = A[String(k)]; e.t0 += st / 1000 * (e.w.self ? (P.sf || 1) : 1); e.dur = seqDur(e.seq); return true; }
@@ -65,7 +66,14 @@
     // 自己這一下的殘影從第幾格開始（原著揮擊聲在這一格）；沒有殘影：-1
     function trailFrame(anim) { if (!AF) return -1; var wid = G.me.eq.weapon && G.me.eq.weapon.id, nm = AF.wa[wart(wid)], set = nm && AF.aft[nm], lv = mastLv(wid);
       var L = set && (set[String(lv)] || set['0']), A = L && L[actOf(anim)]; if (!A) return -1; return Math.min.apply(null, Object.keys(A).map(Number)); }
-    MW.V83FX2 = { list: function () { return LIST; }, trailFrame: trailFrame };
+    // 連線送給別人：[武器精通的殘影等級, 正在用的飛鏢／箭／子彈]
+    var MC0 = null, MCT = -9;
+    function mine() { if (G.t - MCT < 1 && MC0) return MC0; MCT = G.t; MC0 = mine0(); return MC0; }
+    function mine0() { var wid = G.me.eq.weapon && G.me.eq.weapon.id, am = null, cat = Math.floor(+wart(wid) / 10000), kind = cat === 145 ? 'bow' : cat === 146 ? 'xbow' : cat === 147 ? 'claw' : cat === 149 ? 'gun' : '';
+      if (kind) { var L = (G.me.inv.use || []).slice().sort(function (a, b) { return (a.pos == null ? 999 : a.pos) - (b.pos == null ? 999 : b.pos); });
+        for (var i = 0; i < L.length; i++) { var D = MW.ITEMS[L[i].id]; if (D && D.ammo && (D.ammo.k === kind || (kind === 'claw' && D.ammo.k === 'star'))) { am = L[i].id; break; } } }
+      return [mastLv(wid), am]; }
+    MW.V83FX2 = { list: function () { return LIST; }, trailFrame: trailFrame, mine: mine };
     var d0 = R.draw; R.draw = function () { d0.apply(this, arguments); try { if (!G.map || document.getElementById('login')) return; var c = R.cx; c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); c.translate(Math.round(-G.cam.x + R.vw / 2), Math.round(-G.cam.y + R.vh / 2)); c.imageSmoothingEnabled = false; world(c); c.restore(); } catch (e) { console.error(e); } };
   }
 })();

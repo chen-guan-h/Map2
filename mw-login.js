@@ -40,7 +40,7 @@
   function run(opt) {
     L = window.MW_LOGIN; var MS = MW.MSMAP;
     var s = document.createElement('script'); s.src = 'mw-ms-snd.js?v=30'; document.head.appendChild(s);   // 介面音效
-    var sc = document.createElement('script'); sc.src = 'mw-map-login.js?v=42'; sc.onload = function () { begin(opt); }; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = 'mw-map-login.js?v=42'; sc.onload = function () { begin(opt); if (MW.PRELOAD) MW.PRELOAD.common(); }; document.head.appendChild(sc);   // 登入畫面出來後，背景先下載進遊戲要用的資料
   }
   function begin(opt) {
     var D = MW.MSMAP.data.login, G = MW.G, t0 = performance.now();
@@ -142,9 +142,10 @@
     // ==================== 選角色 ====================
     function chars() { var A = accounts(), a = A[S.acc], list = a.chars.map(function (k) { return { k: k, me: charLoad(k) }; }).filter(function (x) { return x.me; }), sel = -1, last = ls('mw_last_' + S.acc), lastClick = 0;
       list.forEach(function (x, i) { if (x.k === last) sel = i; MW.AV && MW.AV.need(MW.AV.fix(x.me.look, x.me.g)); });
+      if (MW.PRELOAD) MW.PRELOAD.forChar(sel >= 0 ? list[sel].me : list[0] && list[0].me);   // 背景先下載這個角色要用的地圖、怪物、技能特效
       var beam = Anim(L['CharSelect/effect'][1], 0, 0, false), spark = Anim(L['CharSelect/effect'][0], 0, 0), panel = null, shadow = Anim(L['CharSelect/character'][0], 0, 0), ghost = Anim(L['CharSelect/character'][1], 0, 0);
       function placeX(i) { return 252 + 125 * i; } var footY = 370;
-      function choose(i) { snd('CharSelect'); if (i === sel) return; sel = i; beam.reset(); spark.reset(); panel = i >= 0 ? { a: Anim(L['CharSelect/scroll/0'], 0, 0, false), t: 0, rolled: false } : null; refresh(); }
+      function choose(i) { snd('CharSelect'); if (i === sel) return; sel = i; if (MW.PRELOAD && i >= 0 && list[i]) MW.PRELOAD.forChar(list[i].me); beam.reset(); spark.reset(); panel = i >= 0 ? { a: Anim(L['CharSelect/scroll/0'], 0, 0, false), t: 0, rolled: false } : null; refresh(); }
       var bSel = Btn(L['CharSelect/BtSelect'], 576, 149, function () { start(); }), bNew = Btn(L['CharSelect/BtNew'], 576, 185, function () { if (list.length >= SLOTS) { notice('角色已經滿了，無法再建立。'); return; } race(); }),
         bDel = Btn(L['CharSelect/BtDelete'], 576, 234, function () { if (sel < 0) return; var x = list[sel]; notice('確定要刪除「' + x.me.name + '」嗎？\n刪除後無法復原。', true).then(function (v) { if (!v) return;
           var A2 = accounts(); A2[S.acc].chars = A2[S.acc].chars.filter(function (k) { return k !== x.k; }); saveAcc(A2); ls(x.k, null); list.splice(sel, 1); sel = -1; panel = null; refresh(); }); });
@@ -186,7 +187,8 @@
     var MCI = { m: [[20000, 20001, 20002], [30030, 30020, 30000], [0, 7, 3, 2], [0, 1, 2, 3], [1040002, 1040006, 1040010], [1060002, 1060006], [1072001, 1072005, 1072037, 1072038], [1302000, 1322005, 1312004]],
       f: [[21000, 21001, 21002], [31000, 31040, 31050], [0, 7, 3, 2], [0, 1, 2, 3], [1041002, 1041006, 1041010, 1041011], [1061002, 1061008], [1072001, 1072005, 1072037, 1072038], [1302000, 1322005, 1312004]] };
     var HCOL = { 0: '黑色', 7: '褐色', 3: '金色', 2: '橘色' }, SKIN = { 0: '淺色', 1: '晒黑', 2: '黝黑', 3: '白皙' };
-    function create() { var B = { x: 481, y: 95 }, name = '', g = 'm', pick = { m: [0, 0, 0, 0, 0, 0, 0, 0], f: [0, 0, 0, 0, 0, 0, 0, 0] };
+    function create() { if (MW.PRELOAD) MW.PRELOAD.forChar({ job: 'beginner' });   // 新角色：先下載起點地圖
+      var B = { x: 481, y: 95 }, name = '', g = 'm', pick = { m: [0, 0, 0, 0, 0, 0, 0, 0], f: [0, 0, 0, 0, 0, 0, 0, 0] };
       ['m', 'f'].forEach(function (k) { MCI[k].forEach(function (l, r) { pick[k][r] = Math.floor(Math.random() * l.length); }); });
       function val(r) { return MCI[g][r][pick[g][r]]; }
       function look() { var L0 = MW.AV.fix(MW.AV.defLook(g), g); L0.face = String(val(0)); L0.hair = String(val(1) + val(2)); L0.skin = val(3); return MW.AV.fix(L0, g); }

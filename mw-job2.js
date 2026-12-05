@@ -179,7 +179,8 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   var PIR1 = { 5000000: 'p_bullet', 5001001: 'p_flash', 5001002: 'p_kick', 5001003: 'p_double', 5001005: 'p_dash' };
   function bunOf(sid) { return BUN[Math.floor(+sid / 10000)]; }
   function keyOf(sid) { return PIR1[sid] || ('k' + sid); }
-  function skLoad(b) { if (!b || BUNL[b]) return; BUNL[b] = 1; var s = document.createElement('script'); s.src = 'mw-ms-sk-' + b + '.js'; s.onerror = function () { BUNL[b] = 0; }; document.head.appendChild(s); }
+  function skLoad(b, cb) { if (!b || BUNL[b]) { if (cb) cb(); return; } BUNL[b] = 1; var s = document.createElement('script'); s.src = 'mw-ms-sk-' + b + '.js'; s.onload = function () { if (cb) cb(); }; s.onerror = function () { BUNL[b] = 0; if (cb) cb(); }; document.head.appendChild(s); }
+  MW.J2.bun = function (jobId) { return BUN[jobId]; };   // 背景預先下載用（mw-preload.js）
   MW.J2.load = skLoad;
   window.MW_SK_ADD = function (o) {
     var F2 = window.MW_FX, U = window.MW_UI_ART, pre = o.b + ':';
