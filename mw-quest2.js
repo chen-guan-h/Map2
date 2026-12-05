@@ -297,7 +297,7 @@
     var ids = []; R.end.forEach(function (id) { (QD.q[id].it1 || []).forEach(function (p) { if (ids.indexOf(p[0]) < 0) ids.push(p[0]); }); });
     QD.busy = true;
     askCounts(ids).then(function () {
-      if (!qs.length) { if (scr) return scr(c); if (N.shop || N.storage || N.taxi || N.job) { close(); oldTalk('o' + npc); return; } var t = defLine(npc); if (t) return c.ok(t); close(); if ((N.say && N.say.length) || (MW.QUEST && MW.QUEST.npcHtml('o' + npc))) oldTalk('o' + npc); return; }   /* 原著：沒有對話也沒有任務的 NPC 點了不會跳出空白對話框 */
+      if (!qs.length) { if (scr) return scr(c); if (N.shop || N.storage || N.taxi || N.job) { close(); oldTalk('o' + npc); return; } var t = defLine(npc); if (t) return c.ok(t); if ((N.say && N.say.length) || (MW.QUEST && MW.QUEST.npcHtml('o' + npc))) { close(); oldTalk('o' + npc); return; } return c.ok('無對話'); }   /* 沒有對話也沒有任務的 NPC：顯示「無對話」 */
       // 原著：NPC 有任務時先列出任務（藍色＝可接、綠色＝可交／進行中），最後一項是一般對話
       var t2 = (defLine(npc) || '有什麼事嗎？') + '\\n\\n'; qs.forEach(function (id, i) { t2 += '#L' + i + '#' + (R.end.indexOf(id) >= 0 ? '#g【進行中】' : '#b【可接】') + QD.q[id].n + '#k#l\\n'; });
       t2 += '#L99#聊天#l';
@@ -306,6 +306,11 @@
     }).then(function () { close(); MW.UI && MW.UI.st && MW.UI.st.win === 'quest' && MW.UI.render(); }, function (e) { close(); if (e !== END) console.error(e); });
   }
   QD.talk = talk;
+  // 任務資料檔（mw-q-*.js）沒載入成功的話（網路斷掉、檔案沒更新到），NPC 會沒有對話也沒有任務 → 自動重新下載一次；開發者模式會提示
+  var QFILES = { 'mw-q-maple.js?v=66': '1021', 'mw-q-vic1.js?v=66': '2000', 'mw-q-vic2.js?v=66': '2040' };
+  setTimeout(function chk(n) { n = n || 0; var miss = Object.keys(QFILES).filter(function (f) { return !QD.q[QFILES[f]]; }); if (!miss.length) return;
+    var g = G(); if (g && g.sys && localStorage.getItem('mw_gm') === '1') g.sys('[診斷] 任務資料沒有載入：' + miss.map(function (f) { return f.split('?')[0]; }).join('、') + (n ? '（重新下載失敗）' : '（重新下載中）'));
+    if (n >= 2) return; miss.forEach(function (f) { var s = document.createElement('script'); s.src = f + '&t=' + Date.now(); document.head.appendChild(s); }); setTimeout(function () { chk(n + 1); }, 8000); }, 6000);
   // ---------- 任務記號（NPC 頭上）、任務視窗 ----------
   function mark(npc) { var R = rel(npc); if (R.end.some(function (id) { return QD.canEnd(id); })) return '?'; if (R.start.length) return '!'; if (R.end.length) return '…'; return ''; }
   function logHtml() { var H = '<div class="det" style="margin:6px 0"><b>原著任務</b></div>', on = [], done = [];
