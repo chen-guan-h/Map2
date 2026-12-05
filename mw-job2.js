@@ -314,12 +314,22 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
     CUR = { k: key, S: S2, l: l, tgt: [] }; try { if (out.length) G.hitMobs(out, NET.me || 'me'); } finally { CUR = null; }
     return true;
   }
+  // 終極攻擊（原著 Skill.wz 各技能的 finalAttack）：只有列出的技能會接；用列出的武器種類時、照機率 prop 發動，
+  //   在出手後「到動作結束的 1/3」時追加一次攻擊（照原著出手時間與飛行時間打中，傷害 damage%、1 隻）；一般攻擊不會接
+  var FAL = { 1001004: { 1100002: [30, 40], 1100003: [31, 41], 1200002: [30, 40], 1200003: [32, 42], 1300002: [43], 1300003: [44] },
+    1001005: { 1100002: [30, 40], 1100003: [31, 41], 1200002: [30, 40], 1200003: [32, 42], 1300002: [43], 1300003: [44] },
+    3001004: { 3100001: [45], 3200001: [46] }, 3001005: { 3100001: [45], 3200001: [46] }, 3201005: { 3200001: [46] }, 3101005: { 3100001: [45] } };
   function finalAttack(S2) {
-    var w = wt(); Object.keys(SK).forEach(function (k) { var F2 = SK[k], l = lvOf(k); if (!l || !F2.fa || !mine(k) || !F2.w()) return; if (!rnd(F2.prop(l))) return;
-      var P = G.pl, range = /^(bow|xbow)$/.test(w) ? 380 : 100;
-      var t = Object.keys(G.mobs).map(function (x) { return G.mobs[x]; }).filter(function (m) { var dx = (m.x - P.x) * P.face; return !m.dead && dx > -20 && dx < range && Math.abs(m.y - P.y) < 90; }).sort(function (a, b) { return Math.abs(a.x - P.x) - Math.abs(b.x - P.x); })[0];
-      if (!t) return; var r = G.atkRange(null), D = MW.MOBS[t.type], v = Math.max(1, Math.round((r[0] + Math.random() * (r[1] - r[0])) * F2.fdmg(l) / 100 - D.def * 0.6));
-      setTimeout(function () { if (t.dead || !G.mobs[t.id]) return; G.dmgText(t.x, t.y - t.h - 6, v, 'me', 0); G.fxAdd('hit', t.x, t.y - t.h * 0.5, P.face, 0); G.hitMobs([[t.id, [v]]], NET.me || 'me'); }, 420); });
+    var L = S2 && FAL[S2.o || S2.sid]; if (!L) return; var me = G.me, w = me.eq.weapon, wid = w && w.id, m = /(\d{7})$/.exec(wid || ''), wcat = m ? Math.floor(+m[1] / 10000) % 100 : -1;
+    for (var fid in L) { var k = 'k' + fid, F2 = SK[k], l = lvOf(k); if (!F2 || !l || L[fid].indexOf(wcat) < 0) continue;
+      if (Math.floor(Math.random() * 101) > F2.prop(l)) return;
+      var P = G.pl, sf = P.act ? (P.actDur || 0.8) / 0.8 : 1, B = window.MW_MS && window.MW_MS.base, act = MW.DOLL.actName(P.act ? P.act.anim : 'slash'), fr = (B && B.specs[act]) || [], tot = 0;
+      fr.forEach(function (d) { tot += d; }); var hd = G.atkLaunch(P.act ? P.act.anim : 'slash', sf), at = hd + (tot / 1000 * sf - hd) / 3;
+      G.later(G.t + at, function () { if (P.dead || !G.me.eq.weapon || G.me.eq.weapon.id !== wid) return;
+        var ranged = wcat === 45 || wcat === 46, J = G.job(), o0 = { anim: F2.anim, fx: F2.fx, range: F2.range, hits: F2.hits, mobs: F2.mobs, dmg: F2.dmg, from: F2.from };
+        F2.anim = ranged ? 'shoot' : 'slash'; F2.fx = ranged ? 'arrow' : 'slash'; F2.range = ranged ? 300 : J.range; F2.hits = 1; F2.mobs = 1; F2.dmg = F2.fdmg; F2.from = ranged ? 65 : 0;   // 原著：弓弩的終極攻擊從前方 65 射出
+        try { G.attack(k); } finally { Object.keys(o0).forEach(function (x) { F2[x] = o0[x]; }); } });
+      return; }
   }
   function mpEat(m) { Object.keys(SK).forEach(function (k) { var E = SK[k], l = lvOf(k); if (!l || !E.mpEat || !mine(k) || !rnd(E.prop(l))) return; var mm = MW.J2.mobmp[m.type] || 0; if (!mm) return;
     var v = Math.round(mm * E.x(l) / 100); if (v > 0) { G.me.mp = Math.min(G.mpMax(), G.me.mp + v); G.sys('魔力吸收 MP +' + v); } }); }

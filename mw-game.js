@@ -193,7 +193,7 @@
     var fxk = S ? S.fx : (anim === 'shoot' ? 'arrow' : anim === 'throw' ? 'star' : anim === 'cast' ? 'bolt' : 'slash');
     // 原著時間：出手時間＝動作最後一格開始時（依攻速縮放）；飛鏢／箭／子彈、魔法彈飛到才打中；傷害數字每行間隔 120ms
     //   動作要等外層（二轉、武器動作）都設定完才知道，所以下一格才算時間、送出特效、排定打中
-    G.atkQ.push({ t0: G.t, out: out, fxk: fxk, anim: anim, face: P.face, x: P.x, y: P.y, range: range, magic: !!(S && S.magic) || fxk === 'bolt', sid: S ? +(S.o || S.sid || 0) : 0, hits: hits, ctx: G.ctxGet() });
+    G.atkQ.push({ t0: G.t, out: out, fxk: fxk, anim: anim, face: P.face, x: P.x, y: P.y, range: range, magic: !!(S && S.magic) || fxk === 'bolt', sid: S ? +(S.o || S.sid || 0) : 0, hits: hits, from: (S && S.from) || 0, ctx: G.ctxGet() });
     return true;
   };
   // ---------- 攻擊時間（原著；參考 Voyage Client 從原著量出的值） ----------
@@ -211,7 +211,7 @@
     G.atkQ.splice(0).forEach(function (a) {
       var sf = P.act ? (P.actDur || 0.8) / 0.8 : 1, anim = P.act ? P.act.anim : a.anim, L = G.atkLaunch(anim, sf), dir = a.face, shot = !!SHOTK[a.fxk];
       var ball = a.magic && MW.MSFX && MW.MSFX.hasBall && MW.MSFX.hasBall(a.ctx);
-      var sx = shot ? a.x : a.x + dir * 50, sy = Math.round(a.y) - 28, list = a.out.map(function (h) { return { h: h, m: G.mobs[h[0]] }; }).filter(function (o) { return o.m; });
+      var sx = shot ? a.x + dir * a.from : a.x + dir * 50, sy = Math.round(a.y) - 28, list = a.out.map(function (h) { return { h: h, m: G.mobs[h[0]] }; }).filter(function (o) { return o.m; });
       // 每隻怪打中的時間
       list.forEach(function (o, i) { var m = o.m, w = m.w || 40;
         if (shot) { o.ex = dir > 0 ? Math.max(m.x - w / 2, sx) : Math.min(m.x + w / 2, sx); o.ey = Math.max(m.y - m.h, Math.min(m.y, sy)); o.at = L + G.flight(o.ex - sx); }
@@ -310,13 +310,13 @@
     Object.keys(m.dmgBy).forEach(function (pid) { var share = Math.max(1, Math.round(D.exp * m.dmgBy[pid] / tot)); if (m.dmgBy[pid] > topV) { topV = m.dmgBy[pid]; top = pid; }
       if (pid === (NET.me || 'me')) G.gainExp(share, true, m.type); else NET.send('xp', { e: share, mob: m.type }, pid); });
     // 掉寶（擁有者＝傷害最高的人，15 秒內只有他能撿）
-    var T = MW.DROPS[m.type]; if (!T) { delete G.mobs[m.id]; return; }
+    var T = MW.DROPS[m.type]; if (!T) { setTimeout(function () { delete G.mobs[m.id]; }, G.mobDieMs ? G.mobDieMs(m) + 50 : 700); return; }
     var items = [], R = G.rates;
     if (Math.random() * 100 < (T.mesoP || 80)) items.push({ meso: Math.round((T.meso[0] + Math.random() * (T.meso[1] - T.meso[0])) * R.meso) });
     T.items.forEach(function (d) { if (Math.random() * 100 < d[1] * R.drop) { var it = G.mkItem(d[0], true); if (MW.ITEMS[d[0]].type !== 'equip') it.q = d[2] + Math.floor(Math.random() * (d[3] - d[2] + 1)); items.push({ item: it }); } });
     var adds = items.map(function (x, i) { var id = 'd' + (NET.me || 'x').slice(0, 4) + (++mobSeq); var d1 = i + 1, dr = { id: id, x: Math.round(m.x) + (d1 % 2 === 0 ? Math.floor(25 * (d1 + 1) / 2) : -25 * Math.floor(d1 / 2)), y: m.y, fx: Math.round(m.x), fy: Math.round(m.y), owner: top, t0: G.t, meso: x.meso, item: x.item, pop: 0 }; /* 原著：掉落位置左右交錯、每個 25 */ G.drops[id] = dr; return dr; });
     if (adds.length) NET.send('dr', { m: G.mapId, add: adds.map(function (d) { return { id: d.id, x: d.x, y: d.y, fx: d.fx, fy: d.fy, owner: d.owner, meso: d.meso, item: d.item }; }) });
-    setTimeout(function () { delete G.mobs[m.id]; }, 700);
+    setTimeout(function () { delete G.mobs[m.id]; }, G.mobDieMs ? G.mobDieMs(m) + 50 : 700);   // 原著：倒下動畫播完才消失
   };
   // ---------- 撿東西 ----------
   G.canPick = function (d) { var me = NET.me || 'me'; return !d.pending && (d.pop || 0) >= 1 && (d.owner === me || !d.owner || G.t - d.t0 > 15 || !G.others[d.owner] && d.owner !== me); };
@@ -439,7 +439,7 @@
       Object.keys(G.mobs).forEach(function (k) { if (!seen[k] && !G.mobs[k].dead) delete G.mobs[k]; });
       G.lastRemoteMs = G.t;
     });
-    NET.on('me', function (d) { if (d.m !== G.mapId) return; (d.die || []).forEach(function (id) { var m = G.mobs[id]; if (m) { m.dead = true; G.fxAdd('poof', m.x, m.y, 1, 0); setTimeout(function () { delete G.mobs[id]; }, 700); } }); });
+    NET.on('me', function (d) { if (d.m !== G.mapId) return; (d.die || []).forEach(function (id) { var m = G.mobs[id]; if (m) { m.dead = true; G.fxAdd('poof', m.x, m.y, 1, 0); setTimeout(function () { delete G.mobs[id]; }, G.mobDieMs ? G.mobDieMs(m) + 50 : 700); } }); });
     NET.on('dr', function (d) { if (d.m !== G.mapId) return; (d.add || []).forEach(function (x) { if (!G.drops[x.id]) { x.t0 = G.t; x.pop = 0; G.drops[x.id] = x; } }); (d.rm || []).forEach(function (id) { if (G.drops[id]) G.dropGone(G.drops[id], d.by || null); delete G.drops[id]; }); });
     NET.on('pk', function (d, from) { if (d.m !== G.mapId || !G.auth) return; var dr = G.drops[d.id]; if (!dr) return; if (dr.owner && dr.owner !== from && G.t - dr.t0 < 15 && (G.others[dr.owner] || dr.owner === NET.me)) return;
       G.dropGone(dr, from); delete G.drops[d.id]; NET.send('dr', { m: G.mapId, rm: [d.id], by: from }); NET.send('pg', { d: dr }, from); });

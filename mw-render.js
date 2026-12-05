@@ -80,13 +80,23 @@
   function nameTag(c, t, x, y, col) { c.save(); c.font = TAGF; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; var w = Math.ceil(c.measureText(t).width) + 5, h = 16, l = Math.round(x) - Math.floor(w / 2), T = Math.round(y); c.fillStyle = 'rgba(0,0,0,0.627)'; c.fillRect(l + 1, T, w - 2, 1); c.fillRect(l, T + 1, w, h - 2); c.fillRect(l + 1, T + h - 1, w - 2, 1); c.fillStyle = col || '#fff'; c.fillText(t, l + 2, T + 12); c.restore(); }
   // ---------- 怪物 ----------
   var FACE = { frog: -1, opossum: -1 };
+  // 原著怪物每一格的時間（mw-ms-mobt.js，依 Mob.wz 編號）
+  function MOBT(D) { var T = window.MW_MOBT; return T && D && T[String(D.id)]; }
+  function mobDur(TT, an) { var q = TT && TT[an], t = 0; if (!q) return 300; q.forEach(function (f) { t += f[0]; }); return t; }
+  // 倒下的怪物要等原著倒下動畫播完才移除（毫秒）
+  G.mobDieMs = function (m) { var D = m && MW.MOBS[m.type], TT = MOBT(D); return TT && TT.die ? mobDur(TT, 'die') : 700; };
   function drawMobs(c) {
     Object.keys(G.mobs).forEach(function (k) {
       var m = G.mobs[k], D = MW.MOBS[m.type], art = A.mobs[D.art], I = G.img.mob && G.img.mob[D.art]; if (!I) return;
-      var an = m.dead ? 'die' : (G.t - (m.hitT || -9) < 0.3 ? 'hit' : m.st === 'move' ? 'move' : 'stand'); if (!I[an]) an = 'stand';
-      var n = art.anims[an].n, fp = art.fps ? art.fps[an] || 6 : 8, fi = an === 'die' ? Math.min(n - 1, Math.floor((G.t - (m.deadT || (m.deadT = G.t))) * fp)) : Math.floor(m.t * fp) % n, s = art.scale;
+      // 原著：每一格照 Mob.wz 的 delay（沒寫是 100ms）與透明度 a0→a1；被打（hit1）播一次、倒下（die1）播完就消失（不另外淡出）
+      var TT = MOBT(D), hitMs = mobDur(TT, 'hit'), an = m.dead ? 'die' : (I.hit && (G.t - (m.hitT || -9)) * 1000 < hitMs ? 'hit' : m.st === 'move' ? 'move' : 'stand'); if (!I[an]) an = 'stand';
+      if (m.an !== an) { m.an = an; m.anT = an === 'hit' ? m.hitT : an === 'die' ? (m.deadT || (m.deadT = G.t)) : G.t; }
+      var n = art.anims[an].n, seq = TT && TT[an] && TT[an].length === n ? TT[an] : null, ms = (G.t - m.anT) * 1000, fi = 0, al = 1, s = art.scale;
+      if (seq) { var tot = 0; seq.forEach(function (f) { tot += f[0]; }); if (an === 'die' && ms >= tot) return; if (an !== 'die' && an !== 'hit') ms = ms % tot; else ms = Math.min(ms, tot - 1);
+        for (fi = 0; fi < n; fi++) { if (ms < seq[fi][0]) break; ms -= seq[fi][0]; } fi = Math.min(fi, n - 1); var F = seq[fi]; al = Math.max(0, Math.min(1, (F[1] + (F[2] - F[1]) * Math.min(1, ms / F[0])) / 255)); }
+      else { var fp = art.fps ? art.fps[an] || 6 : 8; fi = an === 'die' ? Math.min(n - 1, Math.floor(ms / 1000 * fp)) : Math.floor(ms / 1000 * fp) % n; }
       var face = (m.dir || 1) * (FACE[D.art] || (D.art.indexOf('ms_') === 0 ? -1 : 1)), x = m.x, y = m.y + (m.yo || 0);
-      c.save(); c.globalAlpha = m.dead ? Math.max(0, 1 - (G.t - m.deadT) * 1.4) : 1; c.translate(x, y); c.scale(face, 1); c.imageSmoothingEnabled = false;
+      c.save(); c.globalAlpha = al; c.translate(x, y); c.scale(face, 1); c.imageSmoothingEnabled = false;
       c.drawImage(I[an], fi * art.w, 0, art.w, art.h, -art.w * s / 2, -art.h * s, art.w * s, art.h * s); c.restore(); c.imageSmoothingEnabled = true;
       // 原著怪物血條：52×10（黑、白、黑三層框），在身體上方 30px，被打之後出現；有 MobGage 的王改在畫面上方顯示
       if (!m.dead && G.t - (m.hitT || -9) < 5 && !(MW.V83FX && MW.V83FX.gage(D))) { var bx = Math.round(x) - 26, by2 = Math.round(y - m.h) - 30, bw2 = Math.floor(Math.max(0, Math.min(1, m.hp / m.hpMax)) * 46);
@@ -101,7 +111,11 @@
   var MESO_D = [[80, 80, 80, 80], [80, 80, 80, 80], [200, 200, 200, 200], [4000, 120, 120, 120]];
   function mesoFrame(v, t) { var k = v < 50 ? 0 : v < 100 ? 1 : v < 1000 ? 2 : 3, s = X3 && X3.meso['0900000' + k]; if (!s) return null; var D = MESO_D[k], tot = 0, i; for (i = 0; i < s.length; i++) tot += D[i] || D[D.length - 1]; var ms = (t * 1000) % tot;
     for (i = 0; i < s.length; i++) { var d = D[i] || D[D.length - 1]; if (ms < d) break; ms -= d; } var f = s[Math.min(i, s.length - 1)], im = im3(f[0]); return im ? { im: im, oy: f[2] } : null; }
-  function dropArt(d, t) { if (d.meso) return mesoFrame(d.meso, t); var ic = MW.ICON.get(d.item.id); return ic ? { im: ic, oy: ic.height } : null; }
+  // 道具：原著掉在地上的圖 info/iconRaw（mw-ms-iconraw.js，進遊戲後才下載；自訂道具沒有原著圖，維持道具欄圖示）
+  var RAW = {}, rawLd = 0;
+  function rawImg(id) { var X = window.MW_ICONRAW; if (!X) { if (!rawLd) { rawLd = 1; var sc = document.createElement('script'); sc.src = 'mw-ms-iconraw.js?v=55'; document.head.appendChild(sc); } return null; }
+    if (!id) return null; var e = X[id]; if (!e) return false; var r = RAW[id]; if (!r) { r = RAW[id] = { im: new Image(), oy: e[2] }; r.im.src = e[0]; } return r.im.complete && r.im.naturalWidth ? r : null; }
+  function dropArt(d, t) { if (d.meso) return mesoFrame(d.meso, t); var r = rawImg(d.item.id); if (r !== false) return r; var ic = MW.ICON.get(d.item.id); return ic ? { im: ic, oy: ic.height } : null; }
   function dropPos(d) { var t = G.t - d.t0, fx = d.fx != null ? d.fx : d.x, fy = d.fy != null ? d.fy : d.y, V = 400, up = fy - d.y, fl = up > 0 ? Math.min(1, ((up < 100 ? Math.floor(Math.sqrt((100 - up) * 2.5)) : 0) + 1) * 0.03 + 0.5) : 1;
     if (t < fl) { var k = Math.min(1, t * 2) + (t > 0.5 ? Math.min(1, (t - 0.5) / (fl - 0.5)) : 0); return { x: fx + (d.x - fx) * k / 2, y: fy - V * t + 400 * t * t, air: 1, ang: d.meso ? 0 : 2 * Math.PI * t / 0.3 }; }
     var yEnd = fy - V * fl + 400 * fl * fl; if (d.y > yEnd) { var y2 = yEnd + V * (t - fl); if (y2 < d.y) return { x: d.x, y: y2, air: 1, ang: d.meso ? 0 : 2 * Math.PI * t / 0.3 }; }
@@ -113,7 +127,7 @@
     if (by === me || by === 'me') { var Q = G.pet; if (G.me.pet && Q && Math.hypot(Q.x - x, Q.y - y) < Math.hypot(P.x - x, P.y - y)) return { o: Q, pet: 1 }; return { o: P }; }
     var o = G.others[by]; if (o) { if (o.p && o.px != null && Math.hypot(o.px - x, o.py - y) < Math.hypot(o.x - x, o.y - y)) return { o: { x: o.px, y: o.py }, pet: 1 }; return { o: o }; } return null; }
   function drawDrops(c) {
-    if (!X3) return;
+    if (!X3) return; rawImg('');
     (G.goneQ || []).splice(0).forEach(function (g) { var p = dropPos(g.d), L = g.by ? looter(g.by, p.x, p.y) : null; FLY.push({ d: g.d, t0: G.t, sx: p.x, sy: p.y, L: L, at: G.t - g.d.t0 }); });
     Object.keys(G.drops).forEach(function (k) { var d = G.drops[k];
       if (!d.snd) { d.snd = 1; if (G.t - d.t0 < 0.5 && performance.now() - dropSndT > 300) { dropSndT = performance.now(); G.snd('drop'); } }
