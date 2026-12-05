@@ -280,7 +280,7 @@
   function progTxt(id) { var D = QD.q[id], L = [];
     (D.it1 || []).forEach(function (p) { if (p[1] > 0) L.push('#t' + p[0] + '# ' + Math.min(pooled(p[0]), p[1]) + '/' + p[1]); });
     mobProg(id).forEach(function (m) { L.push('#o' + m[0] + '# ' + m[1] + '/' + m[2]); }); return L.join('\\n'); }
-  QD.progTxt = progTxt;
+  QD.progTxt = progTxt; QD.mobProg = mobProg; QD.askCounts = function (ids) { return askCounts(ids); }; QD.peerCounts = function () { return PC; }; QD.peers = function () { return partyPeers(); };   // 任務提示視窗用（任務道具＝隊伍成員加總）
   // ---------- 點 NPC ----------
   function rel(npc) { var A = [], B = [];
     Object.keys(QD.q).forEach(function (id) { var D = QD.q[id], s = QD.state(id);
