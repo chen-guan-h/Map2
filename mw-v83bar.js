@@ -64,7 +64,7 @@
     var quickBt = B(A.bt.QuickSlot, TABS_X + 150, 6, function () { S.quick = 1; ls('mw_quick', 1); }), quickBtD = B(A.bt.QuickSlotD, TABS_X + 150, 6, function () { S.quick = 0; ls('mw_quick', 0); });
     var maxBt = B(A.btMax, 536, 12, function () { setChat(3); }), minBt = B(A.btMin, 536, 12, function () { setChat(1); });
     var MENU = { GameMenu: ['BtChannel', 'BtGameOpt', 'BtSysOpt', 'BtQuit'], ShortCut: ['BtItem', 'BtEquip', 'BtStat', 'BtSkill', 'BtComm', 'BtQuest'] };
-    var ACT = { BtChannel: function () { open('chan'); }, BtGameOpt: function () { open('gameopt'); }, BtSysOpt: function () { open('sysopt'); }, BtQuit: function () { G.save(); location.reload(); },
+    var ACT = { BtChannel: function () { open('chan'); }, BtGameOpt: function () { open('gameopt'); }, BtSysOpt: function () { open('sysopt'); }, BtQuit: function () { G.save(); try { localStorage.removeItem('mw_resume'); } catch (e) { } if (MW.LOGIN) MW.LOGIN.key = null; location.reload(); },   /* 手動登出：一定回到登入畫面 */
       BtItem: function () { open('inv'); }, BtEquip: function () { open('eq'); }, BtStat: function () { open('stat'); }, BtSkill: function () { open('skill'); },
       BtComm: function () { MW.UL_TAB = MW.QUEST && MW.QUEST.party ? 1 : 0; open('userlist'); }, BtQuest: function () { open('quest'); } };
     // 選單底圖：按鈕數變少時，把原著底圖中間按鈕的部分截掉（上 24＋每顆 26，下面保留原著的尖角）

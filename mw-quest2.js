@@ -291,7 +291,7 @@
   function openOld(npc) { oldTalk('o' + npc); }
   function defLine(npc) { var L = QD.dl[npc]; return L && L.length ? L[Math.floor(Math.random() * L.length)] : null; }
   function talk(npc) {
-    if (QD.busy) { if (dlg && dlg.style.display !== 'none' && dlg.innerHTML) return; close(); }   // 對話框已經不見了卻還卡著：解除
+    if (QD.busy) { if (dlg && dlg.style.display !== 'none' && dlg.innerHTML) { if (MW.UI && MW.UI.diag) G().sys('[診斷] 對話框已經開著，這次點擊不處理'); return; } close(); }   // 對話框已經不見了卻還卡著：解除
     var N = MW.NPCS['o' + npc]; if (!N) return;
     var R = rel(npc), scr = QD.scr[npc], c = new Ctx(npc), qs = R.end.concat(R.start);
     var ids = []; R.end.forEach(function (id) { (QD.q[id].it1 || []).forEach(function (p) { if (ids.indexOf(p[0]) < 0) ids.push(p[0]); }); });

@@ -116,8 +116,10 @@
     keyboard();
     // 點 NPC：在所有介面之前先判斷（只要點的不是介面按鈕、視窗），一點就對話；萬一手機沒送 pointerdown，用 click 補一次
     var tapT = 0;
-    function npcTap(e) { if (e.target !== MW.R.cv || !G.map) return; if (MW.V83WIN && MW.V83WIN.hit && MW.V83WIN.hit(e)) return; if (MW.V83BAR && MW.V83BAR.hitUI && MW.V83BAR.hitUI(e)) return;
-      if (Date.now() - tapT < 400) return; if (canvasTap(e)) tapT = Date.now(); }
+    function npcTap(e) { if (!G.map || !MW.R || !MW.R.cv || document.getElementById('login')) return;
+      var why = e.target !== MW.R.cv ? '點到的不是遊戲畫面而是 ' + elName(e.target) : MW.V83WIN && MW.V83WIN.hit && MW.V83WIN.hit(e) ? '點到視窗' : MW.V83BAR && MW.V83BAR.hitUI && MW.V83BAR.hitUI(e) ? '點到下方介面' : '';
+      if (why) { if (e.type === 'pointerdown' && e.target !== MW.R.cv) diag(e, why); return; }
+      if (Date.now() - tapT < 400) return; var r = canvasTap(e); if (r) tapT = Date.now(); diag(e, r ? '→ 跟 ' + MW.NPCS[r].n + ' 對話' : '沒點到 NPC'); }
     window.addEventListener('pointerdown', npcTap, true); window.addEventListener('click', npcTap, true);
     $('mapinfo').addEventListener('click', function () { UI.open('who'); });
     UI.onMap();
@@ -220,8 +222,15 @@
     var R = MW.R, wx = e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2, wy = e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2;
     var best = null, bd = 1e9; (G.map.npcs || []).forEach(function (n) { var N = MW.NPCS[n[0]], art = N && (N.look ? {} : A.npcs[N.art]); if (!art) return; var h = N.look ? 80 : art.h * (art.scale || 0.5), w = N.look ? 44 : art.w * (art.scale || 0.5), dx = Math.abs(wx - n[1]);
       if (dx < w / 2 + 24 && wy < n[2] + 75 && wy > n[2] - h - 12 && dx < bd) { bd = dx; best = n; } });   // 手指點：範圍放寬（含名牌、名牌下面的「Click」提示），只找最近的一位
-    if (best) { UI.talk(best[0]); return true; } return false;
+    UI._tapW = [Math.round(wx), Math.round(wy)];
+    if (best) { UI.talk(best[0]); return best[0]; } return false;
   }
+  // 開發者診斷：開發者模式下，點遊戲畫面時在聊天欄顯示一行（點到哪裡、最近的 NPC 在哪、結果），找出點不到 NPC 的原因
+  function elName(el) { return el ? el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '') : '?'; }
+  function diag(e, res) { if (lsGet('mw_gm') !== '1') return; try { var R = MW.R, wx = Math.round(e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2), wy = Math.round(e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2), nb = null, bd = 1e9;
+    (G.map.npcs || []).forEach(function (n) { var d = Math.abs(n[1] - wx) + Math.abs(n[2] - 40 - wy); if (d < bd) { bd = d; nb = n; } });
+    G.sys('[診斷] ' + e.type + ' 點(' + wx + ',' + wy + ')' + (nb ? ' 最近 ' + MW.NPCS[nb[0]].n + '(' + nb[1] + ',' + nb[2] + ')' : '') + ' 畫面 ' + innerWidth + '×' + innerHeight + ' dpr' + (window.devicePixelRatio || 1) + ' ' + res + (MW.QD && MW.QD.busy ? '（對話中）' : '')); } catch (x) { } }
+  UI.diag = diag;
   // ---------- 依道具 id 使用（快捷欄、寵物自動吃藥共用） ----------
   UI.useItemId = function (id, silent) { var i = G.me.inv.use.findIndex(function (x) { return x.id === id; }); if (i < 0) { if (!silent) G.sys('「' + (MW.ITEMS[id] || { n: id }).n + '」用完了'); return false; } var D = MW.ITEMS[id]; if (D.scroll) return false; UI.useItem(i); return true; };
   UI.useItem = function (idx) {
