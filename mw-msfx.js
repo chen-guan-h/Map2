@@ -13,12 +13,14 @@
   function G() { return MW.G; }
   var cur = null;   // 正在施放的技能
   // 加特效：k＝遊戲原本的特效種類；有原著特效就改畫原著的
-  function add(sk, k, x, y, f, delay, tx) {
+  function add(sk, k, x, y, f, delay, tx, o) {
     var S = F.fx[sk]; if (!S) return false; var t0 = G().t + (delay || 0);
     if (k === 'hit') { if (S.hit) { X.list.push({ s: S.hit, t0: t0, x: x, y: y + 20, f: f }); return true; } return false; }
     if (k === 'buff') { if (S.eff) X.list.push({ s: S.eff, t0: t0, x: x, y: y, f: f, follow: 1 }); if (S.aff) X.list.push({ s: S.aff, t0: t0 + (S.eff ? dur(S.eff) : 0), x: x, y: y, f: f, follow: 1 }); return !!(S.eff || S.aff); }
     var any = false; if (S.eff) { X.list.push({ s: S.eff, t0: t0, x: x, y: y, f: f, follow: 1 }); any = true; }
-    if (S.ball) { X.list.push({ s: S.ball, t0: t0 + 0.12, x: x + f * 20, y: y - 40, f: f, tx: tx, ball: 1, loop: 1 }); any = true; }
+    // 魔法彈：原著從前方 50、腳底上 28 出發，每像素 1.5ms 飛到怪物身上（mw-game.js procAtk 算好放在 o；出手時間已含在 delay）
+    if (S.ball) { var sx = o && o.sx != null ? o.sx : x + f * 50, sy = o && o.sy != null ? o.sy : Math.round(y) - 28, ex = tx != null ? tx : x + f * 300, ey = o && o.ty != null ? o.ty : sy;
+      X.list.push({ s: S.ball, t0: o ? t0 : G().t + (delay || 0), eff: !!S.eff, x: sx, y: sy, f: f, tx: ex, ty: ey, dur: o && o.dur != null ? o.dur : Math.floor(Math.hypot(ex - sx, ey - sy) * 1.5) / 1000, ball: 1, loop: 1 }); any = true; }
     return any || !!S.hit;
   }
   // ---------- 掛上遊戲 ----------
@@ -26,13 +28,17 @@
     var g = G(), N = MW.NET; if (!g || !g.attack || !g.fxAdd || !N || !N.handlers || !N.handlers.fx || !MW.R || !MW.R.draw) return; clearInterval(hook);
     var at = g.attack; g.attack = function (sk) { cur = sk && F.fx[sk] ? sk : null; try { return at.apply(this, arguments); } finally { cur = null; } };
     var us = g.useSkill; g.useSkill = function (sk) { cur = F.fx[sk] ? sk : null; try { return us.apply(this, arguments); } finally { cur = null; } };
-    var fa = g.fxAdd; g.fxAdd = function (k, x, y, f, delay, tx) { if (cur && add(cur, k, x, y, f, delay, tx)) return; return fa.apply(this, arguments); };
+    // 飛鏢／箭類技能沒有自己的飛行圖（例如雙飛斬）：照原著飛出身上的飛鏢、箭（mw-v83fx2.js 畫）
+    var fa = g.fxAdd; g.fxAdd = function (k, x, y, f, delay, tx, o) { if (cur && add(cur, k, x, y, f, delay, tx, o)) { if ((k === 'star' || k === 'arrow' || k === 'rock') && !F.fx[cur].ball) return fa.apply(this, arguments); return; } return fa.apply(this, arguments); };
+    // 攻擊打中的時間往後延（mw-game.js procAtk）：延後時還原這次的技能
+    var ci = g.ctxs ? g.ctxs.push({ get: function () { return cur; }, set: function (v) { cur = v; } }) - 1 : -1;
+    X.hasBall = function (k) { var sk = k && ci >= 0 ? k.c[ci] : null; return !!(sk && F.fx[sk] && F.fx[sk].ball); };
     var sd = N.send; N.send = function (name, d) { if (name === 'fx' && cur && d && typeof d === 'object') d.s = cur; return sd.apply(this, arguments); };
     var hf = N.handlers.fx; N.on('fx', function (d) { cur = d && F.fx[d.s] ? d.s : null; try { hf.apply(this, arguments); } finally { cur = null; } });
     // 畫：在整個畫面畫完後，用世界座標畫特效
     var d0 = MW.R.draw; MW.R.draw = function (dt) { d0.apply(this, arguments); var c = MW.R.cx, R = MW.R; if (!c || !g.map || !X.list.length) return; c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); c.translate(Math.round(-g.cam.x + R.vw / 2), Math.round(-g.cam.y + R.vh / 2)); c.imageSmoothingEnabled = false;
       X.list = X.list.filter(function (e) { var t = g.t - e.t0; if (t < 0) return true; var D = dur(e.s);
-        if (e.ball) { var fly = 0.28, p = Math.min(1, t / fly), x = e.x + ((e.tx != null ? e.tx : e.x + e.f * 250) - e.x) * p; if (t > fly) return false; drawS(c, e.s, t % D, x, e.y, e.f); return true; }
+        if (e.ball) { if (t >= e.dur) return false; var p = e.dur ? t / e.dur : 1; drawS(c, e.s, t % D, e.x + (e.tx - e.x) * p, e.y + (e.ty - e.y) * p, e.f); return true; }
         if (t > D) return false; var x2 = e.follow && e.me ? g.pl.x : e.x; drawS(c, e.s, t, x2, e.y, e.f); return true; });
       c.restore(); };
     // 原著音效（有對應的才換；沒有的維持原本的合成音）

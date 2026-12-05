@@ -25,10 +25,12 @@
     function specs(act) { var B = window.MW_MS && window.MW_MS.base; return B && B.specs && B.specs[act]; }
     // ---------- 接在 fxAdd：近戰 → 殘影；飛鏢／箭／子彈 → 原著飛行圖 ----------
     var MELEE = { slash: 1, slashBig: 1, sweep: 1, fist: 1 }, SHOT = { star: 1, arrow: 1, rock: 1 };
-    var fa = G.fxAdd; G.fxAdd = function (k, x, y, f, delay, tx) { var r = fa.apply(this, arguments);
+    var fa = G.fxAdd; G.fxAdd = function (k, x, y, f, delay, tx, o) { var r = fa.apply(this, arguments);
       if (AF && (MELEE[k] || SHOT[k])) { var w = who(x, y);
         if (MELEE[k] && w) LIST.push({ kind: 'trail', w: w, t0: G.t + (delay || 0), f: f, x: x, y: y });
-        if (SHOT[k]) LIST.push({ kind: 'shot', w: w, t0: G.t + (delay || 0), f: f, x: x, y: y, tx: tx != null ? tx : x + f * 250 });
+        // 原著飛行：從腳底上 28、每像素 1.5ms；一次多支時依技能間隔出手、終點上下每支差 14（mw-game.js procAtk 算好放在 o）
+        if (SHOT[k]) { var T = tx != null ? tx : x + f * 400, sy = o && o.sy != null ? o.sy : Math.round(y) - 28, sx = o && o.sx != null ? o.sx : x, ty = o && o.ty != null ? o.ty : sy, n = (o && o.n) || 1, dur = o && o.dur != null ? o.dur : Math.abs(T - sx) * 1.5 / 1000;
+          for (var i = 0; i < n; i++) LIST.push({ kind: 'shot', w: w, t0: G.t + (delay || 0) + i * ((o && o.gap) || 0), f: f, sx: sx, sy: sy, tx: T, ty: ty + 7 - 7 * n + 14 * i, dur: dur }); }
         G.fx = G.fx.filter(function (e) { return !(MELEE[e.k] || SHOT[e.k]); }); }   // 自創的弧線、圓點拿掉
       return r; };
     function ammoSeq(w) { var B = AF.bul, wid = w && w.wid, cat = Math.floor(+wart(wid) / 10000);
@@ -45,8 +47,8 @@
             e.seq = A[String(k)]; e.t0 += st / 1000 * (e.w.self ? (P.sf || 1) : 1); e.dur = seqDur(e.seq); return true; }
           if (t > e.dur) return false; var X = e.w.self ? G.pl.x : e.w.o ? e.w.o.x : e.x, Y = e.w.self ? G.pl.y : e.w.o ? e.w.o.y : e.y, F = e.w.self ? G.pl.face : e.f;
           drawSeq(c, e.seq, t, X, Y, F === 1); return true; }
-        if (e.kind === 'shot') { var dur = 0.28; if (t > dur) return false; if (!e.seq) e.seq = ammoSeq(e.w); if (!e.seq) return false;
-          var p = t / dur, px = e.x + (e.tx - e.x) * p, py = e.y - 42, loop = seqDur(e.seq) || 1; drawSeq(c, e.seq, t % loop, px, py, e.tx > e.x); return true; }
+        if (e.kind === 'shot') { if (t >= e.dur) return false; if (!e.seq) e.seq = ammoSeq(e.w); if (!e.seq) return false;
+          var p = e.dur ? t / e.dur : 1, px = e.sx + (e.tx - e.sx) * p, py = e.sy + (e.ty - e.sy) * p, loop = seqDur(e.seq) || 1; drawSeq(c, e.seq, t % loop, px, py, e.tx > e.sx); return true; }
         return false; });
       mobTags(c); }
     // ---------- 怪物名牌 ----------
@@ -60,7 +62,10 @@
         c.save(); c.font = TF; var nw = Math.ceil(c.measureText(D.n).width), lw = ims.length ? ims.reduce(function (s, i) { return s + i.width; }, 0) + 1 : 0, w = lw + nw + 5, h = 16, x = Math.round(m.x) - Math.floor(w / 2), y = Math.round(m.y) + 2;
         c.fillStyle = 'rgba(0,0,0,0.667)'; c.fillRect(x + lw + 1, y, w - lw - 2, 1); c.fillRect(x + lw, y + 1, w - lw, h - 2); c.fillRect(x + lw + 1, y + h - 1, w - lw - 2, 1);
         var xx = x; ims.forEach(function (i) { c.drawImage(i, xx, y + 2); xx += i.width; }); c.fillStyle = MC[set]; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText(D.n, x + lw + 2, y + 13); c.restore(); }); }
-    MW.V83FX2 = { list: function () { return LIST; } };
+    // 自己這一下的殘影從第幾格開始（原著揮擊聲在這一格）；沒有殘影：-1
+    function trailFrame(anim) { if (!AF) return -1; var wid = G.me.eq.weapon && G.me.eq.weapon.id, nm = AF.wa[wart(wid)], set = nm && AF.aft[nm], lv = mastLv(wid);
+      var L = set && (set[String(lv)] || set['0']), A = L && L[actOf(anim)]; if (!A) return -1; return Math.min.apply(null, Object.keys(A).map(Number)); }
+    MW.V83FX2 = { list: function () { return LIST; }, trailFrame: trailFrame };
     var d0 = R.draw; R.draw = function () { d0.apply(this, arguments); try { if (!G.map || document.getElementById('login')) return; var c = R.cx; c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); c.translate(Math.round(-G.cam.x + R.vw / 2), Math.round(-G.cam.y + R.vh / 2)); c.imageSmoothingEnabled = false; world(c); c.restore(); } catch (e) { console.error(e); } };
   }
 })();

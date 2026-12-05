@@ -94,16 +94,41 @@
     });
   }
   // ---------- 掉落物 ----------
+  // 原著（參考 Voyage Client 從原著量出的值）：從怪物的位置拋出 Y = Ys - 400t + 400t²、X 前 0.5 秒走一半、1 秒落地（往下的落差再直線落下）；
+  //   道具（楓幣以外）在空中每 0.3 秒轉一圈；落地後上下 3 像素浮動；撿起 0.7 秒飛向撿的人並淡出；過期淡出 1 秒；圖原尺寸（楓幣 Item.wz 0900.img 動畫）
+  var X3 = window.MW_FX3, IM3 = {}, FLY = [], dropSndT = 0;
+  function im3(k) { var i = IM3[k]; if (!i) { i = IM3[k] = new Image(); i.src = X3.img[k]; } return i.complete && i.naturalWidth ? i : null; }
+  var MESO_D = [[80, 80, 80, 80], [80, 80, 80, 80], [200, 200, 200, 200], [4000, 120, 120, 120]];
+  function mesoFrame(v, t) { var k = v < 50 ? 0 : v < 100 ? 1 : v < 1000 ? 2 : 3, s = X3 && X3.meso['0900000' + k]; if (!s) return null; var D = MESO_D[k], tot = 0, i; for (i = 0; i < s.length; i++) tot += D[i] || D[D.length - 1]; var ms = (t * 1000) % tot;
+    for (i = 0; i < s.length; i++) { var d = D[i] || D[D.length - 1]; if (ms < d) break; ms -= d; } var f = s[Math.min(i, s.length - 1)], im = im3(f[0]); return im ? { im: im, oy: f[2] } : null; }
+  function dropArt(d, t) { if (d.meso) return mesoFrame(d.meso, t); var ic = MW.ICON.get(d.item.id); return ic ? { im: ic, oy: ic.height } : null; }
+  function dropPos(d) { var t = G.t - d.t0, fx = d.fx != null ? d.fx : d.x, fy = d.fy != null ? d.fy : d.y, V = 400, up = fy - d.y, fl = up > 0 ? Math.min(1, ((up < 100 ? Math.floor(Math.sqrt((100 - up) * 2.5)) : 0) + 1) * 0.03 + 0.5) : 1;
+    if (t < fl) { var k = Math.min(1, t * 2) + (t > 0.5 ? Math.min(1, (t - 0.5) / (fl - 0.5)) : 0); return { x: fx + (d.x - fx) * k / 2, y: fy - V * t + 400 * t * t, air: 1, ang: d.meso ? 0 : 2 * Math.PI * t / 0.3 }; }
+    var yEnd = fy - V * fl + 400 * fl * fl; if (d.y > yEnd) { var y2 = yEnd + V * (t - fl); if (y2 < d.y) return { x: d.x, y: y2, air: 1, ang: d.meso ? 0 : 2 * Math.PI * t / 0.3 }; }
+    var land = d.landT || (d.landT = G.t); return { x: d.x, y: Math.trunc(d.y + 3 * Math.sin((G.t - land) * Math.PI)), air: 0, ang: 0 }; }
+  function drawArt(c, a, x, y, ang, alpha) { if (!a) return; c.save(); c.globalAlpha = alpha == null ? 1 : alpha;
+    if (ang) { c.translate(Math.round(x), Math.round(y - a.oy + a.im.height / 2)); c.rotate(ang); c.drawImage(a.im, Math.round(-a.im.width / 2), Math.round(-a.im.height / 2)); }
+    else c.drawImage(a.im, Math.round(x - a.im.width / 2), Math.round(y - a.oy)); c.restore(); }
+  function looter(by, x, y) { var me = MW.NET.me || 'me', P = G.pl;
+    if (by === me || by === 'me') { var Q = G.pet; if (G.me.pet && Q && Math.hypot(Q.x - x, Q.y - y) < Math.hypot(P.x - x, P.y - y)) return { o: Q, pet: 1 }; return { o: P }; }
+    var o = G.others[by]; if (o) { if (o.p && o.px != null && Math.hypot(o.px - x, o.py - y) < Math.hypot(o.x - x, o.y - y)) return { o: { x: o.px, y: o.py }, pet: 1 }; return { o: o }; } return null; }
   function drawDrops(c) {
-    var me = MW.NET.me || 'me';
-    Object.keys(G.drops).forEach(function (k) { var d = G.drops[k], p = d.pop, y = d.y - 14 - Math.sin(Math.min(1, p) * Math.PI) * 50 - Math.sin(G.t * 3 + d.x) * 2, x = d.x;
-      var ic = d.meso ? MW.ICON.meso(d.meso) : MW.ICON.get(d.item.id); if (ic) c.drawImage(ic, x - 14, y - 14, 28, 28);
-      if (d.owner && d.owner !== me && G.t - d.t0 < 15) { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(x, y, 16, 0, 7); c.fill(); } });
+    if (!X3) return;
+    (G.goneQ || []).splice(0).forEach(function (g) { var p = dropPos(g.d), L = g.by ? looter(g.by, p.x, p.y) : null; FLY.push({ d: g.d, t0: G.t, sx: p.x, sy: p.y, L: L, at: G.t - g.d.t0 }); });
+    Object.keys(G.drops).forEach(function (k) { var d = G.drops[k];
+      if (!d.snd) { d.snd = 1; if (G.t - d.t0 < 0.5 && performance.now() - dropSndT > 300) { dropSndT = performance.now(); G.snd('drop'); } }
+      var p = dropPos(d); drawArt(c, dropArt(d, G.t - d.t0), p.x, p.y, p.ang, 1); });
+    FLY = FLY.filter(function (f) { var t = G.t - f.t0, a = dropArt(f.d, f.at + t);
+      if (!f.L) { if (t >= 1) return false; drawArt(c, a, f.sx, f.sy, 0, 1 - t); return true; }
+      if (t >= 0.7) return false; var o = f.L.o, tx = o.x, ty = f.L.pet ? o.y : o.y - 32, k = t / 0.7, ms = t * 1000;
+      var x = f.sx + (tx - f.sx) * k, y = f.sy + (ty - f.sy) * k - 40 + (ms - 350) * (ms - 350) * 160 / 490000, al = ms < 420 ? 1 : (255 - (ms - 420) * 192 / 280) / 255;
+      drawArt(c, a, x, y, 0, al); return true; });
   }
   // ---------- 角色（自己與其他玩家） ----------
   // 角色：原著做法的分層紙娃娃（mw-doll.js）；圖檔朝右，朝左時整個翻轉
   function drawChar(c, o) {   // o: x,y,face,g,anim,t,name,weapon,alpha,climbMove,look,ex,sf,rope,blinkT
-    if (o.anim === 'dead') { drawTomb(c, o.x, o.y); nameTag(c, o.name, o.x, o.y + 6); return; }
+    if (o.anim === 'dead' && drawDead(c, o)) return;
+    if (o.anim !== 'dead') { if (TOMBS[o.name || '']) delete TOMBS[o.name || '']; if (ALIVE.m === G.mapId) ALIVE[o.name || ''] = 1; else ALIVE = { m: G.mapId }; }
     var CR = MW.CASH && o.cs ? MW.CASH.pre(c, o) : null, anim0 = o.anim;   // 原著商城道具：椅子、坐騎畫在角色後面
     if (CR && CR.anim) o = Object.assign({}, o, { anim: CR.anim });
     c.save(); c.globalAlpha = o.alpha == null ? 1 : o.alpha; c.translate(o.x + (CR ? CR.dx : 0), o.y + 1 + (CR ? CR.dy : 0));
@@ -116,7 +141,6 @@
     if (!(CR && MW.CASH.nameTag(c, o, o.name, o.x, o.y + 6, o.me ? '#fff' : '#bde3ff'))) nameTag(c, o.name, o.x, o.y + 6, o.me ? '#fff' : '#bde3ff');
     if (o.say && G.t - o.sayT < 5 && CR && MW.CASH.bubble(c, o, o.say, o.x, o.y - 96)) { }
     else if (o.say && G.t - o.sayT < 5 && MW.V83FX && MW.V83FX.balloon(c, o.say, o.x, o.y)) { }
-    else if (o.say && G.t - o.sayT < 5) { c.font = '12px "Noto Sans TC",sans-serif'; var w = Math.min(180, c.measureText(o.say).width + 14); c.fillStyle = 'rgba(255,255,255,.95)'; c.strokeStyle = '#333'; c.lineWidth = 1; c.beginPath(); c.roundRect ? c.roundRect(o.x - w / 2, o.y - 96, w, 22, 6) : c.rect(o.x - w / 2, o.y - 96, w, 22); c.fill(); c.stroke(); c.fillStyle = '#222'; c.textAlign = 'center'; c.fillText(o.say.slice(0, 22), o.x, o.y - 80); }
   }
   // 武器畫在手上（烘焙時記錄了每一格的手與前臂位置）
   function drawWeapon(c, wid, F, sx, sy, behind) {
@@ -130,37 +154,40 @@
     else if (wt === 'knuckle') { c.fillStyle = '#7a5230'; c.beginPath(); c.arc(4, 0, 7, 0, 7); c.fill(); c.fillStyle = '#c0c4cc'; for (var j = -1; j <= 1; j++) c.fillRect(8, j * 4 - 1.5, 4, 3); }
     c.restore();
   }
-  function drawTomb(c, x, y) { c.fillStyle = '#8d8d96'; c.beginPath(); c.moveTo(x - 14, y); c.lineTo(x - 14, y - 26); c.arc(x, y - 26, 14, Math.PI, 0); c.lineTo(x + 14, y); c.fill(); c.strokeStyle = '#444'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#444'; c.fillRect(x - 2, y - 34, 4, 16); c.fillRect(x - 7, y - 28, 14, 4); }
+  // 原著墓碑（Effect.wz Tomb.img/fall）：從 600 像素上方 0.88 秒落下；角色變成幽靈（dead 動作）在墓碑上方 20 繞半徑 10 的圓、每 2 秒一圈，剛倒下 2.5 秒淡入
+  var TOMBS = {}, ALIVE = {};
+  function drawDead(c, o) { if (!X3 || !X3.tomb) return false; var key = o.name || '', T0 = TOMBS[key];
+    if (ALIVE.m !== G.mapId) ALIVE = { m: G.mapId };
+    if (!T0) T0 = TOMBS[key] = { t0: G.t, x: Math.round(o.x), y: Math.round(o.y), fresh: !!(o.me || ALIVE[key]) };
+    var t = G.t - T0.t0, seq = X3.tomb, f = seq[seq.length - 1];
+    if (T0.fresh) { var ms = t * 1000; for (var i = 0; i < seq.length; i++) { if (ms < seq[i][3]) { f = seq[i]; break; } ms -= seq[i][3]; } }
+    var drop = T0.fresh ? Math.round(600 * Math.max(0, 1 - t / 0.88)) : 0, im = im3(f[0]);
+    if (im) c.drawImage(im, T0.x - f[1], T0.y - drop - f[2]);
+    var a = 2 * Math.PI * t / 2, gx = Math.round(T0.x - 10 * Math.cos(a)), gy = Math.round(T0.y - 20 - 10 * Math.sin(a));
+    c.save(); c.globalAlpha = T0.fresh ? Math.min(1, t / 2.5) : 1; c.translate(gx, gy + 1); c.scale(o.face || 1, 1);
+    MW.DOLL.draw(c, { g: o.g, anim: 'dead', t: t, look: o.look, wid: o.weapon, ex: o.ex, blinkT: o.blinkT, behind: 1 }); c.restore();
+    nameTag(c, o.name, o.x, o.y + 6, o.me ? '#fff' : '#bde3ff'); return true; }
   // ---------- 特效 ----------
-  function drawFx(c) {
-    G.fx.forEach(function (f) {
-      if (f.t < 0) return; var t = f.t, x = f.x, y = f.y; c.save();
-      if (f.k === 'slash' || f.k === 'slashBig' || f.k === 'sweep') { if (t > 0.3) { c.restore(); return; } var big = f.k !== 'slash', r = f.k === 'sweep' ? 70 : big ? 55 : 40; c.translate(x + f.f * 34, y - 40); c.scale(f.f, 1); c.globalAlpha = 1 - t / 0.3; c.strokeStyle = f.k === 'sweep' ? '#9fe0ff' : '#fff6c8'; c.lineWidth = big ? 9 : 6; c.shadowColor = '#ffd36b'; c.shadowBlur = 14; c.beginPath(); c.arc(0, 0, r, -1.3 + t * 3, 0.9 + t * 3); c.stroke(); }
-      else if (f.k === 'bolt' || f.k === 'arrow' || f.k === 'star' || f.k === 'rock') {
-        var dur = 0.28, p = Math.min(1, t / dur), tx = f.tx != null ? f.tx : x + f.f * 250, px = x + (tx - x) * p, py = y - 42; if (t > dur + 0.15) { c.restore(); return; }
-        if (p >= 1) { c.globalAlpha = 1 - (t - dur) / 0.15; c.fillStyle = f.k === 'bolt' ? '#9fd8ff' : '#fff2a8'; c.beginPath(); c.arc(px, py, 16 * (t - dur) / 0.15 + 6, 0, 7); c.fill(); }
-        else if (f.k === 'bolt') { var g = c.createRadialGradient(px, py, 0, px, py, 14); g.addColorStop(0, '#fff'); g.addColorStop(0.4, '#7fd0ff'); g.addColorStop(1, 'rgba(60,120,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(px, py, 14, 0, 7); c.fill(); }
-        else if (f.k === 'arrow') { c.translate(px, py); c.scale(f.f, 1); c.strokeStyle = '#7a4a1e'; c.lineWidth = 2; c.beginPath(); c.moveTo(-22, 0); c.lineTo(6, 0); c.stroke(); c.fillStyle = '#ccc'; c.beginPath(); c.moveTo(10, 0); c.lineTo(4, -3); c.lineTo(4, 3); c.fill(); }
-        else if (f.k === 'star') { c.translate(px, py); c.rotate(t * 30); c.fillStyle = '#cfd6e0'; for (var i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(0, 0); c.lineTo(9, 2); c.lineTo(0, 4); c.fill(); } }
-        else { c.fillStyle = '#8c7a66'; c.beginPath(); c.arc(px, py, 5, 0, 7); c.fill(); }
-      }
-      else if (f.k === 'fist') { if (t > 0.3) { c.restore(); return; } c.globalAlpha = 1 - t / 0.3; c.fillStyle = '#ffcf6b'; c.translate(x + f.f * 50, y - 40); for (var j = 0; j < 8; j++) { c.rotate(Math.PI / 4); c.fillRect(8 + t * 60, -2, 12, 4); } }
-      else if (f.k === 'hit') { if (t > 0.25) { c.restore(); return; } c.globalAlpha = 1 - t / 0.25; c.strokeStyle = '#fff'; c.lineWidth = 3; c.translate(x, y); for (var h = 0; h < 6; h++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(6 + t * 40, 0); c.lineTo(14 + t * 70, 0); c.stroke(); } }
-      else if (f.k === 'poof') { var I = G.img.poof, fi = Math.floor(t * 12); if (I && fi < 6) c.drawImage(I, fi * 40, 0, 40, 41, x - 40, y - 70, 80, 82); }
-      else if (f.k === 'buff') { if (t > 1) { c.restore(); return; } c.globalAlpha = 1 - t; for (var b = 0; b < 10; b++) { var a = b / 10 * Math.PI * 2 + t * 4; c.fillStyle = b % 2 ? '#bff' : '#ffe680'; c.fillRect(x + Math.cos(a) * 26, y - 10 - t * 80 - b * 4, 4, 4); } }
-      else if (f.k === 'levelup') { var al = Math.max(0, 1 - t / 1.6); c.globalAlpha = al; var gg = c.createLinearGradient(x - 30, 0, x + 30, 0); gg.addColorStop(0, 'rgba(255,220,90,0)'); gg.addColorStop(0.5, 'rgba(255,240,170,.9)'); gg.addColorStop(1, 'rgba(255,220,90,0)'); c.fillStyle = gg; c.fillRect(x - 30, y - 320, 60, 320); c.fillStyle = '#fff3a8'; c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.strokeStyle = '#7a4a00'; c.lineWidth = 4; c.strokeText('LEVEL UP!', x, y - 120 - t * 30); c.fillText('LEVEL UP!', x, y - 120 - t * 30); }
-      c.restore();
-    });
-  }
-  // ---------- 傷害數字（多段時往上疊） ----------
+  // 自創的特效（弧線、圓點、火花、光圈、LEVEL UP 字）全部拿掉：原著特效由 mw-msfx.js、mw-ms-fx2.js、mw-v83fx2.js 畫，素材還沒載完就不畫
+  function drawFx() { }
+  // ---------- 傷害數字（原著 Effect.wz BasicEff：怪物身上紅色 NoRed（爆擊 NoCri＋底圖）、自己被打紫色 NoViolet、補血藍色 NoBlue、MISS） ----------
+  //   第一位用大字、其他小字；每位從前一位 3/5 處接著排，高低交錯；不透明 0.4 秒、再 0.6 秒淡出，1 秒內上升 30；同一下多行時每行往上 30
+  var SETS = { red: ['NoRed1', 'NoRed0'], crit: ['NoCri1', 'NoCri0'], violet: ['NoViolet1', 'NoViolet0'], blue: ['NoBlue1', 'NoBlue0'] };
+  function numLayout(d) { var N = X3.num, set = d.kind === 'crit' ? 'crit' : d.kind === 'hurt' ? 'violet' : d.kind === 'heal' ? 'blue' : 'red', S2 = SETS[set];
+    if (d.kind === 'miss' || !d.v) { var mi = (set === 'violet' ? N.NoViolet0 : N.NoRed0).Miss, im = mi && im3(mi[0]); if (!im) return null; return [{ im: im, x: -Math.trunc(im.width / 2), y: -im.height }]; }
+    var crit = set === 'crit', gl = [], w = crit ? 30 : 0, ov = 0, s = String(d.v);
+    for (var i = 0; i < s.length; i++) { var nd = N[i === 0 ? S2[0] : S2[1]][s[i]], im2 = nd && im3(nd[0]); if (!im2) return null; var x = w - ov;
+      gl.push({ im: im2, x: x, y: 57 - (i % 2 === 0 ? 4 : 1) - (d.jit[i] || 0) - im2.height }); w = x + im2.width; ov = Math.trunc((im2.width - nd[1]) * 3 / 5); }
+    var ef = crit && N.NoCri1.effect, fi = ef && im3(ef[0]); if (fi) gl.unshift({ im: fi, x: 0, y: 0, clip: Math.min(w, fi.width) });
+    gl.forEach(function (g) { g.x -= Math.trunc(w / 2); g.y -= 47; }); return gl; }
   function drawDmg(c) {
-    G.dmg.forEach(function (d) { if (d.t < 0) return; var a = d.t < 1 ? 1 : 1 - (d.t - 1) / 0.4, y = d.y - d.t * 40, sc = d.t < 0.08 ? 1.6 - d.t * 7 : 1;
-      if (MW.MSFX && MW.MSFX.dmg(c, d, d.x, y, a, sc)) return;   // 原著傷害數字
-      c.save(); c.globalAlpha = Math.max(0, a); c.translate(d.x, y); c.scale(sc, sc); c.textAlign = 'center'; c.lineJoin = 'round';
-      var txt = d.kind === 'miss' ? 'MISS' : String(d.v), big = d.kind === 'crit';
-      c.font = (big ? '900 30px' : '900 24px') + ' "Arial Black",Impact,sans-serif'; c.lineWidth = 6; c.strokeStyle = d.kind === 'hurt' ? '#3a0a4a' : '#4a1d00'; c.strokeText(txt, 0, 0);
-      var g = c.createLinearGradient(0, -22, 0, 2); if (d.kind === 'hurt') { g.addColorStop(0, '#f6c6ff'); g.addColorStop(1, '#b24ad6'); } else if (big) { g.addColorStop(0, '#ffe0e0'); g.addColorStop(1, '#ff3a3a'); } else if (d.kind === 'other') { g.addColorStop(0, '#e6f2ff'); g.addColorStop(1, '#7aa8ff'); } else { g.addColorStop(0, '#fff4b0'); g.addColorStop(1, '#ff8a00'); }
-      c.fillStyle = g; c.fillText(txt, 0, 0); if (big) { c.fillStyle = '#ffd400'; c.font = '20px sans-serif'; c.fillText('★', -c.measureText(txt).width / 2 - 26, -6); } c.restore(); });
+    if (!X3) return;
+    G.dmg.forEach(function (d) { if (d.t < 0 || d.t >= 1) return;
+      if (!d.jit) d.jit = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function () { return Math.floor(Math.random() * 2); });
+      if (!d.gl) d.gl = numLayout(d); if (!d.gl) return;
+      var onMob = !(d.kind === 'hurt' || d.kind === 'heal'), x = Math.round(d.x), y = Math.round((onMob ? d.y - 9 : d.y + 20) - 30 * (d.line || 0) - 30 * d.t);
+      c.save(); c.globalAlpha = d.t <= 0.4 ? 1 : (1 - d.t) / 0.6;
+      d.gl.forEach(function (g) { if (g.clip) c.drawImage(g.im, 0, 0, g.clip, g.im.height, x + g.x, y + g.y, g.clip, g.im.height); else c.drawImage(g.im, x + g.x, y + g.y); }); c.restore(); });
   }
   // ---------- 寵物 ----------
   function drawPet(c, type, x, y, face, anim, t, name, peq) {

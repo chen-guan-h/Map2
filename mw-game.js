@@ -174,7 +174,6 @@
     if (range > 150 && !(S && S.magic)) range += G.passive('rangeAdd');   // 亞馬遜之眼、鷹眼：遠程射程增加
     if (me.job === 'beginner' && !S) { anim = 'slash'; range = 70; }
     P.act = { anim: anim, root: P.seg ? 1 : 0 }; P.actT = S ? (S.delay || (S.magic ? 0.8 : J.delay)) : J.delay; P.actDur = P.actT; P.at = 0; P.lastHitT = G.t; P.sit = false; if (P.seg) P.vx = 0;
-    G.snd(anim === 'cast' ? 'cast' : anim === 'shoot' || anim === 'throw' ? 'shoot' : 'swing');
     // 找目標：面前、同高度附近
     var hd = 0.2; var cand = Object.keys(G.mobs).map(function (k) { return G.mobs[k]; }).filter(function (m) {
       if (m.dead) return false; var dx = (m.x - P.x) * P.face, dy = Math.abs((m.y - m.h * 0.5) - (P.y - 35));
@@ -190,16 +189,62 @@
         ds.push(c ? -v : v);
       }
       out.push([m.id, ds]);
-      // 自己先顯示傷害數字
-      var hd = range > 150 ? 0.3 : 0.2; ds.forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), v < 0 ? 'crit' : v === 0 ? 'miss' : 'me', hd + i * 0.09); });
-      m.hitT = G.t + hd; G.fxAdd('hit', m.x, m.y - m.h * 0.5, P.face, hd);
     });
     var fxk = S ? S.fx : (anim === 'shoot' ? 'arrow' : anim === 'throw' ? 'star' : anim === 'cast' ? 'bolt' : 'slash');
-    G.fxAdd(fxk, P.x, P.y, P.face, 0, cand[0] ? cand[0].x : P.x + P.face * range);
-    NET.send('fx', { m: G.mapId, k: fxk, a: anim, x: P.x, y: P.y, f: P.face, tx: cand[0] ? cand[0].x : P.x + P.face * range });
-    if (out.length) G.hitMobs(out, NET.me || 'me');
+    // 原著時間：出手時間＝動作最後一格開始時（依攻速縮放）；飛鏢／箭／子彈、魔法彈飛到才打中；傷害數字每行間隔 120ms
+    //   動作要等外層（二轉、武器動作）都設定完才知道，所以下一格才算時間、送出特效、排定打中
+    G.atkQ.push({ t0: G.t, out: out, fxk: fxk, anim: anim, face: P.face, x: P.x, y: P.y, range: range, magic: !!(S && S.magic) || fxk === 'bolt', sid: S ? +(S.o || S.sid || 0) : 0, hits: hits, ctx: G.ctxGet() });
     return true;
   };
+  // ---------- 攻擊時間（原著；參考 Voyage Client 從原著量出的值） ----------
+  G.atkQ = []; G.hitQ = []; G.ctxs = []; G.laterQ = [];
+  G.later = function (at, fn) { G.laterQ.push({ at: at, fn: fn }); };
+  G.ctxGet = function () { return { s: G.curSkill, c: G.ctxs.map(function (x) { return x.get(); }) }; };
+  G.ctxRun = function (k, fn) { var o = G.ctxGet(); G.curSkill = k.s; G.ctxs.forEach(function (x, i) { x.set(k.c[i]); }); try { fn(); } finally { G.curSkill = o.s; G.ctxs.forEach(function (x, i) { x.set(o.c[i]); }); } };
+  var SHOTK = { star: 1, arrow: 1, rock: 1 };
+  G.atkLaunch = function (anim, sf) { var B = window.MW_MS && window.MW_MS.base, act = MW.DOLL && MW.DOLL.actName ? MW.DOLL.actName(anim) : anim, fr = B && B.specs && (B.specs[act] || B.specs.swingO1), t = 0; if (!fr) return 0.45 * (sf || 1); for (var i = 0; i < fr.length - 1; i++) t += fr[i]; return t / 1000 * (sf || 1); };
+  G.flight = function (dx) { return Math.abs(dx) * 1.5 / 1000; };   // 原著：飛行物每像素 1.5ms
+  G.lineGap = function (sid) { return (sid === 3111006 || sid === 3211006) ? 0.06 : 0.12; };
+  function shotGap(sid, fxk) { if (sid === 5001003 || sid === 5210000) return 0.24; if (sid === 3111006 || sid === 3211006) return 0.06; return fxk === 'star' ? 0.12 : 0; }
+  function procAtk() {
+    var P = G.pl;
+    G.atkQ.splice(0).forEach(function (a) {
+      var sf = P.act ? (P.actDur || 0.8) / 0.8 : 1, anim = P.act ? P.act.anim : a.anim, L = G.atkLaunch(anim, sf), dir = a.face, shot = !!SHOTK[a.fxk];
+      var ball = a.magic && MW.MSFX && MW.MSFX.hasBall && MW.MSFX.hasBall(a.ctx);
+      var sx = shot ? a.x : a.x + dir * 50, sy = Math.round(a.y) - 28, list = a.out.map(function (h) { return { h: h, m: G.mobs[h[0]] }; }).filter(function (o) { return o.m; });
+      // 每隻怪打中的時間
+      list.forEach(function (o, i) { var m = o.m, w = m.w || 40;
+        if (shot) { o.ex = dir > 0 ? Math.max(m.x - w / 2, sx) : Math.min(m.x + w / 2, sx); o.ey = Math.max(m.y - m.h, Math.min(m.y, sy)); o.at = L + G.flight(o.ex - sx); }
+        else if (ball) { o.ex = m.x; o.ey = m.y - 28; o.at = L + Math.floor(Math.hypot(o.ex - sx, o.ey - sy) * 1.5) / 1000; }
+        else o.at = L + (a.magic ? i * 0.05 : Math.min(i * 0.07, 0.28)); });
+      var f = list[0], tx = f ? f.ex : a.x + dir * a.range, ty = f ? f.ey : sy;
+      if (!f && ball) tx = a.x + dir * 300;
+      var o7 = (shot || ball) ? { sx: sx, sy: sy, ty: ty, dur: shot ? G.flight(tx - sx) : Math.floor(Math.hypot(tx - sx, ty - sy) * 1.5) / 1000, n: shot ? Math.max(1, a.hits) : 1, gap: shot ? shotGap(a.sid, a.fxk) : 0 } : null;
+      var back = a.t0 - G.t;   // 已經過了一格
+      // 原著音效時間：揮擊聲在殘影那一格（遠程在第 2 格、魔法不出聲）；飛行物離手時武器的 Attack2
+      var B0 = window.MW_MS && window.MW_MS.base, act0 = MW.DOLL && MW.DOLL.actName ? MW.DOLL.actName(anim) : anim, fr0 = (B0 && B0.specs && (B0.specs[act0] || B0.specs.swingO1)) || [], k0 = shot ? Math.min(1, fr0.length - 1) : (MW.V83FX2 && MW.V83FX2.trailFrame ? MW.V83FX2.trailFrame(anim) : -1), tA = 0;
+      if (k0 < 0) k0 = Math.max(0, fr0.length - 1); for (var q = 0; q < k0; q++) tA += fr0[q] / 1000 * sf;
+      if (!a.magic) G.later(a.t0 + tA, function () { G.ctxRun(a.ctx, function () { G.snd('swing'); }); });
+      if (shot) for (var n = 0; n < o7.n; n++) G.later(a.t0 + L + n * o7.gap, function () { G.snd('shot2'); });
+      G.ctxRun(a.ctx, function () {
+        G.fxAdd(a.fxk, a.x, a.y, a.face, (shot || ball ? L : 0) + back, tx, o7);
+        NET.send('fx', { m: G.mapId, k: a.fxk, a: anim, x: a.x, y: a.y, f: a.face, tx: Math.round(tx), l: (shot || ball) ? Math.round(L * 1000) / 1000 : 0, o: o7 });
+      });
+      // 波及類（爆裂箭、手榴彈）整批在第一隻打中時判定
+      var splash = a.ctx.c.some(function (c) { return c && c.S && c.S.splash; });
+      var groups = splash && list.length ? [{ at: list[0].at, L: list }] : list.map(function (o) { return { at: o.at, L: [o] }; });
+      groups.forEach(function (g) { G.hitQ.push({ at: a.t0 + g.at, L: g.L, ctx: a.ctx, sid: a.sid, face: a.face }); });
+    });
+    if (G.laterQ.length) G.laterQ = G.laterQ.filter(function (q) { if (G.t < q.at) return true; try { q.fn(); } catch (e) { console.error(e); } return false; });
+    if (!G.hitQ.length) return;
+    G.hitQ = G.hitQ.filter(function (q) { if (G.t < q.at) return true;
+      var gap = G.lineGap(q.sid), out = [];
+      q.L.forEach(function (o) { var m = o.m; if (!G.mobs[m.id] || m.dead) return;
+        o.h[1].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), v < 0 ? 'crit' : v === 0 ? 'miss' : 'me', i * gap); });
+        m.hitT = G.t; out.push(o.h); });
+      if (out.length) G.ctxRun(q.ctx, function () { out.forEach(function (h) { var m = G.mobs[h[0]]; if (m) G.fxAdd('hit', m.x, m.y - m.h * 0.5, q.face, 0); }); G.hitMobs(out, NET.me || 'me'); });
+      return false; });
+  }
   G.useSkill = function (id) {
     var S = MW.SKILLS[id], lv = G.skillLv(id), me = G.me; if (!S || !lv) return;
     if (S.job !== me.job && S.job !== 'beginner') return;
@@ -241,7 +286,7 @@
     if (M.boss && G.t >= G.bossT) { G.bossT = G.t + M.boss[3]; if (!Object.keys(G.mobs).some(function (k) { return G.mobs[k].type === M.boss[0] && !G.mobs[k].dead; })) { G.spawnMob(M.boss[0], M.boss[1], M.boss[2], 'boss'); G.announce('⚠ ' + MW.MOBS[M.boss[0]].n + ' 出現了！'); NET.send('ch', { n: '系統', t: '⚠ ' + MW.MOBS[M.boss[0]].n + ' 出現在「' + M.n + '」！', sys: 1 }); } }
     Object.keys(G.mobs).forEach(function (k) { mobAI(G.mobs[k], dt); });
     // 掉落物過期
-    Object.keys(G.drops).forEach(function (k) { if (G.t - G.drops[k].t0 > 150) { delete G.drops[k]; NET.send('dr', { m: G.mapId, rm: [k] }); } });
+    Object.keys(G.drops).forEach(function (k) { if (G.t - G.drops[k].t0 > 150) { G.dropGone(G.drops[k], null); delete G.drops[k]; NET.send('dr', { m: G.mapId, rm: [k] }); } });
     // 同步給同地圖的人（約每秒 8 次）
     if (G.t - G.lastMs > 0.125) { G.lastMs = G.t; NET.send('ms', { m: G.mapId, L: Object.keys(G.mobs).filter(function (k) { return !G.mobs[k].dead; }).map(function (k) { var m = G.mobs[k]; return [m.id, m.type, Math.round(m.x), Math.round(m.y), m.dir, m.st, m.hp, m.yo ? Math.round(m.yo) : 0, m.x0, m.x1, m.sp]; }) }); }
   }
@@ -252,7 +297,7 @@
       var m = G.mobs[h[0]]; if (!m || m.dead) return; var tot = 0; h[1].forEach(function (v) { tot += Math.abs(v); });
       m.hp -= tot; m.dmgBy[from] = (m.dmgBy[from] || 0) + tot; m.aggro = from; m.aggroT = G.t + 8; m.knock = MW.MOBS[m.type].boss ? 0 : 0.25; m.hitT = G.t;
       var ax = from === (NET.me || 'me') ? G.pl.x : (G.others[from] ? G.others[from].x : m.x); m.kdir = m.x > ax ? 1 : -1;
-      if (from !== (NET.me || 'me')) h[1].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), 'other', i * 0.09); });
+      if (from !== (NET.me || 'me')) h[1].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), 'other', i * 0.12); });
       if (m.hp <= 0) G.killMob(m);
     });
   };
@@ -269,18 +314,20 @@
     var items = [], R = G.rates;
     if (Math.random() * 100 < (T.mesoP || 80)) items.push({ meso: Math.round((T.meso[0] + Math.random() * (T.meso[1] - T.meso[0])) * R.meso) });
     T.items.forEach(function (d) { if (Math.random() * 100 < d[1] * R.drop) { var it = G.mkItem(d[0], true); if (MW.ITEMS[d[0]].type !== 'equip') it.q = d[2] + Math.floor(Math.random() * (d[3] - d[2] + 1)); items.push({ item: it }); } });
-    var adds = items.map(function (x, i) { var id = 'd' + (NET.me || 'x').slice(0, 4) + (++mobSeq); var dr = { id: id, x: m.x + (i - (items.length - 1) / 2) * 28, y: m.y, owner: top, t0: G.t, meso: x.meso, item: x.item, pop: 0 }; G.drops[id] = dr; return dr; });
-    if (adds.length) NET.send('dr', { m: G.mapId, add: adds.map(function (d) { return { id: d.id, x: d.x, y: d.y, owner: d.owner, meso: d.meso, item: d.item }; }) });
+    var adds = items.map(function (x, i) { var id = 'd' + (NET.me || 'x').slice(0, 4) + (++mobSeq); var d1 = i + 1, dr = { id: id, x: Math.round(m.x) + (d1 % 2 === 0 ? Math.floor(25 * (d1 + 1) / 2) : -25 * Math.floor(d1 / 2)), y: m.y, fx: Math.round(m.x), fy: Math.round(m.y), owner: top, t0: G.t, meso: x.meso, item: x.item, pop: 0 }; /* 原著：掉落位置左右交錯、每個 25 */ G.drops[id] = dr; return dr; });
+    if (adds.length) NET.send('dr', { m: G.mapId, add: adds.map(function (d) { return { id: d.id, x: d.x, y: d.y, fx: d.fx, fy: d.fy, owner: d.owner, meso: d.meso, item: d.item }; }) });
     setTimeout(function () { delete G.mobs[m.id]; }, 700);
   };
   // ---------- 撿東西 ----------
-  G.canPick = function (d) { var me = NET.me || 'me'; return !d.pending && (d.pop || 0) >= 0.6 && (d.owner === me || !d.owner || G.t - d.t0 > 15 || !G.others[d.owner] && d.owner !== me); };
+  G.canPick = function (d) { var me = NET.me || 'me'; return !d.pending && (d.pop || 0) >= 1 && (d.owner === me || !d.owner || G.t - d.t0 > 15 || !G.others[d.owner] && d.owner !== me); };
   G.pickup = function () { var P = G.pl, d = Object.keys(G.drops).map(function (k) { return G.drops[k]; }).filter(function (d) { return Math.abs(d.x - P.x) < 40 && Math.abs(d.y - P.y) < 40 && G.canPick(d); })[0]; if (d) G.pickDrop(d); };
   G.pickDrop = function (d) {
     if (G.pickCd > G.t || !G.canPick(d)) return; var me = NET.me || 'me'; G.pickCd = G.t + 0.12;
-    if (G.auth) { delete G.drops[d.id]; NET.send('dr', { m: G.mapId, rm: [d.id], by: me }); G.gotDrop(d); }
+    if (G.auth) { G.dropGone(d, me); delete G.drops[d.id]; NET.send('dr', { m: G.mapId, rm: [d.id], by: me }); G.gotDrop(d); }
     else { d.pending = G.t; NET.send('pk', { m: G.mapId, id: d.id }); setTimeout(function () { if (G.drops[d.id]) G.drops[d.id].pending = 0; }, 1500); }
   };
+  // 掉落物消失（撿走：飛向撿的人；過期：淡出）交給畫面畫原著的動畫
+  G.goneQ = []; G.dropGone = function (d, by) { if (d) G.goneQ.push({ d: d, by: by, t: G.t }); };
   G.gotDrop = function (d) {
     if (d.meso) { G.me.meso += d.meso; G.gain ? G.gain('獲得楓幣 (+' + d.meso + ')') : G.sys('獲得楓幣 (+' + d.meso + ')'); }   // 原著：右下角的獲得訊息
     else if (d.item) { if (G.addItem(d.item)) { var TB = { equip: '裝備', use: '消耗', setup: '裝飾', etc: '其他', cash: '特殊' }, D0 = MW.ITEMS[d.item.id] || {}, tb = TB[D0.type] || '其他', tx = d.item.q > 1 ? '在' + tb + '欄獲得道具 (' + G.itemName(d.item) + ' ' + d.item.q + '個)' : '在' + tb + '欄獲得道具 (' + G.itemName(d.item) + ')'; G.gain ? G.gain(tx) : G.sys(tx); } }
@@ -315,7 +362,8 @@
     if (!P.rope) { P.vy = -230; P.vx = (P.x > fromX ? 1 : -1) * 110; P.seg = null; P.knock = 1; P.act = null; P.prone = false; }
     if (me.hp <= 0) { me.hp = 0; P.dead = true; P.act = null; G.die(); }
   };
-  G.die = function () { var me = G.me, loss = G.map.safe ? 0 : Math.floor(MW.expNeed(me.lv) * 0.1); me.exp = Math.max(0, me.exp - loss); G.announce('你倒下了……' + (loss ? '（損失經驗值 ' + loss + '）' : '')); MW.UI && MW.UI.dead && MW.UI.dead(); G.save(); };
+  G.die = function () { var me = G.me, loss = G.map.safe ? 0 : Math.floor(MW.expNeed(me.lv) * 0.1); me.exp = Math.max(0, me.exp - loss); G.sys('你倒下了……' + (loss ? '（損失經驗值 ' + loss + '）' : '')); G.snd('tomb'); G.save();
+    G.later(G.t + 2.2, function () { if (G.pl.dead && MW.UI && MW.UI.dead) MW.UI.dead(); }); };   // 原著：墓碑落下、約 2.2 秒後才問要不要回村
   G.revive = function () { var me = G.me; me.hp = Math.round(G.hpMax() * 0.5); me.mp = Math.round(G.mpMax() * 0.5); G.pl.dead = false; G.pl.inv = 2; G.enterMap('town'); };
   // 自然回復
   function regen(dt) {
@@ -363,19 +411,13 @@
   G.setExpr = function (k) { if (!MW.AV || !MW.AV.EXPR[k]) return; G.myExpr = k; G.myExprT = G.t + 5; };   // 原著表情持續約 5 秒
   G.exprNow = function () { var P = G.pl; if (P.dead) return 'stunned'; if (G.myExpr && G.t < G.myExprT) return G.myExpr; if (G.t - (P.hurtT || -9) < 0.9) return 'hurt'; var b = (G.t * 1000) % 4300; return b < 180 ? 'blink' : ''; };
   // ---------- 特效、傷害數字、訊息 ----------
-  G.fxAdd = function (k, x, y, f, delay, tx) { G.fx.push({ k: k, x: x, y: y, f: f, t: -(delay || 0), tx: tx }); };
-  G.dmgText = function (x, y, v, kind, delay) { G.dmg.push({ x: x, y: y, v: v, kind: kind, t: -(delay || 0) }); };
+  G.fxAdd = function (k, x, y, f, delay, tx, o) { G.fx.push({ k: k, x: x, y: y, f: f, t: -(delay || 0), tx: tx, o: o }); };
+  // 同一下打出的多行（同一格、同一個位置）：每行往上疊（原著每行 30）
+  var DL = {}; G.dmgText = function (x, y, v, kind, delay) { if (DL.t !== G.t) DL = { t: G.t }; var k = Math.round(x) + ':' + Math.round(y); DL[k] = DL[k] == null ? 0 : DL[k] + 1; G.dmg.push({ x: x, y: y, v: v, kind: kind, t: -(delay || 0), line: DL[k] }); };
   G.sys = function (t, cls) { G.chat.push({ t: t, cls: cls || 'sys', ts: G.t }); if (G.chat.length > 60) G.chat.shift(); MW.UI && MW.UI.chatDirty && (MW.UI.chatDirty = 1); };
   G.announce = function (t) { MW.UI && MW.UI.banner && MW.UI.banner(t); G.sys(t); };
-  // ---------- 音效（WebAudio 合成，不需下載） ----------
-  var AC = null;
-  G.snd = function (k) {
-    if (!G.sfx) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { return; }
-    var t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(AC.destination);
-    var P = { jump: ['sine', 320, 640, 0.12, 0.08], swing: ['triangle', 520, 220, 0.1, 0.06], shoot: ['square', 900, 400, 0.08, 0.04], cast: ['sine', 600, 1200, 0.2, 0.06], hurt: ['sawtooth', 220, 90, 0.18, 0.07], mobdie: ['triangle', 400, 120, 0.2, 0.06],
-      pick: ['sine', 900, 1400, 0.08, 0.06], levelup: ['triangle', 520, 1560, 0.6, 0.08], portal: ['sine', 300, 900, 0.3, 0.06], buff: ['sine', 700, 1100, 0.3, 0.05], ok: ['triangle', 660, 990, 0.25, 0.07], fail: ['sawtooth', 300, 150, 0.3, 0.06], click: ['square', 800, 800, 0.03, 0.03] }[k];
-    if (!P) return; o.type = P[0]; o.frequency.setValueAtTime(P[1], t); o.frequency.exponentialRampToValueAtTime(P[2], t + P[3]); g.gain.setValueAtTime(P[4], t); g.gain.exponentialRampToValueAtTime(0.0001, t + P[3]); o.start(t); o.stop(t + P[3] + 0.02);
-  };
+  // ---------- 音效：只播原著音效（mw-snd.js 接 Sound.wz）；沒有對應的原著音效就不發聲（自製合成音已拿掉） ----------
+  G.snd = function () { };
   // ---------- 連線 ----------
   function nearestAuth() {   // 同一張地圖裡最早進房的人負責判定怪物與掉寶
     var mine = NET.joinTs, best = true; Object.keys(G.others).forEach(function (k) { var o = G.others[k]; if (o.m === G.mapId && G.t - o.seen < 5 && NET.peers[k] && NET.peers[k].joinTs != null && NET.peers[k].joinTs < mine) best = false; });
@@ -398,13 +440,13 @@
       G.lastRemoteMs = G.t;
     });
     NET.on('me', function (d) { if (d.m !== G.mapId) return; (d.die || []).forEach(function (id) { var m = G.mobs[id]; if (m) { m.dead = true; G.fxAdd('poof', m.x, m.y, 1, 0); setTimeout(function () { delete G.mobs[id]; }, 700); } }); });
-    NET.on('dr', function (d) { if (d.m !== G.mapId) return; (d.add || []).forEach(function (x) { if (!G.drops[x.id]) { x.t0 = G.t; x.pop = 0; G.drops[x.id] = x; } }); (d.rm || []).forEach(function (id) { delete G.drops[id]; }); });
+    NET.on('dr', function (d) { if (d.m !== G.mapId) return; (d.add || []).forEach(function (x) { if (!G.drops[x.id]) { x.t0 = G.t; x.pop = 0; G.drops[x.id] = x; } }); (d.rm || []).forEach(function (id) { if (G.drops[id]) G.dropGone(G.drops[id], d.by || null); delete G.drops[id]; }); });
     NET.on('pk', function (d, from) { if (d.m !== G.mapId || !G.auth) return; var dr = G.drops[d.id]; if (!dr) return; if (dr.owner && dr.owner !== from && G.t - dr.t0 < 15 && (G.others[dr.owner] || dr.owner === NET.me)) return;
-      delete G.drops[d.id]; NET.send('dr', { m: G.mapId, rm: [d.id], by: from }); NET.send('pg', { d: dr }, from); });
+      G.dropGone(dr, from); delete G.drops[d.id]; NET.send('dr', { m: G.mapId, rm: [d.id], by: from }); NET.send('pg', { d: dr }, from); });
     NET.on('pg', function (d) { G.gotDrop(d.d); });
     NET.on('xp', function (d) { G.gainExp(d.e, true, d.mob); });
     NET.on('ch', function (d) { G.chat.push({ t: (d.sys ? '' : d.n + '：') + d.t, cls: d.sys ? 'sys' : 'chat', ts: G.t }); MW.UI && (MW.UI.chatDirty = 1); var o = Object.keys(G.others).map(function (k) { return G.others[k]; }).filter(function (o) { return o.n === d.n; })[0]; if (o && !d.sys) { o.say = d.t; o.sayT = G.t; } });
-    NET.on('fx', function (d, from) { if (d.m !== G.mapId) return; G.fxAdd(d.k, d.x, d.y, d.f, 0, d.tx); var o = G.others[from]; if (o) { o.act = d.a; o.actT = G.t; } });
+    NET.on('fx', function (d, from) { if (d.m !== G.mapId) return; G.fxAdd(d.k, d.x, d.y, d.f, d.l || 0, d.tx, d.o); var o = G.others[from]; if (o) { o.act = d.a; o.actT = G.t; } });
     NET.on('lv', function (d, from) { var o = G.others[from]; if (o && d.m === G.mapId) G.fxAdd('levelup', o.x, o.y, 1, 0); if (o) G.sys((o.n || '玩家') + ' 升到 Lv.' + d.lv + '！'); });
     NET.on('gm', function (d) { if (d.op) { if (d.m === G.mapId && G.auth) { if (d.op === 'spawn') for (var i = 0; i < (d.n || 1); i++) G.spawnMob(d.type, d.x + (i - (d.n - 1) / 2) * 30, d.y, 'gm'); if (d.op === 'clear') Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; if (!m.dead) { m.dead = true; G.fxAdd('poof', m.x, m.y, 1, 0); NET.send('me', { m: G.mapId, die: [m.id] }); setTimeout(function () { delete G.mobs[m.id]; }, 700); } }); } return; } if (d.ts > G.rates.ts) { G.rates = d; G.sys('房間倍率：經驗 ×' + d.exp + '、掉寶 ×' + d.drop + '、葉幣 ×' + d.meso); } });
     NET.on('hi', function (d, from) { if (G.rates.ts) NET.send('gm', G.rates, from); });
@@ -421,12 +463,12 @@
   // ---------- 主迴圈 ----------
   G.update = function (dt) {
     G.t += dt; if (!G.me || !G.map) return;
-    updatePlayer(dt); petUpdate(dt); touchCheck(); regen(dt);
+    updatePlayer(dt); procAtk(); petUpdate(dt); touchCheck(); regen(dt);
     if (G.auth) authUpdate(dt);
     else Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; if (m.tx != null) m.x += (m.tx - m.x) * Math.min(1, dt * 10); });
     Object.keys(G.others).forEach(function (k) { var o = G.others[k]; if (G.t - o.seen > 8) { delete G.others[k]; return; } o.x += (o.tx - o.x) * Math.min(1, dt * 12); o.y += (o.ty - o.y) * Math.min(1, dt * 12); if (o.p) { if (o.px == null) { o.px = o.p[1]; o.py = o.p[2]; } o.px += (o.p[1] - o.px) * Math.min(1, dt * 12); o.py += (o.p[2] - o.py) * Math.min(1, dt * 12); } });
-    Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; d.pop = Math.min(1, (d.pop || 0) + dt * 2.5); });
-    G.fx = G.fx.filter(function (f) { f.t += dt; return f.t < 1.6; }); G.dmg = G.dmg.filter(function (d) { d.t += dt; return d.t < 1.4; });
+    Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; d.pop = Math.min(1, (d.pop || 0) + dt); });   // 原著：飛出去 1 秒落地後才撿得到
+    G.fx = G.fx.filter(function (f) { f.t += dt; return f.t < 1.6; }); G.dmg = G.dmg.filter(function (d) { d.t += dt; return d.t < 1; });
     G.pl.at += dt; Object.keys(G.mobs).forEach(function (k) { G.mobs[k].t += dt; });
     netTick();
     G.saveT = (G.saveT || 0) + dt; if (G.saveT > 15) { G.saveT = 0; G.save(); }
