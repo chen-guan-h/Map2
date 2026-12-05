@@ -68,9 +68,9 @@
   };
   N.start = function () {
     N.mode = /[?&]net=local/.test(location.search) ? 'local' : 'p2p';
-    if (N.mode === 'local') { join(1); return Promise.resolve(); }
+    if (N.mode === 'local') { join(N.ch || 1); return Promise.resolve(); }   /* 頻道＝房間（登入時選的頻道） */
     N.status = '連線模組下載中…';
-    return loadTrystero().then(function () { join(1); }).catch(function (e) { N.status = '離線（連線模組下載失敗）'; console.error(e); });
+    return loadTrystero().then(function () { join(N.ch || 1); }).catch(function (e) { N.status = '離線（連線模組下載失敗）'; console.error(e); });
   };
   N.count = function () { return Object.keys(N.peers).length + 1; };
 })();

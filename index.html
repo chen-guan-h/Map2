@@ -39,7 +39,7 @@ textarea{width:100%;box-sizing:border-box;height:70px;font-size:12px}
 <script src="mw-ms-mob.js?v=28"></script>
 <script src="mw-ms.js?v=28"></script>
 <script src="mw-doll.js?v=28"></script>
-<script src="mw-net.js?v=28"></script>
+<script src="mw-net.js?v=42"></script>
 <script src="mw-game.js?v=35"></script>
 <script src="mw-render.js?v=35"></script>
 <script src="mw-ui.js?v=35"></script>
@@ -70,13 +70,15 @@ textarea{width:100%;box-sizing:border-box;height:70px;font-size:12px}
 <script src="mw-ms-fx.js?v=28"></script>
 <script src="mw-msfx.js?v=30"></script>
 <script src="mw-snd.js?v=30"></script>
+<script src="mw-ms-login.js?v=42"></script>
+<script src="mw-login.js?v=42"></script>
 <script>
 (function () {
   var MW = window.MW, G = MW.G, A = window.MWA, box = document.getElementById('tbox');
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   MW.R.init(document.getElementById('cv'));
   var st0 = document.createElement('style'); st0.textContent = MW.AV.CSS; document.head.appendChild(st0);
-  G.loadAll().then(menu);
+  G.loadAll().then(function () { if (MW.LOGIN && window.MW_LOGIN && !/[?&]oldtitle=1/.test(location.search)) MW.LOGIN.run({ start: function (me) { G.me = me; start(); } }); else menu(); });   // 原著登入流程（mw-login.js）
   function head() { return '<h1>楓葉世界</h1><div class="sub">奇幻橫向冒險 · 六人同房</div>'; }
   function menu() {
     var s = G.load();
