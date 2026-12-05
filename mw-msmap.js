@@ -100,6 +100,8 @@
     var add = []; L.forEach(function (sp) { if ((MW.MOBS[sp[0]] || {}).boss) return; for (var j = 1; j < k(sp[2]); j++) add.push([sp[0], sp[1] + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 22, sp[2]]); }); return L.concat(add); };
   // 原著傳送點種類：2＝看得到的傳送點、7＝看得到的腳本傳送點；其他（隱藏、碰觸、出生點）不畫
   var SHOW = { 2: 1, 7: 1 };
+  // 原著隱藏、由任務腳本叫出來的 NPC：本遊戲直接放出來（翻倒的垃圾桶：JM 的情報任務 2214、2215 要交給它）
+  var SHOWN = { 1052108: 1 };
   // ---------- 原著地圖資料 → 遊戲地圖 ----------
   function build(id, D) {
     var M = MW.MAPS[id], segs = [];
@@ -133,7 +135,7 @@
       M.spawns.push([k, x[1], x[2]]); });
     M.safe = M.town && !M.spawns.length ? 1 : 0;   // 原著：村莊地圖如果有怪物（例如楓之島的小森林裡）照樣會被碰到
     // NPC：原著位置（隱藏的不放）；n[3]＝朝向
-    M.npcs = L.npcs.filter(function (n) { return !n[4] && W.npcs[n[0]] && window.MWA.npcs['n' + n[0]]; }).map(function (n) { return ['o' + n[0], n[1], n[2], n[3]]; });
+    M.npcs = L.npcs.filter(function (n) { return (!n[4] || SHOWN[n[0]]) && W.npcs[n[0]] && window.MWA.npcs['n' + n[0]]; }).map(function (n) { return ['o' + n[0], n[1], n[2], n[3]]; });
   }
   // ---------- 進地圖 ----------
   var hook = setInterval(function () { var G = MW.G; if (!G || !G.enterMap || !MW.UI) return; clearInterval(hook); var e0 = G.enterMap;

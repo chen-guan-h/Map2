@@ -43,7 +43,7 @@
     if (D.it0 && !D.it0.every(function (p) { return p[0] === 1042003 || (p[1] > 0 ? count(p[0]) >= p[1] : count(p[0]) === 0); })) return false;
     return true; }
   QD.canStart = canStart;
-  function mobProg(id) { var D = QD.q[id], S = st()[id] || {}; return (D.mob || []).map(function (m) { return [m[0], Math.min(((S.k || {})[m[0]]) || 0, m[1]), m[1]]; }); }
+  function mobProg(id) { var D = QD.q[id], S = st()[id] || {}; if (!D) return []; return (D.mob || []).map(function (m) { return [m[0], Math.min(((S.k || {})[m[0]]) || 0, m[1]), m[1]]; }); }
   // 道具合計：自己＋隊員（隊員數量由連線查詢）
   var PC = {};   // 隊員道具數量快取 { peer: { 道具: 數量 } }
   function pooled(id) { var n = count(id); Object.keys(PC).forEach(function (p) { n += (PC[p][id] || 0); }); return n; }
@@ -342,7 +342,18 @@
   function touchCheck() { var g = G(), M = g && g.map, P = g && g.pl; if (!M || !M.scp || !P || P.dead) return;
     M.scp.forEach(function (p) { var k = g.mapId + '/' + p.id; if (blk[k] || Math.abs(p.x - P.x) > 30 || Math.abs(p.y - P.y) > 50) return; if (PS[p.sc]) { blk[k] = 1; var r = new Pi(p.id); try { PS[p.sc](r); } catch (e) { console.error(e); } } }); }
   // 原著任務掉落：任務進行中才會掉（Mob 掉落表第 4 欄是任務編號）；機率照原著 × 遊戲掉落倍率
-  function questDrop(id, mob) { var g = G(), T = (window.MW_WORLD && MW_WORLD.drops || {})[id]; if (!T || !MW.J2 || !MW.J2.localDrop) return;
+  // 原著靠「反應物」（箱子、花、垃圾）或特殊地圖拿的任務道具，本遊戲沒有反應物 → 改成任務進行中時，由附近的怪物掉落（只有接了任務才會掉）
+  //   [道具, 最少, 最多, 任務, 機率/1000000]
+  var EXTRA = { 9300018: [[4000142, 1, 1, 1018, 1000000]],
+    100100: [[4031161, 1, 1, 1008, 200000], [4031162, 1, 1, 1008, 200000]], 100101: [[4031161, 1, 1, 1008, 200000], [4031162, 1, 1, 1008, 200000]], 120100: [[4031161, 1, 1, 1008, 200000], [4031162, 1, 1, 1008, 200000]],
+    130100: [[4003001, 1, 1, 2030, 200000]], 1110101: [[4003001, 1, 1, 2030, 200000], [4031150, 1, 1, 2067, 300000]],
+    2110200: [[4031020, 1, 1, 2050, 300000], [4031025, 1, 1, 2052, 300000]], 2230101: [[4031020, 1, 1, 2050, 300000], [4031025, 1, 1, 2052, 300000]],
+    3230101: [[4031039, 1, 1, 2055, 150000]], 4230102: [[4031039, 1, 1, 2055, 150000]],
+    210100: [[4031150, 1, 1, 2067, 300000]], 1130100: [[4031150, 1, 1, 2067, 300000]] };
+  QD.EXTRA = EXTRA;
+  // 原著「危險！」系列、艾溫：要打的是特殊地圖叫出來的綠菇菇／殭屍菇菇，本遊戲沒有那張地圖 → 打一般的綠菇菇／殭屍菇菇也算
+  var KILL_AS = { 9101000: 1110100, 9101001: 2230101 };
+  function questDrop(id, mob) { var g = G(), T = ((window.MW_WORLD && MW_WORLD.drops || {})[id] || []).concat(EXTRA[id] || []); if (!T.length || !MW.J2 || !MW.J2.localDrop) return;
     T.forEach(function (d) { if (!d[3] || QD.state(d[3]) !== 1) return; var k = itemKey(d[0]); if (!k) { regItems(); k = itemKey(d[0]); } if (!k) return;
       if (Math.random() >= Math.min(1, d[4] / 1e6 * ((g.rates && g.rates.drop) || 1))) return;
       var dead = Object.keys(g.mobs).map(function (x) { return g.mobs[x]; }).filter(function (m) { return m.type === mob && m.dead; })[0], P = g.pl;
@@ -352,9 +363,11 @@
     var g = G(), U = MW.UI, N = NET(), Q = MW.QUEST; if (!g || !g.gainExp || !U || !U.talk || !U.render || !N || !N.handlers || !N.handlers.pt || !Q || !Q.mark) return; clearInterval(hook); regItems();
     QD._talk0 = U.talk; U.talk = function (key) { var m = /^o(\d+)$/.exec(key || ''); if (m && MW.NPCS[key]) { talk(+m[1]); return; } return QD._talk0.apply(this, arguments); };
     var pt0 = N.handlers.pt; N.on('pt', function (d, from) { if (d && d.k === 'q2') { onQ2(d.q2 || {}, from); return; } return pt0 && pt0.apply(this, arguments); }); setInterval(touchCheck, 150);
+    // 尤娜的購物問答：原著在購物商城用 1 楓幣買「購物新手指南」→ 本遊戲：任務進行中進入購物商城就拿到
+    setInterval(function () { var g2 = G(); if (g2 && g2.inCS && QD.state(8020) === 1 && !count(4031180)) { giveItem(4031180, 1); g2.sys('在購物商城拿到了購物新手指南', 'exp'); } }, 1000);
     // 擊倒怪物：原著任務的擊倒數（只算自己擊倒的）
     var ge = g.gainExp; g.gainExp = function (e, fromMob, mob) { var r = ge.apply(this, arguments); if (mob && MW.MOBS[mob]) { var id = MW.MOBS[mob].id, S = st(), ch = false;
-      Object.keys(S).forEach(function (q) { var s = S[q], D = QD.q[q]; if (!D || s.s !== 1 || !D.mob) return; D.mob.forEach(function (m) { if (m[0] !== id) return; s.k = s.k || {}; var c0 = s.k[id] || 0; if (c0 < m[1]) { s.k[id] = c0 + 1; ch = true; g.sys('「' + D.n + '」' + mobName(id) + ' ' + s.k[id] + '/' + m[1], 'exp'); } }); });
+      Object.keys(S).forEach(function (q) { var s = S[q], D = QD.q[q]; if (!D || s.s !== 1 || !D.mob) return; D.mob.forEach(function (m) { if (m[0] !== id && KILL_AS[m[0]] !== id) return; var kid = m[0]; s.k = s.k || {}; var c0 = s.k[kid] || 0; if (c0 < m[1]) { s.k[kid] = c0 + 1; ch = true; g.sys('「' + D.n + '」' + mobName(id) + ' ' + s.k[kid] + '/' + m[1], 'exp'); } }); });
       if (ch) g.save(); questDrop(id, mob); } return r; };
     // 原著任務自訂的 k 開頭任務、舊的二轉考驗（j2）刪掉，改用原著流程
     Object.keys(Q.LIST || {}).forEach(function (k) { if (/^(k\d|j2)/.test(k)) delete Q.LIST[k]; });

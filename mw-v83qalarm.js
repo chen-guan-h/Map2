@@ -96,7 +96,16 @@
     function canStartAny() { if (Date.now() - csT < 2000) return csV; csT = Date.now(); csV = Object.keys(QD.q).some(function (id) { var D = QD.q[id]; return D && D.s && !D.auto && QD.state(id) === 0 && QD.canStart(id); }); return csV; }
     // 原著：任務提示預設開著（關掉的話記住，之後有新的進度再自動打開）
     if (S().opened) openWin();
-    // 接了任務：已經有進度（例如身上已經有要收集的道具）就直接登錄
-    setInterval(function () { var s = S(); if (!s.auto || !G.me || !G.me.q2) return; Object.keys(G.me.q2).forEach(function (id) { if (QD.state(id) !== 1 || s.ids.indexOf(id) >= 0 || excluded[id] || last[id] != null) return; var g = sig(id); last[id] = g; if (/[1-9]/.test(g) && !complete(id)) track(id, true); }); }, 1000);
+    // 一接任務就顯示（使用者要求，跟原著「有進度才登錄」不同）：新接的、還沒排除的任務直接登錄，視窗關著也會再打開；這種登錄不會 10 分鐘後消失
+    var seen = null;
+    setInterval(function () { var s = S(); if (!G.me || !G.me.q2) return; var now = {}; Object.keys(G.me.q2).forEach(function (id) { if (QD.state(id) === 1) now[id] = 1; });
+      if (seen) Object.keys(now).forEach(function (id) { if (!seen[id] && s.auto && !excluded[id] && s.ids.indexOf(id) < 0) { track(id, false); last[id] = sig(id); } });
+      seen = now; }, 500);
+    // 關掉之後再打開：打開任務視窗（Q 鍵、選單的任務）時，任務提示也一起打開，進行中的任務重新登錄
+    function reopen() { var s = S(); s.opened = true; if (s.min) s.min = false; excluded = {};
+      Object.keys(G.me.q2 || {}).forEach(function (id) { if (QD.state(id) === 1 && s.ids.indexOf(id) < 0 && s.ids.length < MAX && trackable(id)) s.ids.push(id); }); save(); openWin(); }
+    MW.QALARM.reopen = reopen;
+    var op0 = MW.V83WIN.open; MW.V83WIN.open = function (n) { var r = op0.apply(this, arguments); if (n === 'quest' && !find()) reopen(); return r; };
+    var uo0 = MW.UI.open; MW.UI.open = function (w) { var r = uo0.apply(this, arguments); if (w === 'quest' && !find()) reopen(); return r; };
   }
 })();
