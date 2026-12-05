@@ -331,7 +331,7 @@
     function paint() { if (!G.map || !G.me) return; var c = R.cx, U = BS.U; c.save(); c.setTransform(R.scale * U, 0, 0, R.scale * U, 0, 0); c.imageSmoothingEnabled = false;
       WM.list.forEach(function (o) { place(o); c.save(); c.translate(o.x, o.y); if (o.under) o.under(c); drawAt(c, o.bg, 0, 0); o.body(c); o.btns.forEach(function (b) { drawBtn(c, o, b); }); c.restore(); });
       if (WM.dlg) WM.dlg.draw(c);
-      var cr = WM.carry; if (cr && cr.moved) { var ci = cr.kind === 'skill' ? img(MW.ICON.skill(cr.id)) : icon(cr.it); if (ci) { c.globalAlpha = 0.6; c.drawImage(ci, WM.mouse.x - 16, WM.mouse.y - 16, 32, 32); c.globalAlpha = 1; } }
+      var cr = WM.carry; if (cr && cr.moved) { var ci = cr.img ? cr.img : cr.kind === 'skill' ? img(MW.ICON.skill(cr.id)) : icon(cr.it); if (ci) { c.globalAlpha = 0.6; c.drawImage(ci, WM.mouse.x - 16, WM.mouse.y - 16, 32, 32); c.globalAlpha = 1; } }
       else { var t = WM.tapTip || hoverTip(); WM.tipBox = null; if (t) tooltip(c, t, WM.tipAt || WM.mouse); }
       c.restore(); hideCtl(); }
     // 手機按鍵蓋到視窗、說明框、提示框時先藏起來（不會擋到點選）
@@ -436,7 +436,7 @@
       var c = WM.carry; WM.carry = null;
       if (c && c.moved) { var o = top(p.x, p.y); UI.suppressClick = Date.now();
         if (o) { if (o.drop) o.drop(p.x - o.x, p.y - o.y, c); return; }
-        var q = MW.V83BAR.slotRef(p.x, p.y); if (typeof q === 'object') { if (c.kind === 'skill') q.arr[q.i] = { t: 'skill', id: c.id }; else if (c.kind === 'item' && (c.tab === 'use' || c.tab === 'setup') && !MW.ITEMS[c.id].scroll) q.arr[q.i] = { t: 'item', id: c.id }; UI.slotDirty = 1; G.snd('click'); return; }
+        var q = MW.V83BAR.slotRef(p.x, p.y); if (typeof q === 'object') { if (c.kind === 'skill') q.arr[q.i] = { t: 'skill', id: c.id }; else if (c.kind === 'item' && (c.tab === 'use' || c.tab === 'setup') && !MW.ITEMS[c.id].scroll) q.arr[q.i] = { t: 'item', id: c.id }; else if (c.kind === 'bind' && MW.V83KEYS) q.arr[q.i] = MW.V83KEYS.toQuick(c.b); UI.slotDirty = 1; G.snd('click'); return; }
         if (q === -1 && c.kind === 'item' && !(p.y >= BS.y && p.x >= BS.ox && p.x < BS.ox + 756)) dropItem(c); return; }
       if (pr && pr.win) { var now = Date.now(), key = pr.win.name + ':' + Math.floor(pr.lx / 8) + ':' + Math.floor(pr.ly / 8), L = WM.last;
         if (L && L.key === key && now - L.t < 400) { WM.last = null; WM.tapTip = null; if (pr.win.dbl) pr.win.dbl(pr.lx, pr.ly); return; }

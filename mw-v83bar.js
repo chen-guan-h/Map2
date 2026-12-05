@@ -16,7 +16,7 @@
   var GAUGE = { x: 7, y: 37 }, FILLS = { hp: { x: 2, w: 105 }, mp: { x: 110, w: 105 }, exp: { x: 223, w: 115 } }, FILL_Y = 15, FILL_H = 14;
   var CHAT = { x: 84, y: 9, w: 243, h: 18 }, LINE_H = 13, BAND_W = 357, BAND = 'rgba(0,0,0,0.54)', TABS_X = 363;   // 依螢幕寬度在 layout() 重算
   var QI8 = [[7, 8], [42, 8], [77, 8], [112, 8], [7, 41], [42, 41], [77, 41], [112, 41]], ROW8 = [7, 42, 77, 112, 147, 182, 217, 252];
-  var QKEY = [30, 31, 32, 33, 16, 17, 19, 20];   // 本遊戲的快捷鍵 A S D F Q W R T（原著按鍵字圖用掃描碼）
+  var QKEY = [42, 82, 71, 73, 29, 83, 79, 81];   // 原著快捷欄的鍵：Shift Ins Home PgUp／Ctrl Del End PgDn（按鍵字圖用掃描碼；綁定在按鍵設定 mw-v83keys.js）
   var EKEY = [59, 60, 61, 62, 63, 64, 65];       // F1～F7
   var ACTS = { 'act:up': ['上', 'up'], 'act:down': ['下', 'down'], 'act:left': ['左', 'left'], 'act:right': ['右', 'right'], 'act:jump': ['跳躍', '53'], 'act:atk': ['攻擊', '52'], 'act:pick': ['撿東西', '50'], 'act:sit': ['坐下', '51'] };
   var HOLD = { 'act:up': 'u', 'act:down': 'd', 'act:left': 'l', 'act:right': 'r', 'act:jump': 'j', 'act:atk': 'atk' };   // 按住才有效的動作
@@ -60,7 +60,7 @@
       B(A.bt.BtShort, 685, 36, function () { menu('ShortCut', big[2].x); })];
     var tabs = [B(A.bt.EquipKey, TABS_X, 6, function () { S.blink[0] = 0; open('eq'); }), B(A.bt.InvenKey, TABS_X + 30, 6, function () { S.blink[1] = 0; open('inv'); }),
       B(A.bt.StatKey, TABS_X + 60, 6, function () { S.blink[2] = 0; open('stat'); }), B(A.bt.SkillKey, TABS_X + 90, 6, function () { S.blink[3] = 0; open('skill'); }),
-      B(A.bt.KeySet, TABS_X + 120, 6, function () { open('slots'); })];
+      B(A.bt.KeySet, TABS_X + 120, 6, function () { open('keys'); })];
     var quickBt = B(A.bt.QuickSlot, TABS_X + 150, 6, function () { S.quick = 1; ls('mw_quick', 1); }), quickBtD = B(A.bt.QuickSlotD, TABS_X + 150, 6, function () { S.quick = 0; ls('mw_quick', 0); });
     var maxBt = B(A.btMax, 536, 12, function () { setChat(3); }), minBt = B(A.btMin, 536, 12, function () { setChat(1); });
     var MENU = { GameMenu: ['BtChannel', 'BtGameOpt', 'BtSysOpt', 'BtQuit'], ShortCut: ['BtItem', 'BtEquip', 'BtStat', 'BtSkill', 'BtComm', 'BtQuest'] };

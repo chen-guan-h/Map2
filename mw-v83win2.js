@@ -73,11 +73,11 @@
       var npcs = G.map.npcs || []; npcs.forEach(function (n) { if (!qmark.k[n[0]]) put(A5.mm.npc, n[1], n[2]); }); npcs.forEach(function (n) { if (qmark.k[n[0]] === 'end') put(A5.mm.endnpc, n[1], n[2]); }); npcs.forEach(function (n) { if (qmark.k[n[0]] === 'start') put(A5.mm.startnpc, n[1], n[2]); });
       put(A5.mm.user, P2.x, P2.y); c.restore(); };
     // 小地圖按鍵（原著 M）：大 → 一條 → 小 → 大
-    window.addEventListener('keydown', function (e) { if (e.code !== 'KeyM' || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return; if (mm.ok) { MM.state = (MM.state + 2) % 3; mmSave(); } });
+    /* M 鍵：改由按鍵設定（mw-v83keys.js，原著功能 7）處理 */ if (0) window.addEventListener('keydown', function (e) { if (e.code !== 'KeyM' || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return; if (mm.ok) { MM.state = (MM.state + 2) % 3; mmSave(); } });
     // 畫：在視窗之前（視窗可以蓋在小地圖上）
     var d0 = R.draw; R.draw = function () { d0.apply(this, arguments); try { if (!G.map || !G.me || document.getElementById('login')) return; var c = R.cx; c.save(); c.setTransform(R.scale * BS.U, 0, 0, R.scale * BS.U, 0, 0); c.imageSmoothingEnabled = false;
       mm.layout(c); c.translate(mm.x, mm.y); mm.paint(c); mm.btns.forEach(function (b) { if (b.vis && !b.vis()) return; var dis = b.en && !b.en(); X.draw(c, b.art[dis ? 'disabled' : mmPress === b ? 'pressed' : 'normal'] || b.art.normal, b.x, b.y); }); c.restore(); } catch (err) { console.error(err); } };
-    MW.V83MINI = { box: function () { return { x: mm.x, y: mm.y, w: mm.w, h: mm.h }; } };
+    MW.V83MINI = { cycle: function () { if (mm.ok) { MM.state = (MM.state + 2) % 3; mmSave(); } }, box: function () { return { x: mm.x, y: mm.y, w: mm.w, h: mm.h }; } };
     // 小地圖的點擊：按鈕；其他地方拖曳移動
     var mmPress = null, mmDrag = null;
     function toUI(e) { var k = R.dpr / (R.scale * BS.U); return { x: e.clientX * k, y: e.clientY * k }; }
