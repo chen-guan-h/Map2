@@ -75,16 +75,6 @@ MW.ITEMS = {
   potO: { n: '橙色藥水', type: 'use', price: 80, hp: 150, d: '回復 HP 150' },
   potB: { n: '藍色藥水', type: 'use', price: 100, mp: 100, d: '回復 MP 100' },
   potW: { n: '白色藥水', type: 'use', price: 160, hp: 300, d: '回復 HP 300' },
-  // 卷軸（衝裝備）
-  scW60: { n: '武器攻擊卷軸 60%', type: 'use', scroll: { for: 'weapon', rate: 60, add: { watk: 2, matk: 2 } }, price: 500, d: '成功時武器攻擊 +2' },
-  scW10: { n: '武器攻擊卷軸 10%', type: 'use', scroll: { for: 'weapon', rate: 10, add: { watk: 5, matk: 5, str: 3, int: 3 } }, price: 500, d: '成功時武器攻擊 +5、主屬性 +3' },
-  scW100: { n: '武器攻擊卷軸 100%', type: 'use', scroll: { for: 'weapon', rate: 100, add: { watk: 1, matk: 1 } }, price: 500, d: '必定成功：武器攻擊 +1' },
-  scH60: { n: '頭盔防禦卷軸 60%', type: 'use', scroll: { for: 'hat', rate: 60, add: { def: 2, hpMax: 5 } }, price: 300, d: '成功時防禦 +2、HP +5' },
-  scD30: { n: '黑暗武器卷軸 30%', type: 'use', scroll: { for: 'weapon', rate: 30, add: { watk: 5, matk: 5, str: 3, int: 3 }, boom: 50 }, price: 800, d: '成功時武器攻擊 +5；失敗有一半機率裝備損毀' },
-  scWhite: { n: '白色卷軸 10%', type: 'use', scroll: { for: 'any', rate: 10, white: 1 }, price: 3000, d: '成功時恢復 1 次失敗的可衝次數' },
-  scChaos: { n: '混沌卷軸 60%', type: 'use', scroll: { for: 'any', rate: 60, chaos: 1 }, price: 3000, d: '成功時每項既有屬性隨機 −5～+5' },
-  // 其他
-  goo: { n: '泡泡凝膠', type: 'etc', price: 6 }, frogLeg: { n: '蛙腿', type: 'etc', price: 4 }, fur: { n: '鼬鼠毛', type: 'etc', price: 5 }, crown: { n: '泡泡王冠碎片', type: 'etc', price: 300 },
   // 原著材料、礦石（圖示在 mw-ms-ui.js）
   o4000019: { n: '嫩寶殼', type: 'etc', price: 2 }, o4000000: { n: '藍寶殼', type: 'etc', price: 3 }, o4000016: { n: '紅寶殼', type: 'etc', price: 5 }, o4000011: { n: '菇菇孢子', type: 'etc', price: 3 }, o4000003: { n: '樹枝', type: 'etc', price: 4 }, o4000001: { n: '菇菇仔的蓋子', type: 'etc', price: 4 }, o4000012: { n: '綠菇菇的蓋子', type: 'etc', price: 10 }, o4000040: { n: '菇菇王的孢子', type: 'etc', price: 100 }, o4000015: { n: '刺菇菇的蓋子', type: 'etc', price: 12 }, o4010000: { n: '青銅母礦', type: 'etc', price: 100 }, o4010001: { n: '鋼鐵母礦', type: 'etc', price: 100 }, o4010002: { n: '秘銀母礦', type: 'etc', price: 150 }, o4010003: { n: '精金母礦', type: 'etc', price: 150 }, o4010004: { n: '銀母礦', type: 'etc', price: 150 }, o4010005: { n: '奧里哈鋼母礦', type: 'etc', price: 200 }, o4010006: { n: '黃金母礦', type: 'etc', price: 300 }, o4010007: { n: '鋰母礦', type: 'etc', price: 150 }, o4020000: { n: '石榴石母礦', type: 'etc', price: 150 }, o4020001: { n: '紫水晶母礦', type: 'etc', price: 150 }, o4020002: { n: '海藍寶石母礦', type: 'etc', price: 150 }, o4020003: { n: '祖母綠母礦', type: 'etc', price: 150 }, o4020004: { n: '蛋白石母礦', type: 'etc', price: 150 }, o4020005: { n: '藍寶石母礦', type: 'etc', price: 150 }, o4020006: { n: '黃寶石母礦', type: 'etc', price: 150 }, o4020007: { n: '鑽石母礦', type: 'etc', price: 300 }, o4020008: { n: '黑水晶母礦', type: 'etc', price: 1500 }, o4003000: { n: '螺絲釘', type: 'etc', price: 50 },
   // 裝備（武器）
@@ -108,18 +98,7 @@ MW.SLOTS = [['weapon', '武器'], ['hat', '帽子'], ['top', '上衣'], ['bottom
 MW.TABS = [['equip', '裝備'], ['use', '消耗'], ['setup', '裝飾'], ['etc', '其他'], ['cash', '特殊']];
 // 掉寶表：[道具, 機率(百分比), 數量下限, 上限]；meso=[下限, 上限]、mesoP＝掉楓幣機率(百分比)
 //   原著怪物的機率、數量、楓幣照 HeavenMS 原著掉寶表；原著物品沒有圖示，先對應到遊戲裡已有的道具
-MW.DROPS = {
-  spore: { meso: [8, 12], mesoP: 40.0, items: [['o4000011', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['o4020002', 0.9, 1, 1], ['o4010002', 0.9, 1, 1], ['bPants', 0.24, 1, 1], ['hBand', 0.15, 1, 1]] },
-  stump: { meso: [12, 18], mesoP: 40.0, items: [['o4000003', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['o4020003', 0.9, 1, 1], ['o4010003', 0.9, 1, 1], ['sBoots', 0.15, 1, 1], ['gGlove', 0.1, 1, 1], ['wBow', 0.05, 1, 1], ['bPants', 0.08, 1, 1], ['tShirt', 0.07, 1, 1], ['wKnuckle', 0.07, 1, 1]] },
-  frog: { meso: [4, 6], mesoP: 40.0, items: [['o4000019', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['scH60', 0.03, 1, 1], ['o4010000', 0.9, 1, 1], ['o4020000', 0.9, 1, 1], ['hCap', 0.15, 1, 1], ['wSword', 0.07, 1, 1], ['tShirt', 0.07, 1, 1], ['tVest', 0.07, 1, 1]] },
-  opossum: { meso: [8, 12], mesoP: 40.0, items: [['o4000000', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['o4020001', 0.9, 1, 1], ['o4010001', 0.9, 1, 1], ['tVest', 0.16, 1, 1], ['bPants', 0.16, 1, 1], ['tShirt', 0.15, 1, 1], ['o4020004', 0.7, 1, 1], ['o4010004', 0.7, 1, 1]] },
-  slimeG: { meso: [12, 18], mesoP: 40.0, items: [['o4000016', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['wBlade', 0.07, 1, 1], ['o4010004', 0.9, 1, 1], ['o4020004', 0.9, 1, 1], ['wStaff', 0.07, 1, 1], ['gGlove', 0.1, 1, 1], ['sBoots', 0.08, 1, 1], ['bPants', 0.15, 1, 1], ['tVest', 0.07, 1, 1], ['wSword', 0.07, 1, 1], ['sShoes', 0.07, 1, 1], ['tShirt', 0.07, 1, 1]] },
-  slimeB: { meso: [16, 24], mesoP: 40.0, items: [['o4000001', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['sBoots', 0.24, 1, 1], ['hBand', 0.15, 1, 1], ['o4010000', 0.9, 1, 1], ['o4020007', 0.9, 1, 1], ['gGlove', 0.1, 1, 1], ['tVest', 0.07, 1, 1], ['scH60', 0.075, 1, 1]] },
-  slimeR: { meso: [28, 42], mesoP: 40.0, items: [['o4000012', 60.0, 1, 1], ['potR', 2.0, 1, 1], ['scW10', 0.03, 1, 1], ['potB', 2.0, 1, 1], ['o4020003', 0.9, 1, 1], ['tVest', 0.31, 1, 1], ['bPants', 0.31, 1, 1], ['o4010004', 0.9, 1, 1], ['wBow', 0.17, 1, 1], ['hBand', 0.45, 1, 1], ['wBlade', 0.21, 1, 1], ['o4020002', 0.9, 1, 1], ['potO', 2.0, 1, 1], ['sBoots', 0.08, 1, 1], ['wKnuckle', 0.05, 1, 1], ['scW60', 0.075, 1, 1], ['o4010005', 0.7, 1, 1], ['wStaff', 0.07, 1, 1]] },
-  slimeP: { meso: [800, 1196], mesoP: 40.0, items: [['o4000040', 60.0, 1, 1], ['scH60', 0.9, 1, 1], ['wStaff', 4.7, 1, 1], ['scW10', 0.3, 1, 1]] },
-  pig: { meso: [14, 21], mesoP: 40.0, items: [['potR', 2.0, 1, 1], ['hCap', 0.15, 1, 1], ['bPants', 0.16, 1, 1], ['o4010006', 0.9, 1, 1], ['o4020006', 0.9, 1, 1], ['wClaw', 0.05, 1, 1], ['tVest', 0.23, 1, 1], ['hBand', 0.15, 1, 1], ['wBlade', 0.07, 1, 1]] },
-  ribbonpig: { meso: [20, 30], mesoP: 40.0, items: [['potR', 2.0, 1, 1], ['tVest', 0.39, 1, 1], ['bPants', 0.15, 1, 1], ['o4010002', 0.9, 1, 1], ['o4020001', 0.9, 1, 1], ['wBlade', 0.07, 1, 1], ['sBoots', 0.08, 1, 1], ['wBow', 0.07, 1, 1]] }
-};
+MW.DROPS = {};   // 掉寶全部照原著掉寶資料（mw-msmap.js 產生）
 MW.SHOPS = {
   general: { n: '雜貨商人 莉莉', items: ['potR', 'potO', 'potB', 'potW', 'wSword', 'tShirt', 'bPants', 'sShoes'] },
   arms: { n: '武器商人 鐵叔', items: ['wBlade', 'wStaff', 'wBow', 'wClaw', 'wKnuckle', 'hCap', 'hBand', 'tVest', 'sBoots', 'gGlove'] }

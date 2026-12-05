@@ -29,10 +29,7 @@
       x.fillStyle = '#8a6a3a'; for (var i = 0; i < 3; i++) x.fillRect(10, 12 + i * 4, 12 - i * 3, 1.5);
       x.fillStyle = '#c33'; x.font = 'bold 8px sans-serif'; x.textAlign = 'center'; x.fillText(S.rate + '%', 16, 21);
     } else if (D.type === 'etc') {
-      if (id === 'goo') { x.beginPath(); x.ellipse(16, 21, 10, 7, 0, 0, 7); x.fillStyle = '#7fd67a'; x.fill(); ol(x); x.fillStyle = '#c8f5c0'; x.beginPath(); x.ellipse(12, 18, 3, 2, 0, 0, 7); x.fill(); }
-      else if (id === 'frogLeg') { x.strokeStyle = '#2a1a10'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.moveTo(8, 8); x.lineTo(18, 18); x.lineTo(12, 26); x.stroke(); x.strokeStyle = '#6cc04a'; x.lineWidth = 3.5; x.stroke(); x.fillStyle = '#6cc04a'; x.beginPath(); x.arc(12, 26, 4, 0, 7); x.fill(); }
-      else if (id === 'fur') { x.beginPath(); x.moveTo(6, 22); x.quadraticCurveTo(10, 6, 18, 9); x.quadraticCurveTo(28, 10, 26, 22); x.quadraticCurveTo(16, 28, 6, 22); x.fillStyle = '#a7a2a8'; x.fill(); ol(x); x.strokeStyle = '#d9d4da'; x.lineWidth = 1; for (var j = 0; j < 4; j++) { x.beginPath(); x.moveTo(10 + j * 4, 20); x.lineTo(12 + j * 4, 13); x.stroke(); } }
-      else { x.beginPath(); x.moveTo(6, 24); x.lineTo(9, 10); x.lineTo(13, 18); x.lineTo(16, 7); x.lineTo(19, 18); x.lineTo(23, 10); x.lineTo(26, 24); x.closePath(); x.fillStyle = '#ffd34d'; x.fill(); ol(x); x.fillStyle = '#b04ad6'; x.beginPath(); x.arc(16, 20, 2.5, 0, 7); x.fill(); }
+      { x.beginPath(); x.moveTo(6, 24); x.lineTo(9, 10); x.lineTo(13, 18); x.lineTo(16, 7); x.lineTo(19, 18); x.lineTo(23, 10); x.lineTo(26, 24); x.closePath(); x.fillStyle = '#ffd34d'; x.fill(); ol(x); x.fillStyle = '#b04ad6'; x.beginPath(); x.arc(16, 20, 2.5, 0, 7); x.fill(); }
     } else if (D.slot === 'weapon') {
       x.save(); x.translate(16, 16); x.rotate(-Math.PI / 4);
       if (D.wt === 'sword') { var bl = id === 'wBlade' ? '#dfe7f0' : '#d8b98a'; x.fillStyle = bl; x.beginPath(); x.moveTo(-3, -4); x.lineTo(3, -4); x.lineTo(3, -14); x.lineTo(0, -17); x.lineTo(-3, -14); x.closePath(); x.fill(); ol(x); x.fillStyle = '#c9a64a'; x.fillRect(-7, -4, 14, 3); x.strokeRect(-7, -4, 14, 3); x.fillStyle = '#5a3a1e'; x.fillRect(-2, -1, 4, 10); x.strokeRect(-2, -1, 4, 10); }

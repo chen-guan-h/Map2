@@ -32,6 +32,8 @@
     var fa = g.fxAdd; g.fxAdd = function (k, x, y, f, delay, tx, o) { if (cur && add(cur, k, x, y, f, delay, tx, o)) { if ((k === 'star' || k === 'arrow' || k === 'rock') && !F.fx[cur].ball) return fa.apply(this, arguments); return; } return fa.apply(this, arguments); };
     // 攻擊打中的時間往後延（mw-game.js procAtk）：延後時還原這次的技能
     var ci = g.ctxs ? g.ctxs.push({ get: function () { return cur; }, set: function (v) { cur = v; } }) - 1 : -1;
+    // 別人的攻擊打中時：那個技能的原著打中特效
+    X.hitFx = function (sk, x, y, f) { if (sk && F.fx[sk]) add(sk, 'hit', x, y, f, 0); };
     X.hasBall = function (k) { var sk = k && ci >= 0 ? k.c[ci] : null; return !!(sk && F.fx[sk] && F.fx[sk].ball); };
     var sd = N.send; N.send = function (name, d) { if (name === 'fx' && cur && d && typeof d === 'object') d.s = cur; return sd.apply(this, arguments); };
     var hf = N.handlers.fx; N.on('fx', function (d) { cur = d && F.fx[d.s] ? d.s : null; try { hf.apply(this, arguments); } finally { cur = null; } });

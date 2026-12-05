@@ -39,21 +39,37 @@
   // 新加的原著怪物：掉寶照原著（遊戲裡有的道具才掉；倍率在遊戲設定裡另外乘）
   // 掉寶全部照原著（HeavenMS v83 掉寶資料）：每隻怪的楓幣與道具、機率；任務道具由任務模組在接了任務時才掉（mw-quest2.js）
   //   怪物卡（怪物圖鑑用）不掉：怪物圖鑑這個系統不做；倍率在遊戲設定裡另外乘
-  //   任務道具但遊戲裡沒有用到它的任務（原著資料裡沒標任務編號）：不掉
-  var DROPOK = 0, NOUSE = { 4001358: 1, 4001359: 1, 4001345: 1, 4032130: 1, 4001342: 1, 4001360: 1, 4031405: 1, 4001077: 1 };
-  function mkDrops() { if (DROPOK) return; DROPOK = 1; Object.keys(W.drops || {}).forEach(function (id) { var T = { meso: [0, 0], mesoP: 0, items: [] };
-    W.drops[id].forEach(function (d) { if (d[3]) return; if (d[0] === 0) { T.meso = [d[1], d[2]]; T.mesoP = d[4] / 10000; return; } if (Math.floor(d[0] / 10000) === 238 || NOUSE[d[0]]) return; var ik = itemKey(d[0]); if (ik) T.items.push([ik, d[4] / 10000, d[1], d[2]]); });
-    MW.DROPS[mobKey(+id)] = T; if (PQK[id] && PQK[id] !== mobKey(+id)) MW.DROPS[PQK[id]] = T; }); }
+  //   原著任務道具只在接了那個任務時才掉：掉寶資料裡漏標任務編號的，照原著 Quest.wz（Check.img）補上任務編號，交給任務模組處理
+  var DROPOK = 0, QTAG = { 4001358: 28248, 4001359: 28248, 4001360: 28248, 4001345: 28170, 4032130: 20707, 4001342: 28175, 4031405: 4207, 4001077: 7301 };
+  function mkDrops() { if (DROPOK) return; DROPOK = 1; Object.keys(W.drops || {}).forEach(function (id) { W.drops[id].forEach(function (d) { if (!d[3] && QTAG[d[0]]) d[3] = QTAG[d[0]]; }); });
+    Object.keys(W.drops || {}).forEach(function (id) { var T = { meso: [0, 0], mesoP: 0, items: [] };
+    W.drops[id].forEach(function (d) { if (d[3]) return; if (d[0] === 0) { T.meso = [d[1], d[2]]; T.mesoP = d[4] / 10000; return; } if (Math.floor(d[0] / 10000) === 238) return; var ik = itemKey(d[0]); if (ik) T.items.push([ik, d[4] / 10000, d[1], d[2]]); });
+    MW.DROPS[mobKey(+id)] = T; if (PQK[id] && PQK[id] !== mobKey(+id)) MW.DROPS[PQK[id]] = T; });
+    autoDrops(); }
+  // 原著沒有掉寶資料的怪物（組隊任務的怪物除外）：照同等級（±3 級）怪物的楓幣，道具優先分配「最少怪物會掉」的冷門道具
+  //   裝備 4 件（需求等級在怪物等級 −10～+0，各 0.07%）、卷軸 2 張（各 0.075%）、礦石 2 種（各 0.3%）；依怪物編號固定挑選，每次結果一樣
+  function autoDrops() { var cnt = {}; Object.keys(MW.DROPS).forEach(function (k) { (MW.DROPS[k].items || []).forEach(function (i) { cnt[i[0]] = (cnt[i[0]] || 0) + 1; }); });
+    Object.keys(MW.MOBS).forEach(function (k) { var D = MW.MOBS[k]; if (!D || !D.id || /^pq/.test(k) || (W.drops && W.drops[String(D.id)]) || (MW.DROPS[k] && MW.DROPS[k].auto === 0)) return;
+      var lv = D.lv || 1, peers = Object.keys(MW.MOBS).filter(function (x) { var E = MW.MOBS[x]; return E && W.drops && W.drops[String(E.id)] && Math.abs((E.lv || 0) - lv) <= 3 && MW.DROPS[x] && MW.DROPS[x].mesoP > 0; });
+      var mz = peers.length ? [Math.round(peers.reduce(function (a, x) { return a + MW.DROPS[x].meso[0]; }, 0) / peers.length), Math.round(peers.reduce(function (a, x) { return a + MW.DROPS[x].meso[1]; }, 0) / peers.length)] : [lv * 2, lv * 3];
+      function h(x) { var v = (+D.id * 131 + 7) ^ 0; for (var i = 0; i < x.length; i++) v = (v * 31 + x.charCodeAt(i)) | 0; return v; }
+      function pick(f, n) { return Object.keys(MW.ITEMS).filter(function (x) { var I = MW.ITEMS[x]; return /^[eoc]\d{7}$/.test(x) && I && !I.quest && !I.cash && f(I, x); }).sort(function (a, b) { return (cnt[a] || 0) - (cnt[b] || 0) || h(a) - h(b); }).slice(0, n); }
+      var items = [];
+      var slots = {}; pick(function (I) { return I.type === 'equip' && I.req && I.req.lv <= lv && I.req.lv >= lv - 10; }, 999).forEach(function (x) { var sl = MW.ITEMS[x].slot; if (items.length < 4 && !slots[sl]) { slots[sl] = 1; items.push([x, 0.07, 1, 1]); } });   // 4 件不同部位
+      pick(function (I) { return I.type === 'use' && I.scroll; }, 2).forEach(function (x) { items.push([x, 0.075, 1, 1]); });
+      pick(function (I, x) { return I.type === 'etc' && /^o40[12]0/.test(x); }, 2).forEach(function (x) { items.push([x, 0.3, 1, 1]); });
+      items.forEach(function (i) { cnt[i[0]] = (cnt[i[0]] || 0) + 1; });
+      MW.DROPS[k] = { meso: mz, mesoP: 40, items: items, auto: 1 }; }); }
   // 原著的武器卷軸：依武器種類（rate 100／60／10、dark70／dark30）
   var WSC = { 130: 20430, 131: 20431, 132: 20432, 133: 20433, 137: 20437, 138: 20438, 140: 20440, 141: 20441, 142: 20442, 143: 20443, 144: 20444, 145: 20445, 146: 20446, 147: 20447, 148: 20448, 149: 20449 };
   MW.WSCROLL = function (wid, rate) { var m = /(\d{7})$/.exec(wid || ''), c = m ? Math.floor(+m[1] / 10000) : 130; if (!WSC[c]) c = 130; var k2 = c >= 148;
     var n = { 100: 0, 60: 1, 10: 2, d70: k2 ? 3 : 4, d30: k2 ? 4 : 5 }[rate]; return 'c' + (WSC[c] * 100 + (n || 0)); };
   // 舊存檔裡的自創道具換成原著道具（自創的四種素材沒有對應的原著道具：照商店價格換成楓幣）
   var OLDIT = { scJ60: 'c2040704', scJ10: 'c2040705', scS60: 'c2040707', scS10: 'c2040708', scH60: 'c2040001', scWhite: 'c2049000', scChaos: 'c2049100', pqCoupon: 'o4001007', pqPass: 'o4001008' },
-    OLDW = { scW100: 100, scW60: 60, scW10: 10, scD30: 'd30' }, OLDX = { goo: 1, frogLeg: 1, fur: 1, crown: 1 };
+    OLDW = { scW100: 100, scW60: 60, scW10: 10, scD30: 'd30' }, OLDX = { goo: 6, frogLeg: 4, fur: 5, crown: 30 };   // 自創素材已刪除：舊存檔照當初的商店價格換成楓幣
   MW.MIGRATE_ITEMS = function (me) { if (!me || me.mig56) return; var wid = me.eq && me.eq.weapon && me.eq.weapon.id, back = 0;
     function to(id) { return OLDIT[id] || (OLDW[id] ? MW.WSCROLL(wid, OLDW[id]) : null); }
-    function fix(L) { if (!L) return L; return L.filter(function (it) { if (!it) return true; if (OLDX[it.id]) { back += ((MW.ITEMS[it.id] || {}).price || 0) * (it.q || 1); return false; } var n = to(it.id); if (n && MW.ITEMS[n]) it.id = n; return true; }); }
+    function fix(L) { if (!L) return L; return L.filter(function (it) { if (!it) return true; if (OLDX[it.id]) { back += OLDX[it.id] * (it.q || 1); return false; } var n = to(it.id); if (n && MW.ITEMS[n]) it.id = n; return true; }); }
     Object.keys(me.inv || {}).forEach(function (t) { me.inv[t] = fix(me.inv[t]); }); if (me.store && Array.isArray(me.store.items)) me.store.items = fix(me.store.items);
     (me.quick || []).forEach(function (q) { if (q && q.id && to(q.id)) q.id = to(q.id); });
     if (back) me.meso = (me.meso || 0) + back; me.mig56 = 1; };

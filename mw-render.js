@@ -222,11 +222,11 @@
     if (MSM) MSM.world(c); else drawTerrain(c); c.imageSmoothingEnabled = true; drawNpcs(c); drawDrops(c); drawMobs(c);
     var me = G.me, P = G.pl, NET = MW.NET;
     Object.keys(G.others).forEach(function (k) { var o = G.others[k]; if (o.m !== G.mapId) return; o.t = (o.t || 0) + dt; if (o.p && o.px != null) drawPet(c, o.p[0], o.px, o.py, o.p[3], o.p[4], G.t, o.p[5], o.cs && o.cs.peq);
-      var anim = o.act && G.t - o.actT < 0.5 ? o.act : (o.a || 'stand'); if (anim !== o.la) { o.t = 0; o.la = anim; }
-      drawChar(c, { x: o.x, y: o.y, face: o.f || 1, g: o.g || 'm', anim: anim, t: o.t, name: o.n || '玩家', weapon: o.w, climbMove: o.c, say: o.say, sayT: o.sayT, look: o.lk, ex: o.e, rope: o.rp, blinkT: G.t, cs: o.cs, nm: o.n }); });
+      var anim = o.act && G.t - o.actT < (o.actDur || 0.8) ? o.act : (o.a || 'stand'); if (anim !== o.la) { o.t = 0; o.la = anim; }   // 原著：別人的攻擊動作照他的攻擊速度
+      drawChar(c, { x: o.x, y: o.y, face: o.f || 1, g: o.g || 'm', anim: anim, t: o.t, name: o.n || '玩家', weapon: o.w, climbMove: o.c, say: o.say, sayT: o.sayT, look: o.lk, ex: o.e, rope: o.rp, blinkT: G.t, cs: o.cs, nm: o.n, sf: anim === o.act ? (o.actDur || 0.8) / 0.8 : 1, alpha: o.hidden ? 0.5 : 1 }); });   // 隱身術：半透明（原著）
     if (me.pet) drawPet(c, me.pet.type, G.pet.x, G.pet.y, G.pet.face, G.pet.anim, G.pet.t, me.pet.name, me.cash && me.cash.peq);
     if (P.anim !== P.la) { P.at = 0; P.la = P.anim; }
-    drawChar(c, { x: P.x, y: P.y, face: P.face, g: me.g, anim: P.anim, t: P.at, name: me.name, weapon: me.eq.weapon ? me.eq.weapon.id : null, alpha: P.inv > 0 ? (Math.floor(G.t * 12) % 2 ? 0.45 : 1) : 1, climbMove: P.climbMove, me: 1, say: G.mySay, sayT: G.mySayT, look: MW.AV.withEquip(me.look, me.eq), ex: G.exprNow(), sf: P.act ? (P.actDur || 0.8) / 0.8 : 1, rope: P.rope && P.rope.kind !== 'ladder', blinkT: G.t, cs: G.csOut ? G.csOut() : me.cash, nm: me.name });
+    drawChar(c, { x: P.x, y: P.y, face: P.face, g: me.g, anim: P.anim, t: P.at, name: me.name, weapon: me.eq.weapon ? me.eq.weapon.id : null, alpha: (G.buff('dark') ? 0.5 : 1) * (P.inv > 0 ? (Math.floor(G.t * 12) % 2 ? 0.45 : 1) : 1), climbMove: P.climbMove, me: 1, say: G.mySay, sayT: G.mySayT, look: MW.AV.withEquip(me.look, me.eq), ex: G.exprNow(), sf: P.act ? (P.actDur || 0.8) / 0.8 : 1, rope: P.rope && P.rope.kind !== 'ladder', blinkT: G.t, cs: G.csOut ? G.csOut() : me.cash, nm: me.name });
     if (MSM) { c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); MSM.back(c, 1); c.restore(); }   // 原著前景
     drawFx(c); drawDmg(c);
   };

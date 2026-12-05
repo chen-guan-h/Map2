@@ -228,7 +228,9 @@
       if (shot) for (var n = 0; n < o7.n; n++) G.later(a.t0 + L + n * o7.gap, function () { G.snd('shot2'); });
       G.ctxRun(a.ctx, function () {
         G.fxAdd(a.fxk, a.x, a.y, a.face, (shot || ball ? L : 0) + back, tx, o7);
-        NET.send('fx', { m: G.mapId, k: a.fxk, a: anim, x: a.x, y: a.y, f: a.face, tx: Math.round(tx), l: (shot || ball) ? Math.round(L * 1000) / 1000 : 0, o: o7 });
+        // 原著：攻擊封包帶著打中的怪、每一下的傷害與攻擊速度；別人那邊照打中時間顯示傷害數字、打中特效、怪物被打
+        NET.send('fx', { m: G.mapId, k: a.fxk, a: anim, x: a.x, y: a.y, f: a.face, tx: Math.round(tx), l: (shot || ball) ? Math.round(L * 1000) / 1000 : 0, o: o7, sp: Math.round((P.act ? P.actDur || 0.8 : 0.8) * 1000) / 1000,
+          h: list.map(function (o) { return [o.m.id, o.h[1], Math.round((a.t0 + o.at - G.t) * 1000) / 1000]; }), s: a.ctx.s || null, g: G.lineGap(a.sid) });
       });
       // 波及類（爆裂箭、手榴彈）整批在第一隻打中時判定
       var splash = a.ctx.c.some(function (c) { return c && c.S && c.S.splash; });
@@ -297,7 +299,7 @@
       var m = G.mobs[h[0]]; if (!m || m.dead) return; var tot = 0; h[1].forEach(function (v) { tot += Math.abs(v); });
       m.hp -= tot; m.dmgBy[from] = (m.dmgBy[from] || 0) + tot; m.aggro = from; m.aggroT = G.t + 8; m.knock = MW.MOBS[m.type].boss ? 0 : 0.25; m.hitT = G.t;
       var ax = from === (NET.me || 'me') ? G.pl.x : (G.others[from] ? G.others[from].x : m.x); m.kdir = m.x > ax ? 1 : -1;
-      if (from !== (NET.me || 'me')) h[1].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), 'other', i * 0.12); });
+      if (from !== (NET.me || 'me') && !G.others[from]) h[1].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), 'other', i * 0.12); });
       if (m.hp <= 0) G.killMob(m);
     });
   };
@@ -358,7 +360,7 @@
     var P = G.pl, me = G.me; if (G.gm.god) return;
     var d = Math.max(1, Math.round(atk * (0.85 + Math.random() * 0.3) - (G.total('def') + G.buff('pdd')) * 0.5));
     var guard = G.buff('guard'); if (guard && me.mp > 0) { var toMp = Math.min(me.mp, Math.round(d * guard / 100)); me.mp -= toMp; d -= toMp; }
-    me.hp -= d; P.inv = 1.8; P.hurtT = G.t; P.lastHitT = G.t; G.dmgText(P.x, P.y - 80, d, 'hurt', 0); G.snd('hurt');
+    me.hp -= d; P.inv = 1.8; P.hurtT = G.t; P.lastHitT = G.t; G.dmgText(P.x, P.y - 80, d, 'hurt', 0); G.snd('hurt'); NET.send('hu', { m: G.mapId, v: d });   /* 原著：別人也看得到你被打的紫色數字 */
     if (!P.rope) { P.vy = -230; P.vx = (P.x > fromX ? 1 : -1) * 110; P.seg = null; P.knock = 1; P.act = null; P.prone = false; }
     if (me.hp <= 0) { me.hp = 0; P.dead = true; P.act = null; G.die(); }
   };
@@ -426,7 +428,7 @@
   function netSetup() {
     NET.on('st', function (d, from) {
       var o = G.others[from] || (G.others[from] = { id: from, x: d.x, y: d.y, at: 0, rx: d.x, ry: d.y });
-      o.m = d.m; o.tx = d.x; o.ty = d.y; o.f = d.f; o.a = d.a; o.n = d.n; o.g = d.g; o.j = d.j; o.j2 = d.j2 || null; o.x2 = d.x2 || null; o.l = d.l; o.hp = d.hp; o.hm = d.hm; o.w = d.w; o.seen = G.t; o.c = d.c; o.p = d.p; if (d.lk && MW.AV) { var lk = MW.AV.fix(d.lk, d.g); if (!o.lk || MW.AV.key(o.lk) !== MW.AV.key(lk)) MW.AV.preload(lk, d.g); o.lk = lk; } o.rp = d.rp; o.e = typeof d.e === 'string' ? d.e : ''; o.cs = d.cs && MW.CASH ? MW.CASH.fix(d.cs) : null;
+      o.m = d.m; o.tx = d.x; o.ty = d.y; o.f = d.f; o.a = d.a; o.n = d.n; o.g = d.g; o.j = d.j; o.j2 = d.j2 || null; o.x2 = d.x2 || null; o.fame = d.fa || 0; o.hidden = !!d.hd; o.l = d.l; o.hp = d.hp; o.hm = d.hm; o.w = d.w; o.seen = G.t; o.c = d.c; o.p = d.p; if (d.lk && MW.AV) { var lk = MW.AV.fix(d.lk, d.g); if (!o.lk || MW.AV.key(o.lk) !== MW.AV.key(lk)) MW.AV.preload(lk, d.g); o.lk = lk; } o.rp = d.rp; o.e = typeof d.e === 'string' ? d.e : ''; o.cs = d.cs && MW.CASH ? MW.CASH.fix(d.cs) : null;
       if (o.x == null) { o.x = d.x; o.y = d.y; }
     });
     NET.on('leave', function (pid) { delete G.others[pid]; });
@@ -444,9 +446,13 @@
     NET.on('pk', function (d, from) { if (d.m !== G.mapId || !G.auth) return; var dr = G.drops[d.id]; if (!dr) return; if (dr.owner && dr.owner !== from && G.t - dr.t0 < 15 && (G.others[dr.owner] || dr.owner === NET.me)) return;
       G.dropGone(dr, from); delete G.drops[d.id]; NET.send('dr', { m: G.mapId, rm: [d.id], by: from }); NET.send('pg', { d: dr }, from); });
     NET.on('pg', function (d) { G.gotDrop(d.d); });
+    NET.on('hu', function (d, from) { var o = G.others[from]; if (!o || d.m !== G.mapId) return; G.dmgText(o.x, o.y - 80, d.v || 0, 'hurt', 0); o.hitFaceT = G.t; });
     NET.on('xp', function (d) { G.gainExp(d.e, true, d.mob); });
     NET.on('ch', function (d) { G.chat.push({ t: (d.sys ? '' : d.n + '：') + d.t, cls: d.sys ? 'sys' : 'chat', ts: G.t }); MW.UI && (MW.UI.chatDirty = 1); var o = Object.keys(G.others).map(function (k) { return G.others[k]; }).filter(function (o) { return o.n === d.n; })[0]; if (o && !d.sys) { o.say = d.t; o.sayT = G.t; } });
-    NET.on('fx', function (d, from) { if (d.m !== G.mapId) return; G.fxFrom = from; try { G.fxAdd(d.k, d.x, d.y, d.f, d.l || 0, d.tx, d.o); } finally { G.fxFrom = null; } var o = G.others[from]; if (o) { o.act = d.a; o.actT = G.t; } });
+    NET.on('fx', function (d, from) { if (d.m !== G.mapId) return; G.fxFrom = from; try { G.fxAdd(d.k, d.x, d.y, d.f, d.l || 0, d.tx, d.o); } finally { G.fxFrom = null; } var o = G.others[from]; if (o) { o.act = d.a; o.actT = G.t; o.actDur = d.sp || 0.8; }
+      (d.h || []).forEach(function (h) { G.later(G.t + Math.max(0, h[2] || 0), function () { var m = G.mobs[h[0]]; if (!m || m.dead) return; m.hitT = G.t;
+        (h[1] || []).forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), v < 0 ? 'crit' : v === 0 ? 'miss' : 'other', i * (d.g || 0.12)); });
+        if (MW.MSFX && MW.MSFX.hitFx) MW.MSFX.hitFx(d.s, m.x, m.y - m.h * 0.5, d.f); if (MW.SND_HIT) MW.SND_HIT(m, d.s); }); }); });
     NET.on('lv', function (d, from) { var o = G.others[from]; if (o && d.m === G.mapId) G.fxAdd('levelup', o.x, o.y, 1, 0); if (o) G.sys((o.n || '玩家') + ' 升到 Lv.' + d.lv + '！'); });
     NET.on('gm', function (d) { if (d.op) { if (d.m === G.mapId && G.auth) { if (d.op === 'spawn') for (var i = 0; i < (d.n || 1); i++) G.spawnMob(d.type, d.x + (i - (d.n - 1) / 2) * 30, d.y, 'gm'); if (d.op === 'clear') Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; if (!m.dead) { m.dead = true; G.fxAdd('poof', m.x, m.y, 1, 0); NET.send('me', { m: G.mapId, die: [m.id] }); setTimeout(function () { delete G.mobs[m.id]; }, 700); } }); } return; } if (d.ts > G.rates.ts) { G.rates = d; G.sys('房間倍率：經驗 ×' + d.exp + '、掉寶 ×' + d.drop + '、葉幣 ×' + d.meso); } });
     NET.on('hi', function (d, from) { if (G.rates.ts) NET.send('gm', G.rates, from); });
@@ -454,7 +460,7 @@
   }
   function netTick() {
     G.stT = (G.stT || 0) + 1; var P = G.pl, me = G.me;
-    if (G.t - (G.lastSt || 0) > 0.08) { G.lastSt = G.t; NET.send('st', { m: G.mapId, x: Math.round(P.x), y: Math.round(P.y), f: P.face, a: P.anim, n: me.name, g: me.g, j: me.job, j2: me.j2 || null, x2: MW.V83FX2 && MW.V83FX2.mine ? MW.V83FX2.mine() : null, l: me.lv, hp: me.hp, hm: G.hpMax(), w: me.eq.weapon ? me.eq.weapon.id : null, c: P.climbMove ? 1 : 0, rp: P.rope && P.rope.kind !== 'ladder' ? 1 : 0, lk: MW.AV.withEquip(me.look, me.eq), e: G.exprNow(), cs: (G.csOut ? G.csOut() : me.cash) || null, p: me.pet ? [me.pet.type, Math.round(G.pet.x), Math.round(G.pet.y), G.pet.face, G.pet.anim, me.pet.name] : null }); }
+    if (G.t - (G.lastSt || 0) > 0.08) { G.lastSt = G.t; NET.send('st', { m: G.mapId, x: Math.round(P.x), y: Math.round(P.y), f: P.face, a: P.anim, n: me.name, g: me.g, j: me.job, j2: me.j2 || null, fa: me.fame || 0, hd: G.buff('dark') ? 1 : 0, x2: MW.V83FX2 && MW.V83FX2.mine ? MW.V83FX2.mine() : null, l: me.lv, hp: me.hp, hm: G.hpMax(), w: me.eq.weapon ? me.eq.weapon.id : null, c: P.climbMove ? 1 : 0, rp: P.rope && P.rope.kind !== 'ladder' ? 1 : 0, lk: MW.AV.withEquip(me.look, me.eq), e: G.exprNow(), cs: (G.csOut ? G.csOut() : me.cash) || null, p: me.pet ? [me.pet.type, Math.round(G.pet.x), Math.round(G.pet.y), G.pet.face, G.pet.anim, me.pet.name] : null }); }
     // 負責人：自己是同地圖最早進房的人
     var a = nearestAuth();
     if (a && !G.auth) { G.auth = true; if (G.lastRemoteMs) { Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; m.x = m.tx != null ? m.tx : m.x; m.dmgBy = m.dmgBy || {}; m.stT = 1; m.st = m.st || 'stand'; if (m.x0 == null) { var s = G.segAt(m.x, m.y, 3); if (s) { m.x0 = s.x0 + 15; m.x1 = s.x1 - 15; } } }); } }

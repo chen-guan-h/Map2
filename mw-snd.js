@@ -47,6 +47,8 @@
     var km = g.killMob; g.killMob = function (m) { var D = m && MW.MOBS[m.type], e = D && S.mob[D.id]; if (e && e.Die) play(e.Die); return km.apply(this, arguments); };
     var hm = g.hitMobs; g.hitMobs = function (out, from) { var r = hm.apply(this, arguments); try { if (from === ((MW.NET && MW.NET.me) || 'me') && out && out.length) { var m = g.mobs[out[0][0]], D = m && MW.MOBS[m.type], e = D && S.mob[D.id];
         if (g.curSkill && skillSnd(g.curSkill, 'Hit')) { } else if (e && e.Damage) play(e.Damage); } } catch (x) { } return r; };
+    // 別人的攻擊打中怪物：技能的 Hit 聲，沒有就是怪物的 Damage 聲
+    MW.SND_HIT = function (m, sk) { try { var D = m && MW.MOBS[m.type], e = D && S.mob[D.id]; if (sk && skillSnd(sk, 'Hit')) return; if (e && e.Damage) play(e.Damage); } catch (x) { } };
     // 技能：施放聲
     var at = g.attack; g.attack = function (skill) { g.curSkill = skill || null; if (skill) skillSnd(skill, 'Use'); var r = at.apply(this, arguments); g.curSkill = null; return r; };
     var us = g.useSkill; g.useSkill = function (id) { var D = MW.SKILLS[id]; if (D && D.t !== 'attack') skillSnd(id, 'Use'); return us.apply(this, arguments); };
