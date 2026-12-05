@@ -64,7 +64,7 @@
     var quickBt = B(A.bt.QuickSlot, TABS_X + 150, 6, function () { S.quick = 1; ls('mw_quick', 1); }), quickBtD = B(A.bt.QuickSlotD, TABS_X + 150, 6, function () { S.quick = 0; ls('mw_quick', 0); });
     var maxBt = B(A.btMax, 536, 12, function () { setChat(3); }), minBt = B(A.btMin, 536, 12, function () { setChat(1); });
     var MENU = { GameMenu: ['BtChannel', 'BtGameOpt', 'BtSysOpt', 'BtQuit'], ShortCut: ['BtItem', 'BtEquip', 'BtStat', 'BtSkill', 'BtComm', 'BtQuest'] };
-    var ACT = { BtChannel: function () { open('who'); }, BtGameOpt: function () { open('set'); }, BtSysOpt: function () { open('set'); }, BtQuit: function () { G.save(); location.reload(); },
+    var ACT = { BtChannel: function () { open('chan'); }, BtGameOpt: function () { open('gameopt'); }, BtSysOpt: function () { open('sysopt'); }, BtQuit: function () { G.save(); location.reload(); },
       BtItem: function () { open('inv'); }, BtEquip: function () { open('eq'); }, BtStat: function () { open('stat'); }, BtSkill: function () { open('skill'); },
       BtComm: function () { open('party'); }, BtQuest: function () { open('quest'); } };
     // 選單底圖：按鈕數變少時，把原著底圖中間按鈕的部分截掉（上 24＋每顆 26，下面保留原著的尖角）
@@ -81,7 +81,7 @@
       S.U = Math.max(0.6, Math.min(R.vw / need, 2)); S.W = R.vw / S.U; S.H = R.vh / S.U; S.y = Math.ceil(S.H) - BAR_H;
       S.ox = PW; S.bw = Math.max(BAR_W, S.W - 2 * PW); S.sw = S.bw - 190; BAND_W = S.sw; CHAT.w = S.sw - 84 - 32; TABS_X = S.sw + 6;
       big[0].x = S.sw + 11; big[1].x = S.sw + 65; big[2].x = S.sw + 119; tabs.forEach(function (b, i) { b.x = TABS_X + 30 * i; }); quickBt.x = quickBtD.x = TABS_X + 150; maxBt.x = minBt.x = S.sw - 30;
-      var mm = $('msmini'), r = mm && mm.style.display !== 'none' && mm.getBoundingClientRect(), k = R.dpr / (R.scale * S.U); S.nx = r && r.width ? Math.round(r.right * k) : 0; S.ny = 0; }
+      var mb = MW.V83MINI && MW.V83MINI.box(); S.nx = mb && mb.x < 10 && mb.y < 10 ? mb.x + mb.w : 0; S.ny = 0; }   /* 名字、等級接在原著小地圖右邊 */
     function quickBox() { var w = QW * QK, h = QH * QK; return { x: S.W - w, y: S.H - h, w: w, h: h }; }
     function leftBox() { var w = QW * QK, h = QH * QK; return { x: 0, y: S.H - h, w: w, h: h }; }   // 左快捷欄：左下角，和右快捷欄對稱
     function bandX() { return 0; }
@@ -138,11 +138,22 @@
       placeInput(); placeTouch();
     }
     function btn(c, b, Y) { var s = S.down === b && S.hover === b ? 'pressed' : S.hover === b ? 'mouseOver' : 'normal', a = b.art[s] || b.art.normal; draw(c, a, b.x, Y + b.y); }
-    function chatLog(c) { var b = logBox(), L = G.chat, end = L.length - (S.chat === 3 ? S.scroll : 0), shown = L.slice(Math.max(0, end - b.rows), end), x0 = bandX();
-      c.save(); c.fillStyle = BAND; c.fillRect(x0, b.top, BAND_W - x0, b.h); c.beginPath(); c.rect(x0, b.top, BAND_W - x0, b.h); c.clip();
+    function chatLog(c) { var b = logBox(), L = G.chat, end = L.length - S.scroll, shown = L.slice(Math.max(0, end - b.rows), end), x0 = bandX();
+      c.save(); c.fillStyle = BAND; c.fillRect(x0, b.top, BAND_W - x0, b.h); c.beginPath(); c.rect(x0, b.top, BAND_W - 15 - x0, b.h); c.clip();
       shown.forEach(function (l, i) { text(c, l.t, x0 + 3, b.line - (shown.length - 1 - i) * LINE_H, COLOR[l.cls] || '#fff'); });
-      if (S.chat === 3 && L.length > b.rows) { var tr = b.h - 4, th = Math.max(10, tr * b.rows / L.length), ty = b.top + 2 + (tr - th) * (1 - S.scroll / Math.max(1, L.length - b.rows)); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(BAND_W - 6, b.top + 2, 4, tr); c.fillStyle = '#fff'; c.fillRect(BAND_W - 6, ty, 4, th); }
-      c.restore(); }
+      c.restore(); chatScroll(c); }
+    // 原著聊天捲軸（Basic.img/VScr5，15 寬，在聊天底的最右邊）：展開時整條；收起時只有上下兩個鈕
+    function sbox() { var b = logBox(); return S.chat === 3 ? { x: BAND_W - 15, y: b.top + 1, h: b.h - 2, track: true } : { x: BAND_W - 15, y: S.chat === 2 ? S.y - 21 : S.y + 6, h: 25, track: false }; }
+    function maxScroll() { return Math.max(0, G.chat.length - logBox().rows); }
+    function chatScroll(c) { var V = window.MW_UI5 && window.MW_UI5.vscr5; if (!V) return; var sb = sbox(), on = maxScroll() > 0, P = on ? V.on : V.off, hold = S.sHold;
+      var prev = on ? (hold === -1 ? P.prev1 : P.prev0) : P.prev, next = on ? (hold === 1 ? P.next1 : P.next0) : P.next;
+      if (!sb.track) { draw(c, prev, sb.x, sb.y); draw(c, next, sb.x, sb.y + 12); return; }
+      draw(c, P.base, sb.x, sb.y + 13, 15, Math.max(0, sb.h - 26)); draw(c, prev, sb.x, sb.y); draw(c, next, sb.x, sb.y + sb.h - 13);
+      if (on && sb.h >= 52) draw(c, P.thumb0, sb.x, thumbY(sb)); }
+    function thumbY(sb) { var m = maxScroll(); return Math.round(sb.y + 13 + (sb.h - 26 - 25) * (m ? 1 - S.scroll / m : 1)); }
+    function sHit(bx, py) { var sb = sbox(); if (bx < sb.x || bx >= sb.x + 15 || py < sb.y || py >= sb.y + sb.h) return null; if (!sb.track) return py < sb.y + 12 ? -1 : 1;
+      if (py < sb.y + 13) return -1; if (py >= sb.y + sb.h - 13) return 1; var ty = thumbY(sb); return py >= ty && py < ty + 25 ? 'thumb' : py < ty ? -5 : 5; }
+    function scrollBy(n) { S.scroll = Math.max(0, Math.min(maxScroll(), S.scroll - n)); }
     function quick(c, q, sl, keys) { var base = A.base.quickSlot; sl = sl || [];
       c.save(); c.translate(q.x, q.y); c.scale(QK, QK); draw(c, base, 0, 0, base[3], base[4]);
       QI8.forEach(function (o, i) { var x = o[0], y = o[1], s = sl[i], ic = drag && drag.arr === sl && drag.from === i && drag.on ? null : qIcon(s);
@@ -184,6 +195,7 @@
       var bx = p.x - S.ox, by = p.y - S.y;
       if (S.menu && bx >= S.menu.x && bx < S.menu.x + A.menu[S.menu.name].bg[3] && p.y >= S.y + S.menu.y && p.y < S.y) return 'bar';
       var sa = slotRef(p.x, p.y); if (typeof sa === 'object') return 'slot'; if (sa === -2) return 'quickpanel';
+      if (sHit(bx, p.y) != null) return 'cscroll';
       if (by >= 0 && bx >= 0 && bx < S.bw) return 'bar';
       if (S.chat === 3) { var b = logBox(); if (bx >= bandX() && bx < BAND_W && p.y >= b.top - 6 && p.y < S.y) return Math.abs(p.y - b.top) <= 6 ? 'edge' : 'log'; }
       return null; }
@@ -196,18 +208,20 @@
         pressSlot(e.pointerId, ref); if (ref.arr[ref.i] && !HOLD[ref.arr[ref.i].id] && !drag) drag = { pid: e.pointerId, arr: ref.arr, from: ref.i, x: e.clientX, y: e.clientY, on: 0, sl: ref.arr[ref.i] }; return; }
       if (r === 'edge') { drag = { edge: 1, y: p.y, h: S.chatH }; return; }
       if (r === 'log') { drag = { log: 1, y: p.y, s: S.scroll }; return; }
+      if (r === 'cscroll') { var hs = sHit(p.x - S.ox, p.y); if (hs === 'thumb') { drag = { thumb: 1, y: p.y, s: S.scroll }; return; } scrollBy(hs); if (hs === -1 || hs === 1) { S.sHold = hs; var t0 = setTimeout(function rep() { if (S.sHold !== hs) return; scrollBy(hs); S.sTimer = setTimeout(rep, 80); }, 400); S.sTimer = t0; } G.snd('click'); return; }
       if (r === 'bar') { var b = hitBtn(bx, by); S.down = b; S.hover = b; if (!b && by >= 7 && by < 29 && bx < S.sw - 32) openInput(); } }, true);
     window.addEventListener('pointermove', function (e) {
       var hh = holds[e.pointerId]; if (hh && HOLD[hh.sl.id]) { var rf = slotRef.apply(null, (function (q) { return [q.x, q.y]; })(toUI(e)));   // 手指在方向鍵之間滑動：換成滑到的那一格
         if (typeof rf === 'object' && rf.arr[rf.i] && HOLD[rf.arr[rf.i].id] && (rf.arr !== hh.arr || rf.i !== hh.i)) { releaseSlot(e.pointerId); pressSlot(e.pointerId, rf); } }
       if (drag && drag.edge) { var p = toUI(e); S.chatH = Math.max(26, Math.min(S.y - 40, drag.h + drag.y - p.y)); return; }
+      if (drag && drag.thumb) { var p3 = toUI(e), sb3 = sbox(), m3 = maxScroll(); S.scroll = Math.max(0, Math.min(m3, Math.round(drag.s - (p3.y - drag.y) / Math.max(1, sb3.h - 51) * m3))); return; }
       if (drag && drag.log) { var p2 = toUI(e), n = Math.round((p2.y - drag.y) / LINE_H); S.scroll = Math.max(0, Math.min(G.chat.length - logBox().rows, drag.s + n)); return; }
       if (drag && drag.from != null && e.pointerId === drag.pid) { if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 24 && !HOLD[drag.sl.id]) { drag.on = 1; releaseSlot(drag.pid); drag.g = ghost(qIcon(drag.sl)); }
         if (drag.g) { drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px'; } return; }
       if (e.target !== R.cv) { if (!S.down) S.hover = null; return; } var q = toUI(e), r = region(q), b = r === 'bar' ? hitBtn(q.x - S.ox, q.y - S.y) : null; S.hover = r === 'emobt' ? 'emo' : b; R.cv.style.cursor = curs(b || r === 'emobt' || r === 'emo' || r === 'slot' ? 1 : 0); }, true);
     window.addEventListener('pointerup', function (e) {
-      releaseSlot(e.pointerId);
-      if (drag && (drag.pid == null || drag.pid === e.pointerId)) { var d = drag; drag = null; if (d.edge) { ls('mw_chath', Math.round(S.chatH)); return; } if (d.log) return;
+      releaseSlot(e.pointerId); S.sHold = 0; clearTimeout(S.sTimer);
+      if (drag && (drag.pid == null || drag.pid === e.pointerId)) { var d = drag; drag = null; if (d.edge) { ls('mw_chath', Math.round(S.chatH)); return; } if (d.log || d.thumb) return;
         if (d.from != null && d.on) { if (d.g) d.g.remove(); var p = toUI(e), to = slotRef(p.x, p.y); if (typeof to === 'object') { var t = to.arr[to.i]; to.arr[to.i] = d.arr[d.from]; d.arr[d.from] = t; } else if (to === -1) d.arr[d.from] = null; UI.slotDirty = 1; G.snd('click'); } return; }
       var b = S.down; S.down = null; if (!b) return; var q = toUI(e); if (hitBtn(q.x - S.ox, q.y - S.y) === b) { G.snd('click'); b.fn(); } if (e.pointerType !== 'mouse') S.hover = null; }, true);
     window.addEventListener('pointercancel', function (e) { releaseSlot(e.pointerId); if (drag && drag.g) drag.g.remove(); drag = null; S.down = null; }, true);

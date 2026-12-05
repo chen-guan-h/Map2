@@ -45,6 +45,7 @@
   var ACTS = ['hi', 'st', 'mh', 'ms', 'me', 'dr', 'pk', 'pg', 'xp', 'ch', 'gm', 'fx', 'lv', 'tr', 'pt', 'pq'];
   N.on = function (name, cb) { N.handlers[name] = cb; };
   N.send = function (name, data, to) { var a = N.acts[name]; if (a && N.room) try { a[0](data, to); } catch (e) { } };
+  N.join = function (no) { join(no); };   // 遊戲中換頻道
   function join(no) {
     if (N.room) { try { N.room.leave(); } catch (e) { } }
     N.peers = {}; N.roomNo = no; var id = 'mw-' + String(no).padStart(4, '0');

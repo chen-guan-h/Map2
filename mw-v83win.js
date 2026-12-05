@@ -318,7 +318,7 @@
       return r0.apply(this, arguments); };
     // ---------- 開關 ----------
     function find(n) { for (var i = 0; i < WM.list.length; i++) if (WM.list[i].name === n) return WM.list[i]; return null; }
-    function place(o) { var W = BS.W, H = BS.H; if (!POS[o.name] && !o.placed) { o.placed = 1; var def = { stat: 10, skill: 190, eq: W - 175 * 2 - 20, inv: W - 175 - 10, shop: (W - 463) / 2, trunk: (W - 463) / 2 }; o.x = Math.round(def[o.name]); o.y = o.name === 'shop' ? Math.max(0, Math.round((H - BAR_H0 - 339) / 2)) : 60; }
+    function place(o) { var W = BS.W, H = BS.H; if (!POS[o.name] && !o.placed) { o.placed = 1; var def = { stat: 10, skill: 190, eq: W - 175 * 2 - 20, inv: W - 175 - 10, shop: (W - 463) / 2, trunk: (W - 463) / 2 }; o.x = Math.round(o.defX != null ? o.defX() : def[o.name]); o.y = o.defY != null ? o.defY() : o.name === 'shop' ? Math.max(0, Math.round((H - BAR_H0 - 339) / 2)) : 60; }
       o.x = Math.max(-o.w + 40, Math.min(W - 40, o.x)); o.y = Math.max(0, Math.min(H - 40, o.y)); }
     function open(n) { var o = find(n); if (o) { front(o); return; } o = MAKE[n](); place(o); WM.list.push(o); G.snd('click'); }
     function close(n) { WM.list = WM.list.filter(function (o) { return o.name !== n; }); if (WM.tapTip && WM.tapTip.win && WM.tapTip.win.name === n) WM.tapTip = null; }
@@ -418,7 +418,7 @@
     function contains(o, x, y) { if (x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h) return true; var ex = o.extra && o.extra(); return !!(ex && x >= o.x + ex.x && x < o.x + ex.x + ex.w && y >= o.y + ex.y && y < o.y + ex.y + ex.h); }
     function top(x, y) { for (var i = WM.list.length - 1; i >= 0; i--) if (contains(WM.list[i], x, y)) return WM.list[i]; return null; }
     function dlgHit(p) { var d = WM.dlg; return d && p.x >= d.x && p.x < d.x + d.w && p.y >= d.y && p.y < d.y + d.h; }
-    MW.V83WIN = { hit: function (e) { if (e.target !== R.cv) return false; var p = toUI(e); return !!(WM.dlg || top(p.x, p.y)); }, open: open, close: close, list: function () { return WM.list.map(function (o) { return o.name; }); }, WM: WM };
+    MW.V83WIN = { api: { Btn: Btn, draw: draw, drawAt: drawAt, text: text, tw: tw, win: win, scrollbar: scrollbar, scrollHit: scrollHit, dialog: dialog, notice: notice, MAKE: MAKE, find: find, front: front, place: place, ls: ls, POS: POS, FONT: FONT, img: img, im: im }, hit: function (e) { if (e.target !== R.cv) return false; var p = toUI(e); return !!(WM.dlg || top(p.x, p.y)); }, open: open, close: close, list: function () { return WM.list.map(function (o) { return o.name; }); }, WM: WM };
     window.addEventListener('pointerdown', function (e) { if (e.target !== R.cv) return; var p = toUI(e); WM.touch = e.pointerType !== 'mouse'; WM.mouse = p;
       if (WM.dlg) { e.stopImmediatePropagation(); e.preventDefault(); if (dlgHit(p)) { var b = hitBtn(WM.dlg, p.x - WM.dlg.x, p.y - WM.dlg.y); if (b) WM.press = { btn: b, dlg: 1 }; } return; }
       var o = top(p.x, p.y); if (!o) { WM.tapTip = null; return; } e.stopImmediatePropagation(); e.preventDefault(); front(o); var lx = p.x - o.x, ly = p.y - o.y;
