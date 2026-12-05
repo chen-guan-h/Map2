@@ -22,7 +22,7 @@
   var L9 = cells(3, 3, LG, LG), R8 = cells(4, 2, RG, RGY), LPW = 14 + 96 + 2 * LG, LPH = 15 + 96 + 2 * LG, RPW = 14 + 128 + 3 * RG, RPH = 15 + 64 + RGY;
   var QKEY = [42, 82, 71, 73, 29, 83, 79, 81];   // 原著快捷欄的鍵：Shift Ins Home PgUp／Ctrl Del End PgDn（按鍵字圖用掃描碼；綁定在按鍵設定 mw-v83keys.js）
   var EKEY = [59, 60, 61, 62, 63, 64, 65];       // F1～F7
-  var ACTS = { 'act:upjump': ['上／跳躍', 'up'], 'act:up': ['上', 'up'], 'act:down': ['下', 'down'], 'act:left': ['左', 'left'], 'act:right': ['右', 'right'], 'act:jump': ['跳躍', '53'], 'act:atk': ['攻擊', '52'], 'act:pick': ['撿東西', '50'], 'act:sit': ['坐下', '51'] };
+  var ACTS = { 'act:up': ['上', 'up'], 'act:down': ['下', 'down'], 'act:left': ['左', 'left'], 'act:right': ['右', 'right'], 'act:jump': ['跳躍', '53'], 'act:atk': ['攻擊', '52'], 'act:pick': ['撿東西', '50'], 'act:sit': ['坐下', '51'] };
   var HOLD = { 'act:upjump': 'u', 'act:up': 'u', 'act:down': 'd', 'act:left': 'l', 'act:right': 'r', 'act:jump': 'j', 'act:atk': 'atk' };   // 按住才有效的動作
   var COLOR = { chat: '#FFFFFF', sys: '#FFFF00', exp: '#FFF080' };
   var FONT = '12px "PMingLiU","MingLiU","Noto Sans TC","Microsoft JhengHei",Arial,sans-serif';
@@ -51,7 +51,8 @@
       if (ic) MW.ICON.u[k] = ic[0]; else { var ar = A.arrow[ACTS[k][1]], im0 = new Image(); im0.onload = function () { var cv = document.createElement('canvas'); cv.width = cv.height = 32; var x = cv.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(im0, 0, 0, 32, 31); MW.ICON.u[k] = cv.toDataURL(); }; im0.src = ar[0]; } });   // 方向鍵：原著新手村的鍵盤按鍵圖（Map.wz Obj/guide.img/maple/key）
     // 預設：左邊快捷欄放方向鍵，右邊快捷欄放跳躍、攻擊（玩家可以自己換）
     (function () { var me = G.me, A2 = function (id) { return { t: 'act', id: id }; };
-      if (!me.quickL || me.quickL.length !== 9) me.quickL = [null, A2('act:upjump'), null, A2('act:left'), null, A2('act:right'), null, A2('act:down'), null];   // 3×3：8＝上／跳躍、4＝左、6＝右、2＝下，5 空著
+      (me.quickL || []).forEach(function (q, i) { if (q && q.id === 'act:upjump') me.quickL[i] = A2('act:up'); });   // 8 改回單純的「上」
+      if (!me.quickL || me.quickL.length !== 9) me.quickL = [null, A2('act:up'), null, A2('act:left'), null, A2('act:right'), null, A2('act:down'), null];   // 3×3：8＝上／跳躍、4＝左、6＝右、2＝下，5 空著
       if (!me.qdef) { me.qdef = 1; var q = me.quick = me.quick || [null, null, null, null, null, null, null, null]; ['act:jump', 'act:atk'].forEach(function (id, n) { var at = q[6 + n] ? q.indexOf(null) : 6 + n; if (at >= 0) q[at] = A2(id); }); } })();
     var S = { U: 1, y: 0, ox: 0, W: 800, H: 600, side: false, chat: 1, chatH: 70, scroll: 0, quick: 1, emo: 1, menu: null, hover: null, down: null, slides: {}, clock: 0, blink: {}, lv: G.me.lv };
     function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, String(v)); } catch (e) { return null; } }
@@ -200,7 +201,6 @@
     var holds = {};
     function isHeld(arr, i) { for (var k in holds) if (holds[k].arr === arr && holds[k].i === i) return true; return false; }
     function pressSlot(pid, ref) { var sl = ref.arr[ref.i]; if (!sl) return; holds[pid] = { arr: ref.arr, i: ref.i, sl: sl, t0: Date.now() };
-      if ((sl.id === 'act:up' || sl.id === 'act:upjump') && UI.upTalk && UI.upTalk()) return;   // 在 NPC 旁邊按上：對話
       if (sl.id === 'act:upjump') { var k = upOrJump(); holds[pid].k = k; G.touch[k] = true; return; }   // 上／跳躍：在繩子、傳送點旁邊＝上，其他＝跳躍
       if (HOLD[sl.id]) G.touch[HOLD[sl.id]] = true; else if (sl.t !== 'skill') UI.useItemId(sl.id); }
     function hk(h) { return h.k || HOLD[h.sl.id]; }
