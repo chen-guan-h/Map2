@@ -17,9 +17,9 @@
     G.slotMax = function (D) { var m = (D && D.max) || 200; if (D && D.rech && D.ammo) m += 10 * G.skillLv(D.ammo.k === 'gun' ? '5200000' : '4100000'); return m; };
     G.addItem = function (it) {
       var D = MW.ITEMS[it.id]; if (!D) return false; var tab = G.me.inv[D.type] || G.me.inv.etc;
-      if (D.type === 'equip') { if (tab.length >= 48) return full(D); tab.push(it); return true; }
+      if (D.type === 'equip') { if (tab.length >= 96) return full(D); tab.push(it); return true; }
       var max = G.slotMax(D), q = it.q || 1, room = 0; if (!D.rech) tab.forEach(function (x) { if (x.id === it.id && x.q < max) room += max - x.q; });
-      if (Math.ceil(Math.max(0, q - room) / max) > 48 - tab.length) return full(D);
+      if (Math.ceil(Math.max(0, q - room) / max) > 96 - tab.length) return full(D);
       if (!D.rech) tab.forEach(function (x) { if (q > 0 && x.id === it.id && x.q < max) { var a = Math.min(q, max - x.q); x.q += a; q -= a; } });
       while (q > 0) { var n = Math.min(q, max); tab.push({ id: it.id, q: n }); q -= n; } return true;
     };
