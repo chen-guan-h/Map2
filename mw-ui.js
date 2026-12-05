@@ -114,7 +114,11 @@
     if (touchUI) { R.classList.add('touch'); buildTouch(); }
     window.addEventListener('resize', function () { UI.checkRotate(); if (touchUI) placeCtl(); }); UI.checkRotate();
     keyboard();
-    MW.R.cv.addEventListener('pointerdown', canvasTap);
+    // 點 NPC：在所有介面之前先判斷（只要點的不是介面按鈕、視窗），一點就對話；萬一手機沒送 pointerdown，用 click 補一次
+    var tapT = 0;
+    function npcTap(e) { if (e.target !== MW.R.cv || !G.map) return; if (MW.V83WIN && MW.V83WIN.hit && MW.V83WIN.hit(e)) return; if (MW.V83BAR && MW.V83BAR.hitUI && MW.V83BAR.hitUI(e)) return;
+      if (Date.now() - tapT < 400) return; if (canvasTap(e)) tapT = Date.now(); }
+    window.addEventListener('pointerdown', npcTap, true); window.addEventListener('click', npcTap, true);
     $('mapinfo').addEventListener('click', function () { UI.open('who'); });
     UI.onMap();
   };
@@ -216,7 +220,7 @@
     var R = MW.R, wx = e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2, wy = e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2;
     var best = null, bd = 1e9; (G.map.npcs || []).forEach(function (n) { var N = MW.NPCS[n[0]], art = N && (N.look ? {} : A.npcs[N.art]); if (!art) return; var h = N.look ? 80 : art.h * (art.scale || 0.5), w = N.look ? 44 : art.w * (art.scale || 0.5), dx = Math.abs(wx - n[1]);
       if (dx < w / 2 + 24 && wy < n[2] + 75 && wy > n[2] - h - 12 && dx < bd) { bd = dx; best = n; } });   // 手指點：範圍放寬（含名牌、名牌下面的「Click」提示），只找最近的一位
-    if (best) UI.talk(best[0]);
+    if (best) { UI.talk(best[0]); return true; } return false;
   }
   // ---------- 依道具 id 使用（快捷欄、寵物自動吃藥共用） ----------
   UI.useItemId = function (id, silent) { var i = G.me.inv.use.findIndex(function (x) { return x.id === id; }); if (i < 0) { if (!silent) G.sys('「' + (MW.ITEMS[id] || { n: id }).n + '」用完了'); return false; } var D = MW.ITEMS[id]; if (D.scroll) return false; UI.useItem(i); return true; };

@@ -260,6 +260,6 @@
     // 手機鍵盤的「前往／送出」：有些鍵盤送出的 Enter 沒有 code，舊的送出判斷收不到；中文選字中（isComposing）不送
     if (box) box.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.keyCode === 13) && e.code !== 'Enter' && !e.isComposing) { e.preventDefault(); var b2 = document.createElement('button'); b2.setAttribute('data-a', 'chatSend'); $('winhost').appendChild(b2); b2.click(); b2.remove(); } });
     if (box) box.addEventListener('keydown', function (e) { if (e.code === 'Enter' && box.value.trim() === '/gm') { e.stopImmediatePropagation(); box.value = ''; $('chatin').style.display = 'none'; box.blur(); if (ls('mw_gm') === '1') UI.open('gm'); } }, true);
-    MW.V83BAR = { S: S, layout: layout, quickBox: quickBox, leftBox: leftBox, emoBox: emoBox, slotAt: slotAt, slotRef: slotRef, toUI: toUI };
+    MW.V83BAR = { hitUI: function (e) { return !!region(toUI(e)); }, S: S, layout: layout, quickBox: quickBox, leftBox: leftBox, emoBox: emoBox, slotAt: slotAt, slotRef: slotRef, toUI: toUI };
   }
 })();

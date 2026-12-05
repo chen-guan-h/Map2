@@ -237,6 +237,19 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   function mobsIn(cx, cy, box, face) { var lt = box[0], rb = box[1]; return Object.keys(G.mobs).map(function (k) { return G.mobs[k]; }).filter(function (m) {
     if (m.dead) return false; var dx = (m.x - cx) * (face || 1), my = m.y - m.h * 0.5; return dx >= lt[0] - 20 && dx <= rb[0] + 20 && my >= cy + lt[1] - 40 && my <= cy + rb[1] + 40; }); }
   function box(sid, l) { var lt = V(sid, 'lt', l), rb = V(sid, 'rb', l); return [lt || [-250, -150], rb || [250, 150]]; }
+  // 原著技能動作（Skill.wz 各技能的 action；沒寫 action 的：攻擊技能用武器的普通攻擊動作、魔法用 swingO1／swingO3、增益用 alert2）
+  //   身體素材還沒有的動作（alert2、darksight、straight、somersault、doublefire）先用原本的動作，素材補上後自動改用原著
+  var WPOSE = { sword: 1, axe: 1, blunt: 1, dagger: 1, sword2: 5, axe2: 5, blunt2: 5, spear: 2, polearm: 2 };
+  var APOSE = { 1: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], 2: ['swingT2', 'swingP1', 'swingP2', 'stabT1', 'stabT2'], 5: ['swingT1', 'swingT2', 'swingT3', 'stabO1', 'stabO2'] };
+  function weapPose() { var w = wt(); if (w === 'wand' || w === 'staff') return ['swingO2']; return APOSE[WPOSE[w]] || null; }
+  var OACT = { 1000: weapPose, 1001: ['alert2'], 1002: ['alert2'], 1001003: ['alert2'], 1001004: weapPose, 1001005: weapPose, 2001002: ['alert2'], 2001003: ['alert2'],
+    2001004: ['swingO1', 'swingO3'], 2001005: ['swingO1', 'swingO3'], 3001003: ['alert2'], 3001004: ['shoot1'], 3001005: ['shoot1'], 4001002: ['alert2'], 4001003: ['darksight'],
+    4001334: ['stabO1', 'stabO2'], 4001344: ['swingO1', 'swingO2', 'swingO3'], 5001001: ['straight'], 5001002: ['somersault'], 5001003: ['doublefire'] };
+  function hasAct(a) { return !!(S && S.base && S.base.specs && S.base.specs[a]); }
+  function origAct(o) { var L = OACT[o]; if (typeof L === 'function') L = L(); if (!L) return null; L = L.filter(hasAct); return L.length ? L[Math.floor(Math.random() * L.length)] : null; }
+  MW.J2.origAct = origAct;
+  Object.keys(MW.SKILLS).forEach(function (k) { var S0 = MW.SKILLS[k]; if (!S0 || !OACT[S0.o] || S0.sid) return; var base = S0.anim;
+    try { Object.defineProperty(S0, 'anim', { configurable: true, get: function () { var a = origAct(S0.o); return a ? 'raw:' + a : base; }, set: function (v) { base = v; } }); } catch (e) { } });
   // 一般攻擊、技能攻擊：選原著動作、速度、技能附加效果
   var atk0 = G.attack;
   G.attack = function (skill) {
