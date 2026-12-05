@@ -282,13 +282,13 @@
     else { d.pending = G.t; NET.send('pk', { m: G.mapId, id: d.id }); setTimeout(function () { if (G.drops[d.id]) G.drops[d.id].pending = 0; }, 1500); }
   };
   G.gotDrop = function (d) {
-    if (d.meso) { G.me.meso += d.meso; G.sys('獲得 ' + d.meso + ' 葉幣'); }
-    else if (d.item) { if (G.addItem(d.item)) G.sys('獲得「' + G.itemName(d.item) + '」' + (d.item.q > 1 ? ' ×' + d.item.q : '')); }
+    if (d.meso) { G.me.meso += d.meso; G.gain ? G.gain('獲得楓幣 (+' + d.meso + ')') : G.sys('獲得楓幣 (+' + d.meso + ')'); }   // 原著：右下角的獲得訊息
+    else if (d.item) { if (G.addItem(d.item)) { var TB = { equip: '裝備', use: '消耗', setup: '裝飾', etc: '其他', cash: '特殊' }, D0 = MW.ITEMS[d.item.id] || {}, tb = TB[D0.type] || '其他', tx = d.item.q > 1 ? '在' + tb + '欄獲得道具 (' + G.itemName(d.item) + ' ' + d.item.q + '個)' : '在' + tb + '欄獲得道具 (' + G.itemName(d.item) + ')'; G.gain ? G.gain(tx) : G.sys(tx); } }
     G.snd('pick'); G.save();
   };
   // ---------- 經驗、升級 ----------
   G.gainExp = function (e, fromMob) {
-    var me = G.me; e = Math.max(1, Math.round(e * G.rates.exp)); me.exp += e; if (fromMob) G.sys('獲得經驗值 +' + e, 'exp');
+    var me = G.me; e = Math.max(1, Math.round(e * G.rates.exp)); me.exp += e; if (fromMob) { if (G.gain) G.gain('獲得經驗值 (+' + e + ')'); else G.sys('獲得經驗值 (+' + e + ')', 'exp'); }
     while (me.exp >= MW.expNeed(me.lv)) { me.exp -= MW.expNeed(me.lv); G.levelUp(); }
   };
   G.levelUp = function () {

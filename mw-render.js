@@ -75,7 +75,9 @@
       var f = Math.floor(G.t * art.fps) % art.n, s = art.scale || CS; if (n[3]) { c.save(); c.translate(n[1], 0); c.scale(-1, 1); c.drawImage(I, f * art.w, 0, art.w, art.h, -art.foot[0] * s, n[2] - art.foot[1] * s, art.w * s, art.h * s); c.restore(); } else c.drawImage(I, f * art.w, 0, art.w, art.h, n[1] - art.foot[0] * s, n[2] - art.foot[1] * s, art.w * s, art.h * s);   // n[3]＝原著朝向（翻轉）
       nameTag(c, D.n, n[1], n[2] + 6, '#ffe27a'); });
   }
-  function nameTag(c, t, x, y, col) { c.font = 'bold 12px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; var w = c.measureText(t).width + 10; c.fillStyle = 'rgba(0,0,0,.62)'; c.fillRect(x - w / 2, y, w, 16); c.fillStyle = col || '#fff'; c.fillText(t, x, y + 12); }
+  // 原著名牌：深色底（四角各缺 1px）、12px 字、寬＝字寬＋5、高 16、字在左邊 2px（Voyage 量出的原著數字）
+  var TAGF = '12px "PMingLiU","MingLiU","Noto Sans TC",Arial,sans-serif';
+  function nameTag(c, t, x, y, col) { c.save(); c.font = TAGF; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; var w = Math.ceil(c.measureText(t).width) + 5, h = 16, l = Math.round(x) - Math.floor(w / 2), T = Math.round(y); c.fillStyle = 'rgba(0,0,0,0.627)'; c.fillRect(l + 1, T, w - 2, 1); c.fillRect(l, T + 1, w, h - 2); c.fillRect(l + 1, T + h - 1, w - 2, 1); c.fillStyle = col || '#fff'; c.fillText(t, l + 2, T + 12); c.restore(); }
   // ---------- 怪物 ----------
   var FACE = { frog: -1, opossum: -1 };
   function drawMobs(c) {
@@ -86,8 +88,9 @@
       var face = (m.dir || 1) * (FACE[D.art] || (D.art.indexOf('ms_') === 0 ? -1 : 1)), x = m.x, y = m.y + (m.yo || 0);
       c.save(); c.globalAlpha = m.dead ? Math.max(0, 1 - (G.t - m.deadT) * 1.4) : 1; c.translate(x, y); c.scale(face, 1); c.imageSmoothingEnabled = false;
       c.drawImage(I[an], fi * art.w, 0, art.w, art.h, -art.w * s / 2, -art.h * s, art.w * s, art.h * s); c.restore(); c.imageSmoothingEnabled = true;
-      if (!m.dead && (G.t - (m.hitT || -9) < 5 || D.boss)) { var bw = Math.max(40, m.w * 0.8), bh = D.boss ? 7 : 5, by = y - m.h - (D.boss ? 16 : 8); c.fillStyle = '#300'; c.fillRect(x - bw / 2 - 1, by - 1, bw + 2, bh + 2); c.fillStyle = '#e33'; c.fillRect(x - bw / 2, by, bw * Math.max(0, m.hp / m.hpMax), bh); }
-      if (D.boss && !m.dead) nameTag(c, D.n + ' Lv.' + D.lv, x, y + 4, '#ff9a9a');
+      // 原著怪物血條：52×10（黑、白、黑三層框），在身體上方 30px，被打之後出現；有 MobGage 的王改在畫面上方顯示
+      if (!m.dead && G.t - (m.hitT || -9) < 5 && !(MW.V83FX && MW.V83FX.gage(D))) { var bx = Math.round(x) - 26, by2 = Math.round(y - m.h) - 30, bw2 = Math.floor(Math.max(0, Math.min(1, m.hp / m.hpMax)) * 46);
+        c.fillStyle = '#000'; c.fillRect(bx, by2, 52, 10); c.fillStyle = '#fff'; c.fillRect(bx + 1, by2 + 1, 50, 8); c.fillStyle = '#000'; c.fillRect(bx + 2, by2 + 2, 48, 6); c.fillStyle = '#0f0'; c.fillRect(bx + 3, by2 + 3, bw2, 3); c.fillStyle = '#a00300'; c.fillRect(bx + 3, by2 + 6, bw2, 1); }
     });
   }
   // ---------- 掉落物 ----------
@@ -112,6 +115,7 @@
     if (CR) MW.CASH.post(c, Object.assign({}, o, { anim: anim0 }), CR);
     if (!(CR && MW.CASH.nameTag(c, o, o.name, o.x, o.y + 6, o.me ? '#fff' : '#bde3ff'))) nameTag(c, o.name, o.x, o.y + 6, o.me ? '#fff' : '#bde3ff');
     if (o.say && G.t - o.sayT < 5 && CR && MW.CASH.bubble(c, o, o.say, o.x, o.y - 96)) { }
+    else if (o.say && G.t - o.sayT < 5 && MW.V83FX && MW.V83FX.balloon(c, o.say, o.x, o.y)) { }
     else if (o.say && G.t - o.sayT < 5) { c.font = '12px "Noto Sans TC",sans-serif'; var w = Math.min(180, c.measureText(o.say).width + 14); c.fillStyle = 'rgba(255,255,255,.95)'; c.strokeStyle = '#333'; c.lineWidth = 1; c.beginPath(); c.roundRect ? c.roundRect(o.x - w / 2, o.y - 96, w, 22, 6) : c.rect(o.x - w / 2, o.y - 96, w, 22); c.fill(); c.stroke(); c.fillStyle = '#222'; c.textAlign = 'center'; c.fillText(o.say.slice(0, 22), o.x, o.y - 80); }
   }
   // 武器畫在手上（烘焙時記錄了每一格的手與前臂位置）
@@ -178,7 +182,7 @@
     var me = G.me, P = G.pl, NET = MW.NET;
     Object.keys(G.others).forEach(function (k) { var o = G.others[k]; if (o.m !== G.mapId) return; o.t = (o.t || 0) + dt; if (o.p && o.px != null) drawPet(c, o.p[0], o.px, o.py, o.p[3], o.p[4], G.t, o.p[5], o.cs && o.cs.peq);
       var anim = o.act && G.t - o.actT < 0.5 ? o.act : (o.a || 'stand'); if (anim !== o.la) { o.t = 0; o.la = anim; }
-      drawChar(c, { x: o.x, y: o.y, face: o.f || 1, g: o.g || 'm', anim: anim, t: o.t, name: (o.n || '玩家') + ' Lv.' + (o.l || 1), weapon: o.w, climbMove: o.c, say: o.say, sayT: o.sayT, look: o.lk, ex: o.e, rope: o.rp, blinkT: G.t, cs: o.cs, nm: o.n }); });
+      drawChar(c, { x: o.x, y: o.y, face: o.f || 1, g: o.g || 'm', anim: anim, t: o.t, name: o.n || '玩家', weapon: o.w, climbMove: o.c, say: o.say, sayT: o.sayT, look: o.lk, ex: o.e, rope: o.rp, blinkT: G.t, cs: o.cs, nm: o.n }); });
     if (me.pet) drawPet(c, me.pet.type, G.pet.x, G.pet.y, G.pet.face, G.pet.anim, G.pet.t, me.pet.name, me.cash && me.cash.peq);
     if (P.anim !== P.la) { P.at = 0; P.la = P.anim; }
     drawChar(c, { x: P.x, y: P.y, face: P.face, g: me.g, anim: P.anim, t: P.at, name: me.name, weapon: me.eq.weapon ? me.eq.weapon.id : null, alpha: P.inv > 0 ? (Math.floor(G.t * 12) % 2 ? 0.45 : 1) : 1, climbMove: P.climbMove, me: 1, say: G.mySay, sayT: G.mySayT, look: MW.AV.withEquip(me.look, me.eq), ex: G.exprNow(), sf: P.act ? (P.actDur || 0.8) / 0.8 : 1, rope: P.rope && P.rope.kind !== 'ladder', blinkT: G.t, cs: G.csOut ? G.csOut() : me.cash, nm: me.name });
