@@ -227,10 +227,11 @@
   }
   // 開發者診斷：開發者模式下，點遊戲畫面時在聊天欄顯示一行（點到哪裡、最近的 NPC 在哪、結果），找出點不到 NPC 的原因
   function elName(el) { return el ? el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '') : '?'; }
-  function diag(e, res) { if (lsGet('mw_gm') !== '1') return; try { var R = MW.R, wx = Math.round(e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2), wy = Math.round(e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2), nb = null, bd = 1e9;
+  function diag(e, res) { return;   // 診斷已取消
+    if (lsGet('mw_gm') !== '1') return; try { var R = MW.R, wx = Math.round(e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2), wy = Math.round(e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2), nb = null, bd = 1e9;
     (G.map.npcs || []).forEach(function (n) { var d = Math.abs(n[1] - wx) + Math.abs(n[2] - 40 - wy); if (d < bd) { bd = d; nb = n; } });
     G.sys('[診斷] ' + res + (MW.QD && MW.QD.busy ? '（對話中）' : '') + '｜任務 ' + (MW.QD ? Object.keys(MW.QD.q).length : 0) + ' 個｜' + e.type + ' 點(' + wx + ',' + wy + ')' + (nb ? ' 最近 ' + MW.NPCS[nb[0]].n + '(' + nb[1] + ',' + nb[2] + ')' : '')); } catch (x) { } }   // 結果放最前面（聊天欄太窄會截掉後面）
-  UI.diag = diag;
+  UI.diag = null;
   // ---------- 依道具 id 使用（快捷欄、寵物自動吃藥共用） ----------
   UI.useItemId = function (id, silent) { var i = G.me.inv.use.findIndex(function (x) { return x.id === id; }); if (i < 0) { if (!silent) G.sys('「' + (MW.ITEMS[id] || { n: id }).n + '」用完了'); return false; } var D = MW.ITEMS[id]; if (D.scroll) return false; UI.useItem(i); return true; };
   UI.useItem = function (idx) {
