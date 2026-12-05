@@ -115,7 +115,7 @@
       if (s === 'on' && (D.end || D.npc) === npc) { var p = prog(id); H += '<div class="det" style="margin:6px 0"><b>【進行中】' + esc(D.n) + '</b><br>' + esc(p.txt) + (p.ok ? '<br><button class="btn" data-q="fin" data-id="' + id + '">完成任務</button>' : '') + '</div>'; }
       else if (D.npc === npc && canTake(id)) H += '<div class="det" style="margin:6px 0"><b>【可接】' + esc(D.n) + '</b><br>' + D.say.map(esc).join('<br>') + '<br><small>獎勵：' + esc(rewTxt(D.rew)) + '</small><br><button class="btn" data-q="take" data-id="' + id + '">接受任務</button></div>';
     });
-    if (npc === 'pqguide') H += pqHtml();
+    if (npc === 'pqguide' || npc === 'o9020000') H += pqHtml();   // 墮落城市的拉克里斯（原著 KPQ 報名 NPC）
     return H;
   };
   // ---------- 組隊 ----------
@@ -183,6 +183,7 @@
   // 刺菇菇的掉寶照原著（mw-msmap.js 依原著掉寶資料產生）
   MW.NPCS.pqguide = { n: '組隊任務嚮導 露娜', art: 'q_king', f: -1, look: { g: 'f', skin: 0, hair: '31050', face: '21002', cap: '1007047', top: '1057013', shoes: '1077000', h: 1, w: 1 }, say: ['我負責組隊任務。'] };
   // 原著嚮導在墮落城市（地圖載入後放在出生點旁）
+  var lk = setInterval(function () { var N = MW.NPCS.o9020000; if (!N) return; clearInterval(lk); N.say = ['要不要和隊友一起挑戰任務？這裡有許多不靠團隊合作就無法通過的障礙和難題。想挑戰的話，請讓隊長來跟我說話。']; }, 200);   // 原著拉克里斯的話
   if (MW.MAPS.kerning && !MW.MAPS.kerning.npcs.some(function (n) { return n[0] === 'pqguide'; })) MW.MAPS.kerning.npcs.push(['pqguide', 1960, 1869]);   // 原著拉克里斯的位置（墮落城市地鐵入口旁，原著座標 -540, 426）
   // 關卡 2～4 的密碼區（原著：繩子 4 選 3、平台 5 選 3、木桶 6 選 3）
   //   原著地圖載入後用原著範圍（HeavenMS 9020001.js 的 stage2Rects／stage3Rects／stage4Rects，原著座標 x, y, 寬, 高）

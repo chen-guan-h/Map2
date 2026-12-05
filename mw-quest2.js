@@ -10,7 +10,7 @@
   function G() { return MW.G; } function NET() { return MW.NET; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // ---------- 資料 ----------
-  window.MW_Q_ADD = function (o) { var k; for (k in o.q || {}) QD.q[k] = o.q[k]; for (k in o.it || {}) QD.it[k] = o.it[k]; for (k in o.dl || {}) QD.dl[k] = o.dl[k]; regItems(); };
+  window.MW_Q_ADD = function (o) { var k; for (k in o.q || {}) QD.q[k] = o.q[k]; for (k in o.it || {}) QD.it[k] = o.it[k]; for (k in o.dl || {}) QD.dl[k] = o.dl[k]; regItems(); if (QD.applyHints) QD.applyHints(); };
   window.MW_NPCSCR_ADD = function (o) { for (var k in o) QD.scr[k] = o[k]; };
   window.MW_QSCR_ADD = function (o) { for (var k in o) QD.qs[k] = o[k]; };
   var POT = { 2000000: 'potR', 2000001: 'potO', 2000002: 'potW', 2000003: 'potB' };   // 鞋子卷軸改用原著道具本身
@@ -291,6 +291,7 @@
   function openOld(npc) { oldTalk('o' + npc); }
   function defLine(npc) { var L = QD.dl[npc]; return L && L.length ? L[Math.floor(Math.random() * L.length)] : null; }
   function talk(npc) {
+    if (npc === 9020000) { if (window.MWA && MWA.npcs['n9020000']) oldTalk('o9020000'); return; }   // 拉克里斯：廢棄都市組隊任務（KPQ）報名
     if (QD.busy) { if (dlg && dlg.style.display !== 'none' && dlg.innerHTML) { if (MW.UI && MW.UI.diag) G().sys('[診斷] 對話框已經開著，這次點擊不處理'); return; } close(); }   // 對話框已經不見了卻還卡著：解除
     var N = MW.NPCS['o' + npc]; if (!N) return;
     var R = rel(npc), scr = QD.scr[npc], c = new Ctx(npc), qs = R.end.concat(R.start);
@@ -351,6 +352,16 @@
     3230101: [[4031039, 1, 1, 2055, 150000]], 4230102: [[4031039, 1, 1, 2055, 150000]],
     210100: [[4031150, 1, 1, 2067, 300000]], 1130100: [[4031150, 1, 1, 2067, 300000]] };
   QD.EXTRA = EXTRA;
+  // 這些任務：NPC 對話、任務說明都要告訴玩家「打什麼怪會掉」（接了任務才會掉）
+  function hintOf(qid) { var by = {}; Object.keys(EXTRA).forEach(function (mob) { EXTRA[mob].forEach(function (d) { if (String(d[3]) !== String(qid)) return; (by[d[0]] = by[d[0]] || []).push(mob); }); });
+    var its = Object.keys(by); if (!its.length) return ''; return its.map(function (it) { return '打倒' + by[it].map(function (m) { return '#o' + m + '#'; }).join('、') + '有機會掉落 #t' + it + '#'; }).join('\n') + '（接了任務才會掉）'; }
+  function lastKey(o) { var ks = Object.keys(o || {}).filter(function (k) { return /^\d+$/.test(k) && typeof o[k] === 'string'; }); return ks.length ? ks.sort(function (a, b) { return a - b; }).pop() : null; }
+  function addHint(o, h) { var k = o && lastKey(o); if (k != null) o[k] += '\n\n#b' + h + '#k'; }
+  function applyHints() { var seen = {}; Object.keys(EXTRA).forEach(function (mob) { EXTRA[mob].forEach(function (d) { var q = String(d[3]), D = QD.q[q]; if (seen[q] || !D || D._hint) return; seen[q] = 1; var h = hintOf(q); if (!h) return; D._hint = 1;
+      if (D.i) { if (D.i[1] != null) D.i[1] += '\n\n#b' + h + '#k'; if (D.i[0] != null) D.i[0] += '\n\n#b' + h + '#k'; }
+      if (D.y0) addHint(D.y0.yes && lastKey(D.y0.yes) != null ? D.y0.yes : D.y0, h);
+      if (D.y1 && D.y1.stop && D.y1.stop.item) addHint(D.y1.stop.item, h); }); }); }
+  QD.applyHints = applyHints;
   // 原著「危險！」系列、艾溫：要打的是特殊地圖叫出來的綠菇菇／殭屍菇菇，本遊戲沒有那張地圖 → 打一般的綠菇菇／殭屍菇菇也算
   var KILL_AS = { 9101000: 1110100, 9101001: 2230101 };
   function questDrop(id, mob) { var g = G(), T = ((window.MW_WORLD && MW_WORLD.drops || {})[id] || []).concat(EXTRA[id] || []); if (!T.length || !MW.J2 || !MW.J2.localDrop) return;
