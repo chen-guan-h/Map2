@@ -186,6 +186,8 @@
       if (HOLD[sl.id]) G.touch[HOLD[sl.id]] = true; else if (sl.t !== 'skill') UI.useItemId(sl.id); }
     function releaseSlot(pid) { var h = holds[pid]; if (!h) return; delete holds[pid]; var k = HOLD[h.sl.id]; if (!k) return;
       var still = Object.keys(holds).some(function (p) { return HOLD[holds[p].sl.id] === k; }); if (!still) setTimeout(function () { if (!Object.keys(holds).some(function (p) { return HOLD[holds[p].sl.id] === k; })) G.touch[k] = false; }, Math.max(0, 80 - (Date.now() - h.t0))); }   // 至少按住幾個畫面，快速點一下也有效
+    function dropHolds() { holds = {}; Object.keys(HOLD).forEach(function (k) { G.touch[HOLD[k]] = false; }); }   // 全部當作放開
+    window.addEventListener('blur', dropHolds); document.addEventListener('visibilitychange', function () { if (document.hidden) dropHolds(); });
     function holdTick() { Object.keys(holds).forEach(function (p) { var h = holds[p]; if (h.sl.t === 'skill' && !G.pl.act && !G.pl.dead) G.useSkill(h.sl.id); }); }
     function openInput() { var ci = $('chatin'); ci.style.display = 'flex'; if (S.chat === 1) setChat(2); $('chatbox').focus(); }
     // ---------- 點擊、拖曳 ----------
@@ -200,7 +202,8 @@
       if (S.chat === 3) { var b = logBox(); if (bx >= bandX() && bx < BAND_W && p.y >= b.top - 6 && p.y < S.y) return Math.abs(p.y - b.top) <= 6 ? 'edge' : 'log'; }
       return null; }
     var drag = null, idrag = null;
-    window.addEventListener('pointerdown', function (e) { if (e.target !== R.cv || (MW.V83WIN && MW.V83WIN.hit(e))) return; /* 視窗蓋在上面時讓視窗先處理 */ var p = toUI(e), r = region(p); if (!r) { if (S.menu) S.menu = null; return; }
+    window.addEventListener('pointerdown', function (e) { if (e.isPrimary && e.pointerType !== 'mouse') dropHolds();   /* 第一根手指按下＝畫面上沒有別的手指：之前沒收到放開的按鍵一律放開（避免一直往左走） */
+      if (e.target !== R.cv || (MW.V83WIN && MW.V83WIN.hit(e))) return; /* 視窗蓋在上面時讓視窗先處理 */ var p = toUI(e), r = region(p); if (!r) { if (S.menu) S.menu = null; return; }
       e.stopImmediatePropagation(); e.preventDefault(); var bx = p.x - S.ox, by = p.y - S.y;
       if (r === 'emobt') { S.emo = S.emo ? 0 : 1; ls('mw_emo', S.emo); G.snd('click'); return; }
       if (r === 'emo') { G.setExpr(MW.AV.EXPR_KEYS[emoAt(p.x, p.y)]); return; }

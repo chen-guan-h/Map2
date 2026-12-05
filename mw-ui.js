@@ -135,8 +135,11 @@
       }
       G.keys[e.code] = 1;
     });
-    window.addEventListener('keyup', function (e) { G.keys[e.code] = 0; });
-    window.addEventListener('blur', function () { G.keys = {}; G.touch = {}; });
+    window.addEventListener('keyup', function (e) { G.keys[e.code] = 0; }, true);   // 捕獲階段：其他畫面（例如購物商城）吃掉按鍵時，放開方向鍵也一定收得到
+    // 切到別的程式、鎖螢幕、來電：所有按住的鍵、手機按鍵都當作放開（避免角色一直往同一邊走）
+    function resetInput() { G.keys = {}; var t = G.touch || {}; ['l', 'r', 'u', 'd', 'j', 'atk', '_u'].forEach(function (k) { t[k] = false; }); G.touch = t; }
+    UI.resetInput = resetInput;
+    window.addEventListener('blur', resetInput); document.addEventListener('visibilitychange', function () { if (document.hidden) resetInput(); }); window.addEventListener('pagehide', resetInput);
   }
   function anyMoveKey() { var k = G.keys; return k.ArrowLeft || k.ArrowRight; }
   // ---------- 手機按鍵：十字鍵、攻擊、跳躍、快捷欄（位置、大小、透明度可自訂） ----------
@@ -402,7 +405,6 @@
         '<div class="row"><div class="f">房間</div>' + esc(NET.status) + '（' + NET.count() + '/6）</div>' +
         '<div style="margin-top:8px">存檔碼（換手機或備份用）：</div><button class="btn g" data-a="export">產生存檔碼</button><button class="btn g" data-a="importShow">輸入存檔碼</button><div id="codebox"></div>' +
         '<div style="margin-top:10px"><b>操作</b><br><small>← → 移動　↑ 爬繩／進傳送點／對話　↓ 趴下（＋跳躍＝下跳）<br>Alt／C／空白 跳躍　Ctrl／X 攻擊　A S D F Q W R T 快捷欄　Z 撿取<br>I 背包　E 裝備　U 能力　K 技能　O 快捷欄　P 寵物　F1～F7 表情　Enter 聊天</small></div>' +
-        '<div style="margin-top:10px"><b>素材來源</b><br><small>' + (A.credits || []).map(function (c) { return esc(c[0]) + '：' + esc(c[1]); }).join('<br>') + '</small></div>' +
         '<div style="margin-top:12px;border-top:1px solid #fff3;padding-top:8px">開發者選項：<input class="t" id="gmpass" type="password" placeholder="密碼" style="width:110px"><button class="btn r" data-a="gmUnlock">開啟</button></div>';
       H = win('設定', H);
     } else if (w === 'who') {
@@ -474,18 +476,18 @@
     UI.render();
   }
   // ---------- 開發者選項 ----------
+  try { localStorage.removeItem('mw_bgmset'); } catch (e) { }   // 配樂一律原著：清掉舊的自訂配樂設定
   function gmPanel() {
     var R = G.rates, me = G.me;
     var opt = function (o, sel) { return Object.keys(o).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(o[k].n) + '</option>'; }).join(''); };
     return '<div class="gm"><small style="opacity:.75">倍率會同步給同房間所有人（含之後進房的人）；其他功能只影響自己。召喚／清怪由該地圖的判定者執行。</small>' +
       '<h4>傳送地圖</h4><select id="gmMap">' + opt(MW.MAPS, G.mapId) + '</select><button class="btn g" data-a="gmMap">傳送</button>' +
-      '<h4>各地圖配樂（只存在這支手機）</h4>' + (function () { var set = {}; try { set = JSON.parse(localStorage.getItem('mw_bgmset') || '{}'); } catch (e) {} return Object.keys(MW.MAPS).map(function (k) { var cur = set[k] || ''; return '<label style="display:block">' + esc(MW.MAPS[k].n) + ' <select data-bgm="' + k + '"><option value="">預設（' + (MW.bgmOf ? MW.bgmOf(k).replace(/^bgm-|\.mp3$/g, '') : '') + '）</option>' + (MW.BGMS || []).map(function (f) { return '<option value="' + f + '"' + (f === cur ? ' selected' : '') + '>' + f.replace(/^bgm-|\.mp3$/g, '') + '</option>'; }).join('') + '</select></label>'; }).join(''); })() +
       '<h4>遊戲倍率（最高 1000 倍）</h4><label>經驗 ×<input id="gmExp" type="number" step="1" min="0.1" max="1000" value="' + R.exp + '"></label><label>掉寶 ×<input id="gmDrop" readonly title="掉寶固定 100 倍" type="number" step="1" min="0" max="1000" value="' + R.drop + '"></label><label>葉幣 ×<input id="gmMeso" type="number" step="1" min="0" max="1000" value="' + R.meso + '"></label><br>' +
       '<button class="btn" data-a="gmRates">套用到全房間</button>' + [1, 10, 100, 1000].map(function (v) { return '<button class="btn g" data-a="gmPreset" data-v="' + v + '">全部 ×' + v + '</button>'; }).join('') +
       '<h4>角色</h4><label>等級 <input id="gmLv" type="number" min="1" max="200" value="' + me.lv + '"></label><button class="btn g" data-a="gmLv">設定</button>　<label>葉幣 <input id="gmMs" type="number" value="10000"></label><button class="btn g" data-a="gmMeso">給予</button><br>' +
       '<button class="btn g" data-a="gmAp">AP +10</button><button class="btn g" data-a="gmSp">SP +10</button><button class="btn g" data-a="gmHeal">全回復</button><label>職業 <select id="gmJob">' + opt(MW.JOBS, me.job) + '</select></label><button class="btn g" data-a="gmJob">設定職業</button>' +
       '<h4>道具</h4><select id="gmItem">' + opt(MW.ITEMS) + '</select> <label>數量 <input id="gmQ" type="number" min="1" value="1" style="width:56px"></label><button class="btn g" data-a="gmItem">給予</button>' +
-      '<h4>開關</h4>' + [['god', '無敵'], ['oneHit', '一擊必殺'], ['show', '顯示網路資訊']].map(function (x) { return '<button class="btn ' + (G.gm[x[0]] ? '' : 'g') + '" data-a="gmTog" data-k="' + x[0] + '">' + x[1] + '：' + (G.gm[x[0]] ? '開' : '關') + '</button>'; }).join('') +
+      '<h4>開關</h4>' + [['god', '無敵'], ['oneHit', '一擊必殺'], ['allSk', '全技能滿級（換職業即可測試該職業全部技能）'], ['show', '顯示網路資訊']].map(function (x) { return '<button class="btn ' + (G.gm[x[0]] ? '' : 'g') + '" data-a="gmTog" data-k="' + x[0] + '">' + x[1] + '：' + (G.gm[x[0]] ? '開' : '關') + '</button>'; }).join('') +
       '<label>移速加成 <select id="gmSpd">' + [0, 30, 60, 100].map(function (v) { return '<option' + (G.gm.speed === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select>%</label>' +
       '<h4>怪物</h4><select id="gmMob">' + opt(MW.MOBS) + '</select> <label>數量 <input id="gmMn" type="number" min="1" max="20" value="3" style="width:56px"></label><button class="btn g" data-a="gmSpawn">在身邊召喚</button><button class="btn r" data-a="gmClear">清除本圖怪物</button>' +
       '<h4>其他</h4><button class="btn g" data-a="gmBoss">頭目立刻出現</button><button class="btn r" data-a="gmLock">隱藏開發者按鈕</button></div>';
@@ -500,7 +502,9 @@
     gmHeal: function () { G.me.hp = G.hpMax(); G.me.mp = G.mpMax(); },
     gmJob: function () { var v = $('gmJob').value, J = MW.JOBS[v]; if (J && J.p) { G.me.job = J.p; G.me.j2 = v; } else { G.me.job = v; G.me.j2 = null; } G.sys('職業設為 ' + G.job().n); },
     gmItem: function () { var id = $('gmItem').value, q = Math.max(1, Math.round(num('gmQ', 1))), D = MW.ITEMS[id]; if (D.type === 'equip') { for (var i = 0; i < Math.min(q, 20); i++) G.addItem(G.mkItem(id)); } else { var it = G.mkItem(id); it.q = q; G.addItem(it); } G.sys('獲得「' + D.n + '」×' + q); },
-    gmTog: function (b) { var k = b.getAttribute('data-k'); G.gm[k] = G.gm[k] ? 0 : 1; },
+    gmTog: function (b) { var k = b.getAttribute('data-k'); G.gm[k] = G.gm[k] ? 0 : 1;
+      if (k === 'allSk' && !G.skillLv.gmAll) { var sl0 = G.skillLv; G.skillLv = function (id) { var S = MW.SKILLS[id], me = G.me;   /* 開發者：目前職業（含新手、一轉、二轉）的技能全部當作滿級，不用 SP */
+        if (G.gm.allSk && S && me && (S.job === 'beginner' || S.job === me.job || S.job === me.j2)) return S.max || 20; return sl0.apply(this, arguments); }; G.skillLv.gmAll = 1; } },
     gmMap: function () { G.enterMap($('gmMap').value); },
     gmSpawn: function () { var t = $('gmMob').value, n = Math.max(1, Math.min(20, Math.round(num('gmMn', 1)))), P = G.pl; if (G.map.safe) { G.sys('村莊裡不能召喚怪物'); return; }
       if (G.auth) { for (var i = 0; i < n; i++) G.spawnMob(t, P.x + (i - (n - 1) / 2) * 30 + P.face * 80, P.y, 'gm'); } else NET.send('gm', { op: 'spawn', m: G.mapId, type: t, x: P.x + P.face * 80, y: P.y, n: n }); G.sys('召喚 ' + MW.MOBS[t].n + ' ×' + n); },

@@ -16,7 +16,7 @@
   var LOOP = { stand1: 1, walk1: 1, alert: 1, ladder: 1, rope: 1 };
   // 表情（原著 F1～F7 的表情鍵；hurt＝被打、blink＝眨眼）
   AV.EXPR = { smile: ['笑', 'smile'], troubled: ['困擾', 'troubled'], cry: ['哭', 'cry'], angry: ['生氣', 'angry'], bewildered: ['驚訝', 'bewildered'], stunned: ['暈', 'stunned'], wink: ['眨眼', 'wink'], love: ['愛心', 'love'], hurt: ['痛', 'hit'], blink: ['', 'blink'], dizzy: ['暈', 'stunned'], shock: ['驚訝', 'bewildered'], pain: ['痛', 'pain'] };
-  AV.EXPR_KEYS = ['smile', 'troubled', 'cry', 'angry', 'bewildered', 'stunned', 'wink', 'love'];
+  AV.EXPR_KEYS = ['hurt', 'smile', 'troubled', 'cry', 'angry', 'bewildered', 'stunned'];   // 原著 F1～F7：被打、笑、困擾、哭、生氣、驚訝、暈（表情編號 1～7）
   // 原著膚色 7 種、染髮 8 色、眼睛顏色
   AV.SKIN = ['白皙', '小麥', '黝黑', '粉白', '灰藍', '淺綠', '雪白'];
   AV.HCOL = [['#2a2422', '黑'], ['#c0392b', '紅'], ['#e67e22', '橘'], ['#e8c54a', '金'], ['#3c9a5b', '綠'], ['#3a6fd8', '藍'], ['#8a4fd0', '紫'], ['#7a4a2a', '棕']];

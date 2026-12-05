@@ -296,7 +296,7 @@
     var ids = []; R.end.forEach(function (id) { (QD.q[id].it1 || []).forEach(function (p) { if (ids.indexOf(p[0]) < 0) ids.push(p[0]); }); });
     QD.busy = true;
     askCounts(ids).then(function () {
-      if (!qs.length) { if (scr) return scr(c); if (N.shop || N.storage || N.taxi || N.job) { close(); oldTalk('o' + npc); return; } var t = defLine(npc); return t ? c.ok(t) : (close(), oldTalk('o' + npc)); }
+      if (!qs.length) { if (scr) return scr(c); if (N.shop || N.storage || N.taxi || N.job) { close(); oldTalk('o' + npc); return; } var t = defLine(npc); if (t) return c.ok(t); close(); if ((N.say && N.say.length) || (MW.QUEST && MW.QUEST.npcHtml('o' + npc))) oldTalk('o' + npc); return; }   /* 原著：沒有對話也沒有任務的 NPC 點了不會跳出空白對話框 */
       // 原著：NPC 有任務時先列出任務（藍色＝可接、綠色＝可交／進行中），最後一項是一般對話
       var t2 = (defLine(npc) || '有什麼事嗎？') + '\\n\\n'; qs.forEach(function (id, i) { t2 += '#L' + i + '#' + (R.end.indexOf(id) >= 0 ? '#g【進行中】' : '#b【可接】') + QD.q[id].n + '#k#l\\n'; });
       t2 += '#L99#聊天#l';

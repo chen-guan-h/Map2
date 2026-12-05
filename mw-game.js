@@ -90,6 +90,16 @@
     G.cam.x = P.x; G.cam.y = P.y - 60; G.petPlace(); G.sys('進入「' + M.n + '」'); G.save(); MW.UI && MW.UI.onMap && MW.UI.onMap();
   };
   G.segAt = function (x, y, tol) { var best = null; G.segs.forEach(function (s) { if (x >= s.x0 && x <= s.x1 && Math.abs(s.y - y) <= (tol || 1)) best = s; }); return best; };
+  // 原著：地面（foothold）一段接一段相連，走到這段的盡頭就接到相連的下一段（斜坡、接縫都不會掉下去）；沒有相連的才會掉下去
+  G.walkSeg = function (seg, x) { var cur = seg, guard = 0;
+    while (cur && (x < cur.x0 || x > cur.x1) && guard++ < 600) { var right = x > cur.x1, ex = right ? cur.x1 : cur.x0, c0 = cur, nb = null;
+      for (var i = 0; i < G.segs.length; i++) { var s = G.segs[i]; if (s === c0) continue; var sx = right ? s.x0 : s.x1, d = Math.abs(s.y - c0.y);
+        if (Math.abs(sx - ex) <= 1 && d <= 4 && (!nb || d < Math.abs(nb.y - c0.y))) nb = s; }
+      cur = nb; }
+    return cur || G.segAt(x, seg.y, 2); };
+  // 原著：地面盡頭接著往上長的牆（牆底在這層地面上）：走不過去，停在牆邊
+  G.wallUp = function (seg, x) { var D = G.map && G.map.ms && MW.MSMAP && MW.MSMAP.data[G.map.ms], W = D && D.wall; if (!W) return false; var ex = x > seg.x1 ? seg.x1 : seg.x0;
+    for (var i = 0; i < W.length; i++) { var w = W[i], top = Math.min(w[1], w[2]), bot = Math.max(w[1], w[2]); if (Math.abs(w[0] - ex) <= 1 && Math.abs(bot - seg.y) <= 3 && top < seg.y - 3) return true; } return false; };
   G.groundBelow = function (x, y) { var best = null; G.segs.forEach(function (s) { if (x >= s.x0 && x <= s.x1 && s.y >= y - 1 && (!best || s.y < best.y)) best = s; }); return best; };
   // ---------- 玩家 ----------
   G.pl = { x: 0, y: 0, vx: 0, vy: 0, face: 1, seg: null, rope: null, anim: 'stand', at: 0, act: null, actT: 0, inv: 0, dropIgnore: null, dropT: 0, prone: false, sit: false, dead: false };
@@ -109,31 +119,35 @@
       P.anim = 'climb'; P.climbMove = I.u || I.d;
       if (P.y <= R.y0) { var s = G.segAt(R.x, R.y0, 3); if (s) { P.y = s.y; P.seg = s; P.rope = null; } else P.y = R.y0; }
       if (P.y >= R.y1) { P.rope = null; var g2 = G.groundBelow(P.x, P.y - 2); if (g2 && Math.abs(g2.y - P.y) < 6) { P.y = g2.y; P.seg = g2; } }
-      if (I.j && (I.l || I.r) && !P.jHeld) { P.rope = null; P.vy = -300; P.vx = (I.l ? -1 : 1) * 130; P.face = I.l ? -1 : 1; P.jHeld = 1; G.snd('jump'); }
+      if (I.j && (I.l || I.r) && !P.jHeld) { P.rope = null; P.vy = -JUMP * 0.5; P.vx = (I.l ? -1 : 1) * WALK * G.speedK() * 1.3; P.face = I.l ? -1 : 1; P.jHeld = 1; G.snd('jump'); }   // 原著：繩上跳要按方向，跳一半高、1.3 倍走路速度
       if (!I.j) P.jHeld = 0; return;
     }
     var onG = !!P.seg;
     // 抓繩：按上（地面在繩子底部）或在繩頂按下
     if ((I.u || (I.d && onG)) && !P.act) {
-      for (var i = 0; i < G.ropes.length; i++) { var r = G.ropes[i]; if (Math.abs(P.x - r.x) < 16 && ((I.u && P.y > r.y0 + 4 && P.y <= r.y1 + 6) || (I.d && onG && Math.abs(P.y - r.y0) < 6))) { P.rope = r; P.x = r.x; P.seg = null; P.sit = false; if (I.d) P.y = r.y0 + 6; return; } }
+      for (var i = 0; i < G.ropes.length; i++) { var r = G.ropes[i]; if (Math.abs(P.x - r.x) < 16 && ((I.u && (onG || P.vy > 0) && P.y > r.y0 + 4 && P.y <= r.y1 + (onG ? 20 : 6)) || (I.d && onG && P.y <= r.y0 + 1 && r.y0 - P.y <= 10))) { P.rope = r; P.x = r.x; P.seg = null; P.sit = false; P.vx = P.vy = 0; if (I.d) P.y = r.y0 + 6; else P.y = Math.min(P.y, r.y1); return; }   /* 原著：地上按上可抓腳上方 20 內的繩底；空中要往下掉時才抓得到；按下抓腳下 10 內的繩頂 */ }
     }
     // 傳送點
     if (I.u && onG && !P.portalHeld) { var po = (G.map.portals || []).filter(function (p) { return MW.PORTAL ? MW.PORTAL.near(p, P) : Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; })[0]; if (po) { P.portalHeld = 1; G.snd('portal'); G.enterMap(po.to, po.tp); return; } }
     if (!I.u) P.portalHeld = 0;
-    P.prone = onG && I.d && !I.j && !P.act;
     var dir = P.knock ? 0 : (I.r ? 1 : 0) - (I.l ? 1 : 0);
+    P.prone = onG && I.d && !dir && !I.j && !P.act;   // 原著：按住下又按左右是走路，不是趴下
     if (dir && !P.act) P.face = dir;
     if (onG) {
-      if (P.act && P.act.root) P.vx = 0; else { var tv = P.prone ? 0 : dir * WALK * sk, ac = (tv === 0 ? 1000 : 1400) * dt; P.vx += Math.max(-ac, Math.min(ac, tv - P.vx)); }
+      if (P.act && P.act.root) P.vx = 0; else { var tv = P.prone ? 0 : dir * WALK * sk, ac = (tv === 0 ? 800 : 1400) * dt; P.vx += Math.max(-ac, Math.min(ac, tv - P.vx)); }   // 原著：走路加速 1400、放開煞車 800
       if (dir) P.sit = false;
-      if (I.j && !P.jHeld && !(P.act && P.act.root) && !P.knock) {
-        P.jHeld = 1; P.sit = false;
-        if (I.d && !P.seg.solid) { P.dropIgnore = P.seg; P.dropT = 0.35; P.seg = null; P.vy = 30; }   // 下跳
-        else { P.vy = -JUMP * G.jumpK(); P.seg = null; G.snd('jump'); }
+      // 原著：按住跳躍鍵會一直跳（每次落地再跳）；下跳要每次重新按
+      if (I.j && (!P.jHeld || !I.d) && !(P.act && P.act.root) && !P.knock) {
+        var first = !P.jHeld; P.jHeld = 1; P.sit = false;
+        if (I.d) { if (first && !P.seg.solid) { P.dropIgnore = P.seg; P.dropT = 0.45; P.seg = null; P.y -= 1; P.vy = -JUMP * 0.35355339; P.vx = 0; G.snd('jump'); } }   // 下跳：先小跳一下再穿過地面
+        else { var J = WALK * sk; if (dir * P.vx < J * 0.8) P.vx += dir * J * 0.8; if (dir * P.vx > J) P.vx = dir * J;   // 原著：起跳時按方向，加上 0.8 倍走路速度（最多到走路速度）
+          P.vy = -JUMP * G.jumpK(); P.seg = null; P.y -= 1; G.snd('jump'); }
       }
     } else {
-      // 空中只能微調方向（原著：保留起跳時的水平速度，按方向只能慢慢修正）
-      if (dir) { var lim = WALK * sk; P.vx = Math.max(-lim, Math.min(lim, P.vx + dir * 110 * dt)); }
+      // 原著空中：保留起跳時的水平速度；按方向每秒只推 200，而且只推到該方向 8.9（幾乎改不了）；不按就每秒減 1；攻擊中完全不能控制
+      var AL = 125 / 140000 * 10000;
+      if (dir && !P.act) { if (dir > 0 && P.vx < AL) P.vx = Math.min(AL, P.vx + 200 * dt); else if (dir < 0 && P.vx > -AL) P.vx = Math.max(-AL, P.vx - 200 * dt); }
+      else { var dr = (P.vy < MAXFALL ? 1 : 100) * dt; P.vx = P.vx > 0 ? Math.max(0, P.vx - dr) : Math.min(0, P.vx + dr); }
     }
     if (!I.j) P.jHeld = 0;
     // 物理
@@ -141,7 +155,7 @@
     P.x += P.vx * dt; P.x = Math.max(20, Math.min(G.map.w - 20, P.x));
     if (P.dropT > 0) { P.dropT -= dt; if (P.dropT <= 0) P.dropIgnore = null; }
     if (P.seg) {
-      if (P.x < P.seg.x0 || P.x > P.seg.x1) { var nx = G.segAt(P.x, P.seg.y, 2); if (nx) P.seg = nx; else { P.seg = null; P.vy = 0; } }
+      if (P.x < P.seg.x0 || P.x > P.seg.x1) { var nx = G.walkSeg(P.seg, P.x); if (nx) { P.seg = nx; P.y = nx.y; } else if (G.wallUp(P.seg, P.x)) { P.x = P.x > P.seg.x1 ? P.seg.x1 : P.seg.x0; P.vx = 0; P.y = P.seg.y; } else { P.seg = null; P.vy = 0; } }
       else P.y = P.seg.y;
     }
     if (!P.seg) {
@@ -400,7 +414,7 @@
     } else if (Math.abs(dx) > 4) { Q.vx = Math.sign(dx) * Math.min(sp, Math.abs(dx) * 4); Q.face = Math.sign(dx); }
     var py = Q.y; Q.x += Q.vx * dt;
     if (Q.dropT > 0) { Q.dropT -= dt; if (Q.dropT <= 0) Q.drop = null; }
-    if (Q.seg) { if (Q.x < Q.seg.x0 || Q.x > Q.seg.x1) { var n = G.segAt(Q.x, Q.seg.y, 2); if (n) Q.seg = n; else { Q.seg = null; Q.vy = 0; } } else Q.y = Q.seg.y; }
+    if (Q.seg) { if (Q.x < Q.seg.x0 || Q.x > Q.seg.x1) { var n = G.walkSeg(Q.seg, Q.x); if (n) { Q.seg = n; Q.y = n.y; } else { Q.seg = null; Q.vy = 0; } } else Q.y = Q.seg.y; }
     if (!Q.seg) { Q.vy = Math.min(MAXFALL, Q.vy + GRAV * dt); Q.y += Q.vy * dt; if (Q.vy > 0) { G.segs.forEach(function (s) { if (s === Q.drop) return; if (Q.x >= s.x0 && Q.x <= s.x1 && py <= s.y + 0.5 && Q.y >= s.y && (!Q.seg || s.y < Q.seg.y)) Q.seg = s; }); if (Q.seg) { Q.y = Q.seg.y; Q.vy = 0; } } if (Q.y > G.map.h + 200) { Q.stuck = 9; } }
     Q.anim = !Q.seg ? 'jump' : Math.abs(Q.vx) > 5 ? 'move' : (P.sit || P.prone ? 'sit' : 'stand');
     if ((Math.abs(dx) > 30 || Math.abs(ty - Q.y) > 40) && !(Q.seg && Math.abs(Q.vx) > 5)) Q.stuck += dt; else Q.stuck = 0;
