@@ -307,7 +307,7 @@
   }
   QD.talk = talk;
   // 任務資料檔（mw-q-*.js）沒載入成功的話（網路斷掉、檔案沒更新到），NPC 會沒有對話也沒有任務 → 自動重新下載一次；開發者模式會提示
-  var QFILES = { 'mw-q-maple.js?v=66': '1021', 'mw-q-vic1.js?v=66': '2000', 'mw-q-vic2.js?v=66': '2040' };
+  var QFILES = { 'mw-q-maple.js?v=67': '1021', 'mw-q-vic1.js?v=67': '2000', 'mw-q-vic2.js?v=67': '2040' };
   setTimeout(function chk(n) { n = n || 0; var miss = Object.keys(QFILES).filter(function (f) { return !QD.q[QFILES[f]]; }); if (!miss.length) return;
     var g = G(); if (g && g.sys && localStorage.getItem('mw_gm') === '1') g.sys('[診斷] 任務資料沒有載入：' + miss.map(function (f) { return f.split('?')[0]; }).join('、') + (n ? '（重新下載失敗）' : '（重新下載中）'));
     if (n >= 2) return; miss.forEach(function (f) { var s = document.createElement('script'); s.src = f + '&t=' + Date.now(); document.head.appendChild(s); }); setTimeout(function () { chk(n + 1); }, 8000); }, 6000);
