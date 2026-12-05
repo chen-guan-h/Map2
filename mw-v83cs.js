@@ -56,15 +56,33 @@
     function rules(c) { var r = { buy: true, gift: false, wish: true }, g = genderOf(c); if (g >= 0 && g !== myG()) r.buy = r.wish = false; if (!c.price) r.wish = false;
       var ids = isPkg(c) ? contents(c).map(function (x) { return x.id; }) : [c.id]; if (ids.some(noSys)) r.buy = false; if (!c.on) r.buy = false; return r; }
     // ---------- 物品放進背包（原著商城道具）：還沒有的道具定義用原著資料補上 ----------
-    var EQSLOT = { 100: 'hat', 101: 'face', 102: 'eye', 103: 'earring', 104: 'top', 105: 'overall', 106: 'bottom', 107: 'shoes', 108: 'gloves', 109: 'shield', 110: 'cape', 111: 'ring', 170: 'weapon', 180: 'petequip' };
+    var EQSLOT = { 100: 'hat', 101: 'face', 102: 'eye', 103: 'ear', 104: 'top', 105: 'top', 106: 'bottom', 107: 'shoes', 108: 'gloves', 109: 'shield', 110: 'cape', 111: 'ring', 170: 'weapon', 180: 'petequip' };
     function invType(id) { var t = Math.floor(id / 1000000); return t === 1 ? 'equip' : t === 2 ? 'use' : t === 3 ? 'setup' : t === 4 ? 'etc' : 'cash'; }
     function keyOf(id) { var p = ['e', 'c', 'o', 'u', 's'], i; for (i = 0; i < p.length; i++) if (MW.ITEMS[p[i] + id]) return p[i] + id; return (id < 2000000 ? 'e' : id < 3000000 ? 'c' : id < 4000000 ? 's' : id < 5000000 ? 'o' : 'u') + id; }
     function ensureItem(id) { var k = keyOf(id); if (MW.ITEMS[k]) return k; var x = info(id); if (!x) return null; var t = invType(id);
-      MW.ITEMS[k] = { n: unesc(x[0]), d: unesc(x[1]), type: t, price: 0, cash: 1, o: id, slot: t === 'equip' ? (EQSLOT[Math.floor(id / 10000)] || 'cash') : undefined, req: { lv: 0 }, s: {}, upg: 0 };
+      MW.ITEMS[k] = { n: unesc(x[0]), d: unesc(x[1]), type: t, price: 0, cash: 1, o: id, art: IXof(id) ? String(id) : undefined, slot: t === 'equip' ? (EQSLOT[Math.floor(id / 10000)] || 'cash') : undefined, req: { lv: 0 }, s: {}, upg: 0 };
       if (x[2] && MW.ICON && MW.ICON.c) { var cv = document.createElement('canvas'); cv.width = cv.height = 32; var i2 = new Image(); i2.onload = function () { cv.getContext('2d').drawImage(i2, -x[2][1], 32 - x[2][2]); }; i2.src = D.img[x[2][0]]; MW.ICON.c[k] = cv; }
       return k; }
+    function IXof(id) { var I = window.MW_MS && MW_MS.idx; return I && I[String(id)]; }
+    // ---------- 穿商城裝備（原著：商城裝備穿在同一格的上面，外觀蓋過一般裝備，能力照一般裝備；裝備欄那格先顯示商城裝備） ----------
+    function ceq() { var m = me(); return (m.ceq = m.ceq || {}); }
+    function wearCash(it) { var Dd = MW.ITEMS[it.id], id = Dd && (Dd.o || +String(it.id).slice(1)), x = IXof(id), m = me();
+      if (!x) { G.sys('這件商城裝備暫時還不能穿。'); return; }
+      if ((x[2] === 'm' && m.g === 'f') || (x[2] === 'f' && m.g !== 'f')) { G.sys('性別不符，無法穿戴。'); G.snd && G.snd('fail'); return; }
+      var sl = Dd.slot, inv = m.inv.equip, j = inv.indexOf(it); if (j < 0 || !sl) return; var old = ceq()[sl], p = it.pos;
+      inv.splice(j, 1); ceq()[sl] = it; delete it.pos; if (old) { old.pos = p; inv.push(old); }
+      if (MW.CASH && MW.CASH.need) MW.CASH.need(String(id)); else if (MW.AV && MW.AV.needId) MW.AV.needId(String(id)); G.snd && G.snd('click'); G.save(); }
+    function takeOffCash(sl) { var it = ceq()[sl]; if (!it) return false; if (!G.addItem(it)) return true; delete ceq()[sl]; G.snd && G.snd('click'); G.save(); return true; }
+    MW.CEQ = { get: function (sl) { var m = me(); return m && m.ceq && m.ceq[sl] || null; }, wear: wearCash, off: takeOffCash };
+    // 裝備：背包的「穿上」、裝備欄的「脫下」（mw-ui.js 的按鈕動作）先看是不是商城裝備
+    document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-a]'); if (!b || !G.me) return; var a = b.getAttribute('data-a');
+      if (a === 'equip') { var sel = UI.st.sel, it = sel && sel.tab === 'equip' && G.me.inv.equip[sel.i], Dd = it && MW.ITEMS[it.id]; if (Dd && Dd.cash) { e.stopImmediatePropagation(); e.preventDefault(); wearCash(it); } }
+      else if (a === 'unequip') { var sl = b.getAttribute('data-s'); if (sl && ceq()[sl]) { e.stopImmediatePropagation(); e.preventDefault(); takeOffCash(sl); } } }, true);
+    // 外觀：自己的商城裝備蓋過一般裝備（自己畫面與送給別人的外觀都走這裡）
+    if (MW.AV && MW.AV.withEquip) { var we = MW.AV.withEquip; MW.AV.withEquip = function (L, eq) { var o = we.apply(this, arguments), m = me();
+      if (m && eq === m.eq && m.ceq) Object.keys(m.ceq).forEach(function (sl) { var it = m.ceq[sl], Dd = it && MW.ITEMS[it.id], id = Dd && String(Dd.o || String(it.id).slice(1)), x = id && IXof(id); if (x) o[x[0]] = id; }); return o; }; }
     // 存檔裡已經有的商城道具：讀檔後補上定義（等資料下載完）
-    function fixSaved() { var m = me(); if (!m) return; var need = []; Object.keys(m.inv || {}).forEach(function (t) { (m.inv[t] || []).forEach(function (it) { if (it && !MW.ITEMS[it.id] && /^[ecous]\d{7}$/.test(it.id)) need.push(it); }); });
+    function fixSaved() { var m = me(); if (!m) return; var need = []; Object.keys(m.inv || {}).forEach(function (t) { (m.inv[t] || []).forEach(function (it) { if (it && !MW.ITEMS[it.id] && /^[ecous]\d{7}$/.test(it.id)) need.push(it); }); }); Object.keys(m.ceq || {}).forEach(function (k) { var it = m.ceq[k]; if (it && !MW.ITEMS[it.id]) need.push(it); });
       if (!need.length) return; load().then(function () { need.forEach(function (it) { var k = ensureItem(+it.id.slice(1)); if (k) it.id = k; }); }); }
     setInterval(fixSaved, 3000);
     // ---------- 開關 ----------
