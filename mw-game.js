@@ -87,7 +87,7 @@
     var P = G.pl; var sp = M.spawnAt;
     if (portal) { var po = (M.portals || []).filter(function (p) { return p.id === portal; })[0]; if (po) sp = [po.x, po.y]; }
     P.x = sp[0]; P.y = sp[1] - 2; P.vx = 0; P.vy = 0; P.seg = null; P.rope = null; P.dead = false;
-    G.cam.x = P.x; G.cam.y = P.y - 60; G.petPlace(); G.sys('進入「' + M.n + '」'); G.save(); MW.UI && MW.UI.onMap && MW.UI.onMap();
+    G.cam.x = P.x; G.cam.y = P.y - 60; G.petPlace(); G.save();   /* 原著進地圖不會在聊天欄顯示地圖名稱 */ MW.UI && MW.UI.onMap && MW.UI.onMap();
   };
   G.segAt = function (x, y, tol) { var best = null; G.segs.forEach(function (s) { if (x >= s.x0 && x <= s.x1 && Math.abs(s.y - y) <= (tol || 1)) best = s; }); return best; };
   // 原著：地面（foothold）一段接一段相連，走到這段的盡頭就接到相連的下一段（斜坡、接縫都不會掉下去）；沒有相連的才會掉下去
@@ -280,6 +280,7 @@
   };
   function mobAI(m, dt) {
     var D = MW.MOBS[m.type]; if (m.dead) return;
+    if (m.atk) { m.st = 'stand'; m.knock = 0; return; }   // 原著：出招時站著不動（mw-mobatk.js）
     m.stT -= dt;
     if (m.knock > 0) { m.knock -= dt; m.x += m.kdir * 90 * dt; m.x = Math.max(m.x0, Math.min(m.x1, m.x)); m.st = 'hit'; return; }
     var tgt = m.aggro && m.aggroT > G.t ? m.aggro : null, tx = null;
@@ -370,9 +371,9 @@
       if (G.buff('dark')) return; if (Math.abs(m.x - P.x) < m.w * 0.4 + 12 && P.y > my - m.h * 0.85 && P.y - 60 < my) G.hurt(Math.max(1, MW.MOBS[m.type].atk + (m.disT > G.t ? m.disX : 0)), m.x);
     });
   }
-  G.hurt = function (atk, fromX) {
+  G.hurt = function (atk, fromX, magic) {
     var P = G.pl, me = G.me; if (G.gm.god) return;
-    var d = Math.max(1, Math.round(atk * (0.85 + Math.random() * 0.3) - (G.total('def') + G.buff('pdd')) * 0.5));
+    var d = Math.max(1, Math.round(atk * (0.85 + Math.random() * 0.3) - (magic ? G.total('mdef') + G.buff('mdd') : G.total('def') + G.buff('pdd')) * 0.5));   // 魔法攻擊看魔法防禦
     var guard = G.buff('guard'); if (guard && me.mp > 0) { var toMp = Math.min(me.mp, Math.round(d * guard / 100)); me.mp -= toMp; d -= toMp; }
     me.hp -= d; P.inv = 1.8; P.hurtT = G.t; P.lastHitT = G.t; G.dmgText(P.x, P.y - 80, d, 'hurt', 0); G.snd('hurt'); NET.send('hu', { m: G.mapId, v: d });   /* 原著：別人也看得到你被打的紫色數字 */
     if (!P.rope) { P.vy = -230; P.vx = (P.x > fromX ? 1 : -1) * 110; P.seg = null; P.knock = 1; P.act = null; P.prone = false; }

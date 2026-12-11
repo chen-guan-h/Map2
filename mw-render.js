@@ -96,8 +96,9 @@
         for (fi = 0; fi < n; fi++) { if (ms < seq[fi][0]) break; ms -= seq[fi][0]; } fi = Math.min(fi, n - 1); var F = seq[fi]; al = Math.max(0, Math.min(1, (F[1] + (F[2] - F[1]) * Math.min(1, ms / F[0])) / 255)); }
       else { var fp = art.fps ? art.fps[an] || 6 : 8; fi = an === 'die' ? Math.min(n - 1, Math.floor(ms / 1000 * fp)) : Math.floor(ms / 1000 * fp) % n; }
       var face = (m.dir || 1) * (FACE[D.art] || (D.art.indexOf('ms_') === 0 ? -1 : 1)), x = m.x, y = m.y + (m.yo || 0);
-      c.save(); c.globalAlpha = al; c.translate(x, y); c.scale(face, 1); c.imageSmoothingEnabled = false;
-      c.drawImage(I[an], fi * art.w, 0, art.w, art.h, -art.w * s / 2, -art.h * s, art.w * s, art.h * s); c.restore(); c.imageSmoothingEnabled = true;
+      c.save(); c.globalAlpha = al; c.imageSmoothingEnabled = false;
+      if (!(MW.MOBATK && MW.MOBATK.draw(c, m, x, y, face))) { c.translate(x, y); c.scale(face, 1); c.drawImage(I[an], fi * art.w, 0, art.w, art.h, -art.w * s / 2, -art.h * s, art.w * s, art.h * s); }   // 出招：原著攻擊動作（mw-mobatk.js）
+      c.restore(); c.imageSmoothingEnabled = true;
       // 原著怪物血條：52×10（黑、白、黑三層框），在身體上方 30px，被打之後出現；有 MobGage 的王改在畫面上方顯示
       if (!m.dead && G.t - (m.hitT || -9) < 5 && !(MW.V83FX && MW.V83FX.gage(D))) { var bx = Math.round(x) - 26, by2 = Math.round(y - m.h) - 30, bw2 = Math.floor(Math.max(0, Math.min(1, m.hp / m.hpMax)) * 46);
         c.fillStyle = '#000'; c.fillRect(bx, by2, 52, 10); c.fillStyle = '#fff'; c.fillRect(bx + 1, by2 + 1, 50, 8); c.fillStyle = '#000'; c.fillRect(bx + 2, by2 + 2, 48, 6); c.fillStyle = '#0f0'; c.fillRect(bx + 3, by2 + 3, bw2, 3); c.fillStyle = '#a00300'; c.fillRect(bx + 3, by2 + 6, bw2, 1); }
@@ -228,6 +229,7 @@
     if (P.anim !== P.la) { P.at = 0; P.la = P.anim; }
     drawChar(c, { x: P.x, y: P.y, face: P.face, g: me.g, anim: P.anim, t: P.at, name: me.name, weapon: me.eq.weapon ? me.eq.weapon.id : null, alpha: (G.buff('dark') ? 0.5 : 1) * (P.inv > 0 ? (Math.floor(G.t * 12) % 2 ? 0.45 : 1) : 1), climbMove: P.climbMove, me: 1, say: G.mySay, sayT: G.mySayT, look: MW.AV.withEquip(me.look, me.eq), ex: G.exprNow(), sf: P.act ? (P.actDur || 0.8) / 0.8 : 1, rope: P.rope && P.rope.kind !== 'ladder', blinkT: G.t, cs: G.csOut ? G.csOut() : me.cash, nm: me.name });
     if (MSM) { c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); MSM.back(c, 1); c.restore(); }   // 原著前景
+    if (MW.MOBATK) MW.MOBATK.fx(c);   // 怪物攻擊球、打中效果
     drawFx(c); drawDmg(c);
   };
 })();
