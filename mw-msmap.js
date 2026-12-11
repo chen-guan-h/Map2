@@ -6,7 +6,7 @@
 //   死亡、回村卷軸：照原著回到該地圖的 returnMap
 // ==========================================================================
 (function () {
-  var MW = window.MW, W = window.MW_WORLD || { maps: {}, mobs: {}, npcs: {}, skip: [], swap: {}, taxi: {}, store: [], drops: {} }, MS = MW.MSMAP = { data: {} };
+  var MW = window.MW, W = window.MW_WORLD || { maps: {}, mobs: {}, npcs: {}, skip: [], swap: {}, taxi: {}, store: [], drops: {} }, MS = MW.MSMAP = { data: {}, env: {} };   // env：原著 environmentChange（組隊任務的 gate）
   window.MW_MAP_ADD = function (o) { MS.data[o.id] = o; };
   // ---------- 移除自製內容：晨光村、嫩葉原野、自製 NPC、自製商店 ----------
   delete MW.MAPS.town; delete MW.MAPS.field1;
@@ -19,6 +19,7 @@
   Object.keys(W.maps).forEach(function (id) { var x = W.maps[id]; MW.MAPS[id] = { n: x[0], st: x[1], ms: id, w: 2000, h: 1000, spawnAt: [100, 100], ground: [], plat: [], ropes: [], portals: [], npcs: [], deco: [], spawns: [] }; });
   // ---------- NPC（名稱照原著；自製台詞拿掉，原著對話另外加） ----------
   MW.MWA_npcOk = function (k) { var N = MW.NPCS[k]; return !!(N && window.MWA.npcs[N.art]); };
+  W.npcs[9020001] = W.npcs[9020001] || '克羅特'; W.npcs[9020002] = W.npcs[9020002] || '妮拉';   // 原著組隊任務 NPC（Npc.wz 9020001、9020002）
   Object.keys(W.npcs).forEach(function (id) { var k = 'o' + id, N = MW.NPCS[k] || (MW.NPCS[k] = {}); N.n = W.npcs[id]; N.art = 'n' + id; N.say = []; });
   W.store.forEach(function (id) { var N = MW.NPCS['o' + id]; if (N) N.storage = 1; });
   MW.TAXI = {}; Object.keys(W.taxi).forEach(function (id) { var N = MW.NPCS['o' + id]; if (!N) return; N.taxi = id; var T = MW.TAXI[id] = {}; W.taxi[id].forEach(function (x) { T[x[0]] = x[1]; }); });
@@ -85,7 +86,7 @@
       .then(function () { return Promise.all(Object.keys(window.MWA.mobs).map(function (a) { return window.MWA.mobs[a]._p; })); }); }
   MS.load = function (id) {
     if (MS.data[id] && MS.data[id]._ok) return Promise.resolve();
-    if (!loading[id]) loading[id] = (MS.data[id] ? Promise.resolve() : script('mw-map-' + id + '.js?v=29')).then(function () { var D = MS.data[id]; if (!D) { delete loading[id]; return; }
+    if (!loading[id]) loading[id] = (MS.data[id] ? Promise.resolve() : script('mw-map-' + id + '.js?v=' + (/^10300080[0-5]$|^103000890$/.test(id) ? 80 : 29))).then(function () { var D = MS.data[id]; if (!D) { delete loading[id]; return; }
       return assets(D).then(function () { Object.keys(MW.MAPS).forEach(function (k) { if (MW.MAPS[k].ms === id) build(k, D); }); D._ok = 1;
         return Promise.all(Object.keys(D.img).map(function (k) { var i = img(D, k); return i.decode ? i.decode().catch(function () { }) : null; })); }); });
     return loading[id];
@@ -93,11 +94,6 @@
   var IM = {};
   function img(D, k) { var q = D.id + k, i = IM[q]; if (!i) { i = IM[q] = new Image(); i.src = D.img[k]; } return i; }
   function sy(f, x) { return f[1] + (f[3] - f[1]) * (x - f[0]) / ((f[2] - f[0]) || 1); }
-  // 組隊任務（遊戲保留的電腦隊員玩法）：怪物由下往上數第 2 層 3 倍、第 3 層 5 倍
-  MS.dens = function (L) { var ys = L.map(function (s) { return s[2]; }).sort(function (a, b) { return b - a; }), lay = [];
-    ys.forEach(function (y) { if (!lay.length || lay[lay.length - 1] - y > 45) lay.push(y); });
-    function k(y) { for (var i = 0; i < lay.length; i++) if (Math.abs(lay[i] - y) <= 45 || i === lay.length - 1) return [1, 3, 5][i] || 1; return 1; }
-    var add = []; L.forEach(function (sp) { if ((MW.MOBS[sp[0]] || {}).boss) return; for (var j = 1; j < k(sp[2]); j++) add.push([sp[0], sp[1] + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 22, sp[2]]); }); return L.concat(add); };
   // 原著傳送點種類：2＝看得到的傳送點、7＝看得到的腳本傳送點；其他（隱藏、碰觸、出生點）不畫
   var SHOW = { 2: 1, 7: 1 };
   // 原著隱藏、由任務腳本叫出來的 NPC：本遊戲直接放出來（翻倒的垃圾桶：JM 的情報任務 2214、2215 要交給它）
@@ -124,10 +120,10 @@
     // 腳本傳送點（原著腳本在 mw-npcscr-*.js）：按上鍵觸發的放進傳送點清單；碰觸觸發的（種類 9、11）另外由任務模組檢查
     M.scp = []; L.portals.forEach(function (p) { if (!p[6] || p[2] !== 999999999) return; var o = { id: p[0], x: p[4], y: p[5], sc: p[6], hid: SHOW[p[1]] ? 0 : 1, pt: p[1] };
       if (p[1] === 9 || p[1] === 3) M.scp.push(o);   /* 原著：11（隱藏腳本傳送點）要按上進入，跟 10 一樣 */ else M.portals.push({ id: p[0], x: p[4], y: p[5], to: '__sc:' + p[6], tp: p[0], hid: o.hid, pt: p[1], sc: p[6] }); });
-    if (M.pq) {   // 組隊任務沿用原本的怪物代號、密集度
+    if (M.pq) {   // 組隊任務：原著怪物（數量照原著）、原著 NPC（克羅特、妮拉）；第 1～4 關的 next00 傳送點＝原著腳本 kpq0～kpq3（過關後才能進）
       M.spawns = L.mobs.filter(function (x) { return PQK[x[0]]; }).map(function (x) { return [PQK[x[0]], x[1], x[2]]; });
-      if (M.pq === 1 || M.pq === 5) M.spawns = MS.dens(M.spawns);
-      var g = L.npcs.filter(function (n) { return n[0] === (M.pq === 6 ? 9020002 : 9020001); })[0]; if (g) M.npcs = [['pqguide', g[1], g[2]]];
+      M.npcs = L.npcs.filter(function (n) { return W.npcs[n[0]] && window.MWA.npcs['n' + n[0]]; }).map(function (n) { return ['o' + n[0], n[1], n[2], n[3]]; });
+      L.portals.forEach(function (p) { if (p[0] === 'next00' && M.pq <= 4) M.portals.push({ id: p[0], x: p[4], y: p[5], to: '__sc:kpq' + (M.pq - 1), tp: p[0], hid: 1, pt: p[1], sc: 'kpq' + (M.pq - 1) }); });
       M.safe = 0; return; }
     // 怪物：原著生怪點一點一隻；有 mobTime 的（例如菇菇王）照原著秒數重生
     M.spawns = []; L.mobs.forEach(function (x) { var mid = W.swap[x[0]] || x[0], k = mobKey(mid), D0 = MW.MOBS[k]; if (!D0 || !window.MWA.mobs[D0.art]) return;
@@ -195,7 +191,11 @@
       if (sg) { P.seg = sg; P.y = sg.y; P.vy = 0; if (P.x < sg.x0) P.x = sg.x0; else if (P.x > sg.x1) P.x = sg.x1; } return r; }; }, 50);
   // ---------- 畫 ----------
   function frame(s, t) { var tot = 0, i; for (i = 0; i < s.length; i++) tot += s[i][3]; if (s.length < 2) return [s[0], 0]; var ms = (t * 1000) % tot; for (i = 0; i < s.length; i++) { if (ms < s[i][3]) return [s[i], ms / s[i][3]]; ms -= s[i][3]; } return [s[0], 0]; }
-  function drawS(c, D, s, t, x, y, flip) { var fp = frame(s, t), f = fp[0]; if (!f) return; var im = img(D, f[0]); if (!im.complete) return;
+  function envFrame(s, ms, rep) { var a = 0, i, L, tot = 0, m2;
+    for (i = 0; i < Math.min(rep, s.length); i++) { if (ms < a + s[i][3]) return [s[i], (ms - a) / s[i][3]]; a += s[i][3]; }
+    L = s.slice(rep); if (!L.length) L = s; L.forEach(function (f) { tot += f[3]; }); m2 = (ms - a) % (tot || 1);
+    for (i = 0; i < L.length; i++) { if (m2 < L[i][3]) return [L[i], m2 / L[i][3]]; m2 -= L[i][3]; } return [L[0], 0]; }
+  function drawS(c, D, s, t, x, y, flip, fp0) { var fp = fp0 || frame(s, t), f = fp[0]; if (!f) return; var im = img(D, f[0]); if (!im.complete) return;
     var al = f.length > 4 ? (f[4] + (f[5] - f[4]) * fp[1]) / 255 : 1;
     if (flip) { c.save(); c.translate(x, y); c.scale(-1, 1); if (al < 1) c.globalAlpha *= al; c.drawImage(im, -f[1], -f[2]); c.restore(); }
     else if (al < 1) { var a0 = c.globalAlpha; c.globalAlpha = a0 * al; c.drawImage(im, x - f[1], y - f[2]); c.globalAlpha = a0; } else c.drawImage(im, x - f[1], y - f[2]); }
@@ -218,7 +218,9 @@
   MS.world = function (c) {
     var G = MW.G, R = MW.R, D = MS.data[G.map.ms]; if (!D) return; var t = G.t, x0 = G.cam.x - R.vw / 2 - 200, x1 = G.cam.x + R.vw / 2 + 200, y0 = G.cam.y - R.vh / 2 - 200, y1 = G.cam.y + R.vh / 2 + 200;
     c.imageSmoothingEnabled = false;
-    for (var i = 0; i < D.dr.length; i++) { var d = D.dr[i]; if (d[0] + d[4] < x0 || d[0] - d[4] > x1 || d[1] + d[5] < y0 || d[1] - d[5] > y1) continue; drawS(c, D, D.seq[d[3]], t, d[0], d[1], d[2]); }
+    for (var i = 0; i < D.dr.length; i++) { var d = D.dr[i]; if (d[0] + d[4] < x0 || d[0] - d[4] > x1 || d[1] + d[5] < y0 || d[1] - d[5] > y1) continue;
+      if (d[7]) { var t0 = MS.env[D.id + '/' + d[7]]; if (t0 != null) drawS(c, D, D.seq[d[3]], t, d[0], d[1], d[2], envFrame(D.seq[d[3]], (t - t0) * 1000, d[8] || 0)); continue; }   // 原著：有名字的物件平常隱藏，叫出來後先播一次開頭，再從 repeat 那格循環
+      drawS(c, D, D.seq[d[3]], t, d[0], d[1], d[2]); }
     var PV = (G.map.portals || []).filter(function (p) { return !p.hid; }).concat((G.map.scp || []).filter(function (p) { return !p.hid; }));
     if (!(MW.R.portal && MW.R.portal(c, PV)))
     PV.forEach(function (p) { var tt = G.t * 3; c.save(); c.translate(p.x, p.y - 34); for (var k = 0; k < 3; k++) { c.strokeStyle = 'rgba(' + [120, 200, 255][k % 3] + ',220,255,' + (0.8 - k * 0.2) + ')'; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 0, 16 + k * 5 + Math.sin(tt + k) * 2, 30 + k * 4, 0, 0, Math.PI * 2); c.stroke(); } c.restore(); });
