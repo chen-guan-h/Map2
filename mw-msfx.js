@@ -33,6 +33,7 @@
     // 攻擊打中的時間往後延（mw-game.js procAtk）：延後時還原這次的技能
     var ci = g.ctxs ? g.ctxs.push({ get: function () { return cur; }, set: function (v) { cur = v; } }) - 1 : -1;
     // 別人的攻擊打中時：那個技能的原著打中特效
+    X.add = add;   // 電腦隊員用原著技能特效（mw-bot.js）
     X.hitFx = function (sk, x, y, f) { if (sk && F.fx[sk]) add(sk, 'hit', x, y, f, 0); };
     X.hasBall = function (k) { var sk = k && ci >= 0 ? k.c[ci] : null; return !!(sk && F.fx[sk] && F.fx[sk].ball); };
     var sd = N.send; N.send = function (name, d) { if (name === 'fx' && cur && d && typeof d === 'object') d.s = cur; return sd.apply(this, arguments); };

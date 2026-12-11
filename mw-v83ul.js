@@ -104,7 +104,7 @@
         if (o.tab === 1) { c.fillStyle = '#c94a7e'; c.fillRect(8, 333, 54, 18); text(c, '電腦隊員', 35, 335, { align: 'center', color: '#fff', size: 11 }); } };
       o.down = function (lx, ly) {
         if (ly >= 23 && ly < 42) { for (var i = 0; i < 2; i++) if (lx >= TAB_X[i] - 2 && lx < TAB_X[i] + TAB_W[i] + 2) { if (o.tab !== i) { o.tab = i; o.sel = null; G.snd('click'); } return true; } return true; }
-        if (o.tab === 1 && lx >= 8 && lx < 62 && ly >= 333 && ly < 351) { UI.open('party'); return true; }
+        if (o.tab === 1 && lx >= 8 && lx < 62 && ly >= 333 && ly < 351) { if (MW.BOT && MW.BOT.menu) MW.BOT.menu(); else UI.open('party'); return true; }
         var v = V[o.tab]; if (lx >= 290 && lx < 305 && ly >= v.y && ly < v.y + v.h) { var M = model(), maxS = Math.max(0, Math.ceil((M.h - v.h) / 33)); o.first[o.tab] = Math.max(0, Math.min(maxS, Math.round((ly - v.y) / v.h * maxS))); return true; }
         if (lx < v.x || lx >= v.x + 283 || ly < v.y || ly >= v.y + v.h) return false;
         var yy = ly - v.y + o.sy, xx = lx - v.x; (o.rows || []).forEach(function (r) { if (yy < r.y || yy >= r.y + r.h) return; if (r.x != null && (xx < r.x || xx >= r.x + r.w)) return;

@@ -29,10 +29,7 @@
       x.fillStyle = '#8a6a3a'; for (var i = 0; i < 3; i++) x.fillRect(10, 12 + i * 4, 12 - i * 3, 1.5);
       x.fillStyle = '#c33'; x.font = 'bold 8px sans-serif'; x.textAlign = 'center'; x.fillText(S.rate + '%', 16, 21);
     } else if (D.type === 'etc') {
-      if (id === 'goo') { x.beginPath(); x.ellipse(16, 21, 10, 7, 0, 0, 7); x.fillStyle = '#7fd67a'; x.fill(); ol(x); x.fillStyle = '#c8f5c0'; x.beginPath(); x.ellipse(12, 18, 3, 2, 0, 0, 7); x.fill(); }
-      else if (id === 'frogLeg') { x.strokeStyle = '#2a1a10'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.moveTo(8, 8); x.lineTo(18, 18); x.lineTo(12, 26); x.stroke(); x.strokeStyle = '#6cc04a'; x.lineWidth = 3.5; x.stroke(); x.fillStyle = '#6cc04a'; x.beginPath(); x.arc(12, 26, 4, 0, 7); x.fill(); }
-      else if (id === 'fur') { x.beginPath(); x.moveTo(6, 22); x.quadraticCurveTo(10, 6, 18, 9); x.quadraticCurveTo(28, 10, 26, 22); x.quadraticCurveTo(16, 28, 6, 22); x.fillStyle = '#a7a2a8'; x.fill(); ol(x); x.strokeStyle = '#d9d4da'; x.lineWidth = 1; for (var j = 0; j < 4; j++) { x.beginPath(); x.moveTo(10 + j * 4, 20); x.lineTo(12 + j * 4, 13); x.stroke(); } }
-      else { x.beginPath(); x.moveTo(6, 24); x.lineTo(9, 10); x.lineTo(13, 18); x.lineTo(16, 7); x.lineTo(19, 18); x.lineTo(23, 10); x.lineTo(26, 24); x.closePath(); x.fillStyle = '#ffd34d'; x.fill(); ol(x); x.fillStyle = '#b04ad6'; x.beginPath(); x.arc(16, 20, 2.5, 0, 7); x.fill(); }
+      { x.beginPath(); x.moveTo(6, 24); x.lineTo(9, 10); x.lineTo(13, 18); x.lineTo(16, 7); x.lineTo(19, 18); x.lineTo(23, 10); x.lineTo(26, 24); x.closePath(); x.fillStyle = '#ffd34d'; x.fill(); ol(x); x.fillStyle = '#b04ad6'; x.beginPath(); x.arc(16, 20, 2.5, 0, 7); x.fill(); }
     } else if (D.slot === 'weapon') {
       x.save(); x.translate(16, 16); x.rotate(-Math.PI / 4);
       if (D.wt === 'sword') { var bl = id === 'wBlade' ? '#dfe7f0' : '#d8b98a'; x.fillStyle = bl; x.beginPath(); x.moveTo(-3, -4); x.lineTo(3, -4); x.lineTo(3, -14); x.lineTo(0, -17); x.lineTo(-3, -14); x.closePath(); x.fill(); ol(x); x.fillStyle = '#c9a64a'; x.fillRect(-7, -4, 14, 3); x.strokeRect(-7, -4, 14, 3); x.fillStyle = '#5a3a1e'; x.fillRect(-2, -1, 4, 10); x.strokeRect(-2, -1, 4, 10); }
@@ -117,7 +114,13 @@
     if (touchUI) { R.classList.add('touch'); buildTouch(); }
     window.addEventListener('resize', function () { UI.checkRotate(); if (touchUI) placeCtl(); }); UI.checkRotate();
     keyboard();
-    MW.R.cv.addEventListener('pointerdown', canvasTap);
+    // 點 NPC：在所有介面之前先判斷（只要點的不是介面按鈕、視窗），一點就對話；萬一手機沒送 pointerdown，用 click 補一次
+    var tapT = 0;
+    function npcTap(e) { if (!G.map || !MW.R || !MW.R.cv || document.getElementById('login')) return;
+      var why = e.target !== MW.R.cv ? '點到的不是遊戲畫面而是 ' + elName(e.target) : MW.V83WIN && MW.V83WIN.hit && MW.V83WIN.hit(e) ? '點到視窗' : MW.V83BAR && MW.V83BAR.hitUI && MW.V83BAR.hitUI(e) ? '點到下方介面' : '';
+      if (why) { if (e.type === 'pointerdown' && e.target !== MW.R.cv) diag(e, why); return; }
+      if (Date.now() - tapT < 400) return; var r = canvasTap(e); if (r) tapT = Date.now(); diag(e, r ? '→ 跟 ' + MW.NPCS[r].n + ' 對話' : '沒點到 NPC'); }
+    window.addEventListener('pointerdown', npcTap, true); window.addEventListener('click', npcTap, true);
     $('mapinfo').addEventListener('click', function () { UI.open('who'); });
     UI.onMap();
   };
@@ -138,8 +141,13 @@
       }
       G.keys[e.code] = 1;
     });
-    window.addEventListener('keyup', function (e) { G.keys[e.code] = 0; });
-    window.addEventListener('blur', function () { G.keys = {}; G.touch = {}; });
+    window.addEventListener('keyup', function (e) { G.keys[e.code] = 0; }, true);   // 捕獲階段：其他畫面（例如購物商城）吃掉按鍵時，放開方向鍵也一定收得到
+    // 切到別的程式、鎖螢幕、來電：所有按住的鍵、手機按鍵都當作放開（避免角色一直往同一邊走）
+    function resetInput() { G.keys = {}; var t = G.touch || {}; ['l', 'r', 'u', 'd', 'j', 'atk', '_u'].forEach(function (k) { t[k] = false; }); G.touch = t; }
+    UI.resetInput = resetInput;
+    // 手機：切到別的程式回來會離開全螢幕；再點一下畫面就自動回到橫向全螢幕
+    var fsT = 0; window.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' || !touchUI || document.fullscreenElement || Date.now() - fsT < 3000) return; fsT = Date.now(); UI.fullscreen(); }, true);
+    window.addEventListener('blur', resetInput); document.addEventListener('visibilitychange', function () { if (document.hidden) resetInput(); }); window.addEventListener('pagehide', resetInput);
   }
   function anyMoveKey() { var k = G.keys; return k.ArrowLeft || k.ArrowRight; }
   // ---------- 手機按鍵：十字鍵、攻擊、跳躍、快捷欄（位置、大小、透明度可自訂） ----------
@@ -207,12 +215,23 @@
     if (p && p.then) p.then(lock).catch(function () { }); else lock(); };
   UI.checkRotate = function () { var r = $('rotate'); if (!r) return; r.style.display = touchUI && innerHeight > innerWidth ? 'flex' : 'none'; };
   // ---------- NPC ----------
-  function nearNpc() { var P = G.pl, best = null; (G.map.npcs || []).forEach(function (n) { if (Math.abs(n[1] - P.x) < 70 && Math.abs(n[2] - P.y) < 50) best = n; }); return best; }
-  function nearPortalOrRope() { var P = G.pl; return (G.map.portals || []).some(function (p) { return Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; }) || G.ropes.some(function (r) { return Math.abs(P.x - r.x) < 16 && P.y > r.y0 + 4 && P.y <= r.y1 + 6; }); }
+  function nearNpc() { var P = G.pl, best = null; ((G.map && G.map.npcs) || []).forEach(function (n) { if (Math.abs(n[1] - P.x) < 70 && Math.abs(n[2] - P.y) < 50) best = n; }); return best; }
+  UI.upTalk = function () { var n = nearNpc(); if (n && !nearPortalOrRope()) { UI.talk(n[0]); return true; } return false; };   // 手機方向鍵「上」：在 NPC 旁邊就對話（跟鍵盤上鍵一樣）
+  function nearPortalOrRope() { var P = G.pl; return ((G.map && G.map.portals) || []).some(function (p) { return MW.PORTAL ? MW.PORTAL.near(p, P) : Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; }) || G.ropes.some(function (r) { return Math.abs(P.x - r.x) < 16 && P.y > r.y0 + 4 && P.y <= r.y1 + 6; }); }
   function canvasTap(e) {
     var R = MW.R, wx = e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2, wy = e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2;
-    (G.map.npcs || []).forEach(function (n) { var N = MW.NPCS[n[0]], art = A.npcs[N.art], h = N.look ? 80 : art.h * 0.5, w = N.look ? 44 : art.w * 0.5; if (Math.abs(wx - n[1]) < w / 2 + 10 && wy < n[2] + 20 && wy > n[2] - h) UI.talk(n[0]); });
+    var best = null, bd = 1e9; (G.map.npcs || []).forEach(function (n) { var N = MW.NPCS[n[0]], art = N && (N.look ? {} : A.npcs[N.art]); if (!art) return; var h = N.look ? 80 : art.h * (art.scale || 0.5), w = N.look ? 44 : art.w * (art.scale || 0.5), dx = Math.abs(wx - n[1]);
+      if (dx < w / 2 + 24 && wy < n[2] + 75 && wy > n[2] - h - 12 && dx < bd) { bd = dx; best = n; } });   // 手指點：範圍放寬（含名牌、名牌下面的「Click」提示），只找最近的一位
+    UI._tapW = [Math.round(wx), Math.round(wy)];
+    if (best) { UI.talk(best[0]); return best[0]; } return false;
   }
+  // 開發者診斷：開發者模式下，點遊戲畫面時在聊天欄顯示一行（點到哪裡、最近的 NPC 在哪、結果），找出點不到 NPC 的原因
+  function elName(el) { return el ? el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '') : '?'; }
+  function diag(e, res) { return;   // 診斷已取消
+    if (lsGet('mw_gm') !== '1') return; try { var R = MW.R, wx = Math.round(e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2), wy = Math.round(e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2), nb = null, bd = 1e9;
+    (G.map.npcs || []).forEach(function (n) { var d = Math.abs(n[1] - wx) + Math.abs(n[2] - 40 - wy); if (d < bd) { bd = d; nb = n; } });
+    G.sys('[診斷] ' + res + (MW.QD && MW.QD.busy ? '（對話中）' : '') + '｜任務 ' + (MW.QD ? Object.keys(MW.QD.q).length : 0) + ' 個｜' + e.type + ' 點(' + wx + ',' + wy + ')' + (nb ? ' 最近 ' + MW.NPCS[nb[0]].n + '(' + nb[1] + ',' + nb[2] + ')' : '')); } catch (x) { } }   // 結果放最前面（聊天欄太窄會截掉後面）
+  UI.diag = null;
   // ---------- 依道具 id 使用（快捷欄、寵物自動吃藥共用） ----------
   UI.useItemId = function (id, silent) { var i = G.me.inv.use.findIndex(function (x) { return x.id === id; }); if (i < 0) { if (!silent) G.sys('「' + (MW.ITEMS[id] || { n: id }).n + '」用完了'); return false; } var D = MW.ITEMS[id]; if (D.scroll) return false; UI.useItem(i); return true; };
   UI.useItem = function (idx) {
@@ -241,7 +260,7 @@
     setBar('hhp', me.hp, hm, 'HP'); setBar('hmp', me.mp, mm, 'MP');
     $('xp').firstChild.style.width = Math.min(100, me.exp / need * 100) + '%'; $('xp').lastChild.textContent = 'EXP ' + me.exp + ' / ' + need + ' (' + (me.exp / need * 100).toFixed(2) + '%)';
     var rate = G.rates.exp !== 1 || G.rates.drop !== 20 || G.rates.meso !== 1 ? ' · 倍率 經驗×' + G.rates.exp + ' 掉寶×' + G.rates.drop : '';
-    $('mapinfo').innerHTML = '<b>' + esc(G.map.n) + '</b><br>' + esc(NET.ready ? NET.status + ' · ' + NET.count() + '/6 人' : NET.status) + esc(rate);
+    $('mapinfo').innerHTML = '<b>' + esc(G.map ? G.map.n : '') + '</b><br>' + esc(NET.ready ? NET.status + ' · ' + NET.count() + '/6 人' : NET.status) + esc(rate);
     var badge = function (id, v) { var b = $('mb_' + id); if (!b) return; var e = b.querySelector('em'); if (v && !e) { e = document.createElement('em'); b.appendChild(e); } if (e) { if (v) e.textContent = v; else e.remove(); } };
     badge('stat', me.ap || 0); badge('skill', me.sp || 0);
     if (UI.chatDirty) { UI.chatDirty = 0; UI.chatShown = G.chat.slice(-7); }
@@ -264,19 +283,19 @@
       '<button class="msx" data-a="close" style="left:' + cx + 'px;top:6px"></button>' + inner + '</div>' + (side ? '<div class="msside det">' + side + '</div>' : '') + '</div>'; }
   function at(x, y, w, h) { return 'left:' + x + 'px;top:' + y + 'px' + (w ? ';width:' + w + 'px' : '') + (h ? ';height:' + h + 'px' : ''); }
   function win(title, body, wide) { return '<div class="win"' + (wide ? ' style="width:min(96vw,520px)"' : '') + '><h3><span>' + title + '</span><button data-a="close">✕</button></h3><div class="wb">' + body + '</div></div>'; }
-  function stline(s) { var N = { watk: '物理攻擊', matk: '魔法攻擊', def: '防禦', str: 'STR', dex: 'DEX', int: 'INT', luk: 'LUK', hpMax: 'HP', mpMax: 'MP', speed: '移動速度', jump: '跳躍力' }; return Object.keys(s || {}).filter(function (k) { return s[k]; }).map(function (k) { return (N[k] || k) + ' +' + s[k]; }).join('、'); }
+  function stline(s) { var N = { watk: '物理攻擊', matk: '魔法攻擊', def: '防禦', str: 'STR', dex: 'DEX', int: 'INT', luk: 'LUK', hpMax: 'HP', mpMax: 'MP', speed: '移動速度', jump: '跳躍力', mdef: '魔法防禦', acc: '命中', eva: '迴避' }; return Object.keys(s || {}).filter(function (k) { return s[k]; }).map(function (k) { return (N[k] || k) + ' +' + s[k]; }).join('、'); }
   function itemDet(it, where) {
     var D = MW.ITEMS[it.id], h = '<b>' + esc(G.itemName(it)) + '</b>';
     if (D.type === 'equip') {
       var me = G.me, req = D.req || {}, okLv = me.lv >= (req.lv || 0), okJob = !req.job || req.job === me.job || (Array.isArray(req.job) && req.job.indexOf(me.job) >= 0);
-      h += '<br>部位：' + (MW.SLOTS.filter(function (s) { return s[0] === D.slot; })[0] || ['', ''])[1] + (D.wt ? '　類型：' + { sword: '劍', staff: '法杖', bow: '弓', claw: '拳刃', knuckle: '指虎', any: '武器' }[D.wt] : '');
-      h += '<br><span class="' + (okLv ? '' : 'bad') + '">需求等級 ' + (req.lv || 0) + '</span>' + (req.job ? '　<span class="' + (okJob ? '' : 'bad') + '">需求職業 ' + [].concat(req.job).map(function (j) { return MW.JOBS[j].n; }).join('、') + '</span>' : '');
+      h += '<br>部位：' + (MW.SLOTS.filter(function (s) { return s[0] === D.slot; })[0] || ['', ''])[1] + (D.wt ? '　類型：' + ({ sword: '單手劍', axe: '單手斧', blunt: '單手棍', dagger: '短劍', wand: '短杖', staff: '長杖', sword2: '雙手劍', axe2: '雙手斧', blunt2: '雙手棍', spear: '槍', polearm: '矛', bow: '弓', xbow: '弩', claw: '拳套', knuckle: '指虎', gun: '火槍', any: '武器' }[D.wt] || '武器') : '');
+      h += '<br><span class="' + (okLv ? '' : 'bad') + '">需求等級 ' + (req.lv || 0) + '</span>' + (req.job ? '　<span class="' + (okJob ? '' : 'bad') + '">需求職業 ' + [].concat(req.job).map(function (j) { return MW.JOBS[j].n; }).join('、') + '</span>' : '') + ['str', 'dex', 'int', 'luk'].filter(function (k) { return req[k]; }).map(function (k) { return '　<span class="' + (G.total(k) >= req[k] ? '' : 'bad') + '">需求 ' + k.toUpperCase() + ' ' + req[k] + '</span>'; }).join('');
       h += '<br>' + (stline(it.s) || '無屬性') + '<br>可衝次數：' + (it.upg || 0) + (it.fail ? '　（失敗 ' + it.fail + ' 次）' : '');
     } else { if (D.d) h += '<br>' + esc(D.d); if (it.q > 1) h += '<br>數量：' + it.q; }
     if (D.price) h += '<br><span style="opacity:.7">賣價 ' + sellPrice(it.id) + ' 葉幣</span>';
     return h;
   }
-  function canScroll(it) { var sc = G.me.inv.use[UI.st.scroll]; if (!sc || !it) return false; var F = MW.ITEMS[sc.id].scroll, D = MW.ITEMS[it.id]; if (!F || !D || D.type !== 'equip') return false; if (F.for !== 'any' && D.slot !== F.for) return false; return F.white ? (it.fail || 0) > 0 : (it.upg || 0) > 0; }
+  function canScroll(it) { var sc = G.me.inv.use[UI.st.scroll]; if (!sc || !it) return false; var F = MW.ITEMS[sc.id].scroll, D = MW.ITEMS[it.id]; if (!F || !D || D.type !== 'equip') return false; if (F.for !== 'any' && D.slot !== F.for) return false; if (F.wt && String(D.art || '').slice(0, 3) !== String(F.wt)) return false; return F.white ? (it.fail || 0) > 0 : (it.upg || 0) > 0; }
   function scrSide() { var S = UI.st, sc = G.me.inv.use[S.scroll]; if (!sc) return ''; var SD = MW.ITEMS[sc.id], c = S.scrConf, it = c ? (c.w === 'eq' ? G.me.eq[c.k] : G.me.inv.equip[c.k]) : null;
     var h = '<b style="color:#ffd84a">使用卷軸中</b><br>' + esc(SD.n) + '（成功率 ' + SD.scroll.rate + '%）<br>' + esc(SD.d || '') + '<br>';
     if (it) h += '<br>要對「' + esc(G.itemName(it)) + '」使用嗎？<br><small>' + stline(it.s) + '　可衝 ' + (it.upg || 0) + '</small><br><button class="btn" data-a="scrOk">確定</button><button class="btn g" data-a="scrNo">取消</button>';
@@ -302,6 +321,7 @@
       var sel = S.sel && S.sel.tab === S.tab ? tab[S.sel.i] : null, side = '';
       if (sel) { var D = MW.ITEMS[sel.id]; side = itemDet(sel) + '<br>';
         if (D.type === 'equip') side += '<button class="btn" data-a="equip">穿上</button>';
+        if (D.chair) side += '<button class="btn" data-a="chair">坐下</button>';
         if (D.type === 'use') side += '<button class="btn" data-a="use">' + (D.scroll ? '使用卷軸' : '使用') + '</button>' + (D.scroll ? '' : '<button class="btn g" data-a="toSlot" data-t="item" data-id="' + sel.id + '">放到快捷欄' + slotsOf('item', sel.id) + '</button>');
         if (S.shop) side += '<button class="btn g" data-a="sell">賣出' + (sel.q > 1 ? ' 1 個' : '') + '</button>' + (sel.q > 1 ? '<button class="btn g" data-a="sellAll">全部賣出</button>' : '');
         if (S.storage) side += '<button class="btn g" data-a="deposit">存入倉庫</button>';
@@ -322,6 +342,7 @@
       if (sel) {
         var D = MW.ITEMS[sel.id]; H += '<div class="det">' + itemDet(sel) + '<br>';
         if (D.type === 'equip') H += '<button class="btn" data-a="equip">穿上</button>';
+        if (D.chair) H += '<button class="btn" data-a="chair">坐下</button>';
         if (D.type === 'use') H += '<button class="btn" data-a="use">' + (D.scroll ? '使用卷軸' : '使用') + '</button>' + (D.scroll ? '' : '<button class="btn g" data-a="toSlot" data-t="item" data-id="' + sel.id + '">放到快捷欄' + slotsOf('item', sel.id) + '</button>');
         if (S.shop) H += '<button class="btn g" data-a="sell">賣出' + (sel.q > 1 ? ' 1 個' : '') + '</button>' + (sel.q > 1 ? '<button class="btn g" data-a="sellAll">全部賣出</button>' : '');
         if (S.storage) H += '<button class="btn g" data-a="deposit">存入倉庫</button>';
@@ -330,7 +351,7 @@
       H = win('背包', H);
     } else if (w === 'eq' && MW.UI2 && MW.UI2.bg_eq) {
       // 原著裝備欄（EQUIPMENT INVENTORY）：帽子 CAP、上衣 CLOTHES、褲裙 PANTS、鞋子 SHOES、手套 GLOVES、武器 WEAPON 放在原著格子
-      var POS = { hat: [1, 0], top: [1, 3], bottom: [1, 4], shoes: [2, 5], gloves: [0, 4], weapon: [3, 3] }, E2 = '', esel = S.eqSel && me.eq[S.eqSel] ? me.eq[S.eqSel] : null;
+      var POS = { hat: [1, 0], top: [1, 3], bottom: [1, 4], shoes: [2, 5], gloves: [0, 4], weapon: [3, 3], face: [1, 1], eye: [1, 2], ear: [3, 2], cape: [0, 3], shield: [4, 3], ring: [3, 1], pendant: [2, 3] }, E2 = '', esel = S.eqSel && me.eq[S.eqSel] ? me.eq[S.eqSel] : null;
       MW.SLOTS.forEach(function (sl) { var it = me.eq[sl[0]], q = POS[sl[0]]; if (!q || !it) return; E2 += '<div class="mscell eqc' + (S.scrollMode ? (canScroll(it) ? ' scok' : ' scno') : '') + (S.eqSel === sl[0] ? ' sel' : '') + '" data-a="eqsel" data-s="' + sl[0] + '" style="' + at(10 + q[0] * 33, 27 + q[1] * 33, 32, 32) + '"><img class="ic" src="' + ICON.url(it.id) + '"></div>'; });
       var eside = S.scrollMode ? scrSide() : esel ? itemDet(esel) + '<br><button class="btn g" data-a="unequip" data-s="' + S.eqSel + '">脫下</button>' : '';
       if (!S.scrollMode) eside += cashSide();
@@ -340,7 +361,7 @@
       H = win('裝備', H);
     } else if (w === 'gift') {
       var J4 = MW.JOBS[me.job] || {}, WL = Object.keys(MW.ITEMS).filter(function (k) { var D4 = MW.ITEMS[k], rq = D4.req || {}; return D4.slot === 'weapon' && (rq.lv || 0) >= 8 && (rq.lv || 0) <= 10 && ([].concat(rq.job || []).indexOf(me.job) >= 0 || (!rq.job && D4.wt === J4.wt)); });
-      H = me.giftPend ? '<div class="say">轉職禮物：武器攻擊卷軸 10% ×30，再選一種 10 等以下的武器送你 10 把。</div>' + WL.map(function (k) { var D4 = MW.ITEMS[k]; return '<button class="btn" data-a="gift" data-id="' + k + '">' + D4.n + '（Lv.' + ((D4.req || {}).lv || 0) + '，攻擊 ' + (D4.s.watk || 0) + (D4.s.matk ? '、魔攻 ' + D4.s.matk : '') + '）×10</button>'; }).join('') : '禮物已經領過了。';
+      H = me.giftPend ? '<div class="say">轉職禮物：選一種 10 等以下的武器送你 10 把，再送這種武器的攻擊卷軸 10% ×30。</div>' + WL.map(function (k) { var D4 = MW.ITEMS[k]; return '<button class="btn" data-a="gift" data-id="' + k + '">' + D4.n + '（Lv.' + ((D4.req || {}).lv || 0) + '，攻擊 ' + (D4.s.watk || 0) + (D4.s.matk ? '、魔攻 ' + D4.s.matk : '') + '）×10</button>'; }).join('') : '禮物已經領過了。';
       H = win('轉職禮物', H + '<button class="btn g" data-a="close">之後再領</button>');
     } else if (w === 'stat' && MW.UI2 && MW.UI2.bg_stat) {
       // 原著能力值（CHARACTER STAT）：NAME、CLASS、GUILD、FAME、DAMAGE、HP、MP、AP、STR、DEX、INT、LUK（數值位置照原著）
@@ -382,7 +403,9 @@
       H = win(N.n, H);
     } else if (w === 'shop') {
       var SH = MW.SHOPS[S.shop];
-      H = '<div style="margin-bottom:4px">持有 ' + me.meso.toLocaleString() + ' 葉幣　<button class="btn g" data-a="open" data-w="inv">打開背包賣東西</button></div>' + SH.items.map(function (id) { var D = MW.ITEMS[id]; return '<div class="row"><img src="' + ICON.url(id) + '"><div class="f">' + D.n + '<br><small>' + (D.type === 'equip' ? stline(D.s) + (D.req && D.req.lv ? '　Lv.' + D.req.lv : '') + (D.req && D.req.job ? '　' + MW.JOBS[D.req.job].n : '') : esc(D.d || '')) + '</small></div><span style="color:#ffd84a">' + ((SH.price && SH.price[id]) || D.price) + '</span><button class="btn" data-a="buy" data-id="' + id + '" data-n="1">買</button>' + (D.type !== 'equip' ? '<button class="btn" data-a="buy" data-id="' + id + '" data-n="10">×10</button>' : '') + '</div>'; }).join('');
+      H = '<div style="margin-bottom:4px">持有 ' + me.meso.toLocaleString() + ' 葉幣　<button class="btn g" data-a="open" data-w="inv">打開背包賣東西</button></div>' + SH.items.map(function (id) { var D = MW.ITEMS[id]; return '<div class="row"><img src="' + ICON.url(id) + '"><div class="f">' + D.n + '<br><small>' + (D.type === 'equip' ? stline(D.s) + (D.req && D.req.lv ? '　Lv.' + D.req.lv : '') + (D.req && D.req.job ? '　' + [].concat(D.req.job).map(function (j) { return MW.JOBS[j].n; }).join('、') : '') : esc(D.d || '')) + '</small></div><span style="color:#ffd84a">' + ((SH.price && SH.price[id]) || D.price) + '</span><button class="btn" data-a="buy" data-id="' + id + '" data-n="1">買</button>' + (D.type !== 'equip' && !D.rech ? '<button class="btn" data-a="buy" data-id="' + id + '" data-n="10">×10</button>' : '') + ((D.max || 0) >= 1000 && !D.rech ? '<button class="btn" data-a="buy" data-id="' + id + '" data-n="100">×100</button>' : '') + '</div>'; }).join('');
+      var RC = me.inv.use.map(function (x, i) { var D = MW.ITEMS[x.id]; return D && D.rech && x.q < G.slotMax(D) ? '<div class="row"><img src="' + ICON.url(x.id) + '"><div class="f">' + D.n + '<br><small>' + x.q + ' / ' + G.slotMax(D) + '</small></div><span style="color:#ffd84a">' + Math.ceil((G.slotMax(D) - x.q) * (D.unit || 0)) + '</span><button class="btn" data-a="rech" data-i="' + i + '">充值</button></div>' : ''; }).join('');
+      if (RC) H += '<div style="margin-top:6px;color:#ffd84a">充值飛鏢、子彈</div>' + RC;   // 原著：商店可以充值飛鏢、子彈
       H = win(SH.n, H);
     } else if (w === 'storage') {
       var st = me.store; H = '<div>倉庫葉幣：' + st.meso.toLocaleString() + '　<input class="t" id="stm" type="number" min="1" placeholder="數量"><button class="btn g" data-a="stMeso" data-d="1">存</button><button class="btn g" data-a="stMeso" data-d="-1">領</button></div><div style="margin:6px 0">存放中的道具（' + st.items.length + '/24）：<button class="btn g" data-a="open" data-w="inv">打開背包存入</button></div>' +
@@ -401,11 +424,10 @@
         '<div class="row"><div class="f">房間</div>' + esc(NET.status) + '（' + NET.count() + '/6）</div>' +
         '<div style="margin-top:8px">存檔碼（換手機或備份用）：</div><button class="btn g" data-a="export">產生存檔碼</button><button class="btn g" data-a="importShow">輸入存檔碼</button><div id="codebox"></div>' +
         '<div style="margin-top:10px"><b>操作</b><br><small>← → 移動　↑ 爬繩／進傳送點／對話　↓ 趴下（＋跳躍＝下跳）<br>Alt／C／空白 跳躍　Ctrl／X 攻擊　A S D F Q W R T 快捷欄　Z 撿取<br>I 背包　E 裝備　U 能力　K 技能　O 快捷欄　P 寵物　F1～F7 表情　Enter 聊天</small></div>' +
-        '<div style="margin-top:10px"><b>素材來源</b><br><small>' + (A.credits || []).map(function (c) { return esc(c[0]) + '：' + esc(c[1]); }).join('<br>') + '</small></div>' +
         '<div style="margin-top:12px;border-top:1px solid #fff3;padding-top:8px">開發者選項：<input class="t" id="gmpass" type="password" placeholder="密碼" style="width:110px"><button class="btn r" data-a="gmUnlock">開啟</button></div>';
       H = win('設定', H);
     } else if (w === 'who') {
-      var L2 = [[me.name, me.lv, G.job().n, G.map.n + '（我）']].concat(Object.keys(G.others).map(function (k) { var o = G.others[k]; return [o.n || '玩家', o.l || 1, (MW.JOBS[o.j] || MW.JOBS.beginner).n, (MW.MAPS[o.m] || { n: '?' }).n]; }));
+      var L2 = [[me.name, me.lv, G.job().n, G.map.n + '（我）']].concat(Object.keys(G.others).map(function (k) { var o = G.others[k]; return [o.n || '玩家', o.l || 1, (MW.JOBS[o.j2] || MW.JOBS[o.j] || MW.JOBS.beginner).n, (MW.MAPS[o.m] || { n: '?' }).n]; }));
       H = win('房間 ' + String(NET.roomNo).padStart(4, '0') + ' 的玩家（' + NET.count() + '/6）', L2.map(function (p) { return '<div class="row"><div class="f"><b>' + esc(p[0]) + '</b> Lv.' + p[1] + '　' + p[2] + '</div><small>' + esc(p[3]) + '</small></div>'; }).join(''));
     } else if (w === 'slots') {
       var A2 = S.assign, q = me.quick || [];
@@ -419,10 +441,10 @@
       var potSel = function (k) { return '<select data-c="pet" data-f="' + k + '.id">' + pots(k).map(function (id) { var c = 0; me.inv.use.forEach(function (x) { if (x.id === id) c += x.q; }); return '<option value="' + id + '"' + (C[k].id === id ? ' selected' : '') + '>' + MW.ITEMS[id].n + '（' + c + '）</option>'; }).join('') + '</select>'; };
       var thSel = function (k) { return '<select data-c="pet" data-f="' + k + '.th">' + [10, 20, 30, 40, 50, 60, 70, 80, 90].map(function (v) { return '<option value="' + v + '"' + (C[k].th === v ? ' selected' : '') + '>' + v + '%</option>'; }).join('') + '</select>'; };
       var onB = function (f, on) { return '<button class="btn ' + (on ? '' : 'g') + '" data-a="petTog" data-f="' + f + '">' + (on ? '開' : '關') + '</button>'; };
-      H = '<div class="row"><div class="f">種類</div>' + esc(MW.CASH && MW.CASH.isPet(C.type) ? MW.CASH.name(C.type.slice(3)) + '（原著寵物，可在「造型」換）' : (MW.PETS[C.type] || MW.PETS.fox).n) + '</div>' + (C.chosen ? '' : '<div class="det" style="margin:0 0 6px">這個角色建立時還沒有寵物可選，可以免費換一次：' + Object.keys(MW.PETS).map(function (k) { return '<button class="btn ' + (k === C.type ? '' : 'g') + '" data-a="petPick" data-k="' + k + '">' + MW.PETS[k].n + '</button>'; }).join('') + '</div>') +
+      H = '<div class="row"><div class="f">種類</div>' + esc(MW.CASH && MW.CASH.isPet(C.type) ? MW.CASH.name(C.type.slice(3)) + '（原著寵物，不會到期）' : (MW.PETS[C.type] || MW.PETS.fox).n) + '</div>' + 
         '<div class="row"><div class="f">名字</div><input class="t" id="petName" maxlength="8" value="' + esc(C.name) + '" style="width:110px"><button class="btn g" data-a="petName">改名</button></div>' +
         '<div class="row"><div class="f">自動撿取</div>' + onB('loot', C.loot) + '</div>' +
-        '<div class="row"><div class="f">撿取範圍</div><select data-c="pet" data-f="range">' + [[150, '近'], [300, '中'], [450, '遠'], [700, '很遠']].map(function (r) { return '<option value="' + r[0] + '"' + (C.range === r[0] ? ' selected' : '') + '>' + r[1] + '（' + r[0] + '）</option>'; }).join('') + '</select></div>' +
+        '<div class="row"><div class="f">撿取範圍</div>原著擴大撿取範圍的 3 倍（左右 825）</div>' +
         '<div class="row"><div class="f">自動 HP 藥水</div>' + onB('hp.on', C.hp.on) + '</div><div class="row"><div class="f">　HP 低於</div>' + thSel('hp') + potSel('hp') + '</div>' +
         '<div class="row"><div class="f">自動 MP 藥水</div>' + onB('mp.on', C.mp.on) + '</div><div class="row"><div class="f">　MP 低於</div>' + thSel('mp') + potSel('mp') + '</div>' +
         '<small style="opacity:.75">寵物會跑去撿範圍內你能撿的東西；藥水用完時不會自動購買。</small>';
@@ -447,43 +469,46 @@
   function doJob(j) {
     var me = G.me, J = MW.JOBS[j], st = J.stat || ['str', 0]; if (me.job !== 'beginner' || me.lv < J.req || me[st[0]] < st[1]) return;
     function rnd(a) { return a[0] + Math.floor(Math.random() * (a[1] - a[0] + 1)); }   // 原著：轉職加 HP／MP（劍士 HP 200～250、法師 MP 100～150、其他 HP 100～150＋MP 25～50）、SP＋1
-    me.job = j; me.sp += 1; me.hpMax += rnd(J.jobHp || [0, 0]); me.mpMax += rnd(J.jobMp || [0, 0]); me.hp = G.hpMax(); me.mp = G.mpMax();
+    var late = Math.max(0, me.lv - J.req) * 3;   // 原著：超過轉職等級才轉職，多出來的每一級補 3 點 SP
+    me.job = j; me.sp += 1 + late; if (late) G.sys('超過轉職等級 ' + (me.lv - J.req) + ' 級，補給你 ' + late + ' 點技能點數', 'exp'); me.hpMax += rnd(J.jobHp || [0, 0]); me.mpMax += rnd(J.jobMp || [0, 0]); me.hp = G.hpMax(); me.mp = G.mpMax();
     var w = G.mkItem(JOB_WEAPON[j]); if (w) G.addItem(w); me.giftPend = 1; setTimeout(function () { UI.open('gift'); }, 600);
     G.fxAdd('levelup', G.pl.x, G.pl.y, 1, 0); G.snd('levelup'); G.announce('轉職成功！你現在是「' + J.n + '」'); G.sys('職業武器已放進背包，記得穿上'); NET.send('ch', { n: '系統', t: me.name + ' 轉職為「' + J.n + '」！', sys: 1 }); G.save();
   }
+  UI.doJob = doJob;   // 原著轉職教官的對話（mw-npcscr-vic.js）用
   // ---------- 卷軸（衝裝備） ----------
   function doScroll(where, key) {
     var me = G.me, S = UI.st, sc = me.inv.use[S.scroll]; if (!sc) return; var F = MW.ITEMS[sc.id].scroll;
     var it = where === 'eq' ? me.eq[key] : me.inv.equip[+key]; if (!it) return;
+    if (!canScroll(it)) return;   // 原著：卷軸不適用這件裝備（或沒有可衝次數）就不能用（道具放回原處）
     if (F.white ? !(it.fail > 0) : !(it.upg > 0)) return;
     sc.q--; if (sc.q <= 0) { me.inv.use.splice(S.scroll, 1); }
     var ok = Math.random() * 100 < F.rate, msg;
-    if (F.white) { if (ok) { it.upg++; it.fail--; msg = '白色卷軸成功：可衝次數 +1'; } else msg = '白色卷軸失敗'; }
+    if (F.white) { if (ok) { it.upg++; it.fail--; msg = '白色卷軸成功：可衝次數 +1'; } else { msg = '白色卷軸失敗'; if (F.boom && Math.random() * 100 < F.boom) { if (where === 'eq') me.eq[key] = null; else me.inv.equip.splice(+key, 1); msg = '卷軸失敗，裝備損毀了！'; } } }
     else if (ok) {
       if (F.chaos) { var ch = []; Object.keys(it.s).forEach(function (k) { if (it.s[k] > 0) { var d = Math.floor(Math.random() * 11) - 5; it.s[k] = Math.max(0, it.s[k] + d); ch.push(k + (d >= 0 ? '+' : '') + d); } }); msg = '混沌卷軸成功：' + ch.join('、'); }
-      else { Object.keys(F.add).forEach(function (k) { if (k === 'matk' && !it.s.matk && MW.ITEMS[it.id].wt !== 'staff') return; if ((k === 'str' || k === 'int') && !(k === 'int' ? MW.ITEMS[it.id].wt === 'staff' : MW.ITEMS[it.id].wt !== 'staff')) return; it.s[k] = (it.s[k] || 0) + F.add[k]; }); msg = '卷軸成功！' + stline(F.add).split('、').slice(0, 2).join('、'); }
+      else { Object.keys(F.add).forEach(function (k) { it.s[k] = (it.s[k] || 0) + F.add[k]; }); /* 原著：卷軸上寫的能力全部加上 */ msg = '卷軸成功！' + stline(F.add).split('、').slice(0, 2).join('、'); }
       it.upg--; it.ok = (it.ok || 0) + 1;
     } else {
       it.upg--; it.fail = (it.fail || 0) + 1; msg = '卷軸失敗……';
       if (F.boom && Math.random() * 100 < F.boom) { if (where === 'eq') me.eq[key] = null; else me.inv.equip.splice(+key, 1); msg = '卷軸失敗，裝備損毀了！'; }
     }
-    G.snd(ok ? 'ok' : 'fail'); if (MW.FX2 && MW.FX2.ready()) MW.FX2.mine(ok ? 'encOk' : 'encNo'); else G.fxAdd(ok ? 'buff' : 'hit', G.pl.x, G.pl.y - (ok ? 0 : 50), 1, 0); G.announce(msg); G.save();
+    G.snd(ok ? 'encOk' : 'encNo'); if (MW.FX2 && MW.FX2.ready()) MW.FX2.mine(ok ? 'encOk' : 'encNo'); G.save();   /* 原著：只有特效、音效（全地圖看得到），沒有文字訊息 */
     if (!me.inv.use[S.scroll] || me.inv.use[S.scroll].id !== sc.id) { UI.st.sel = null; }
     UI.render();
   }
   // ---------- 開發者選項 ----------
+  try { localStorage.removeItem('mw_bgmset'); } catch (e) { }   // 配樂一律原著：清掉舊的自訂配樂設定
   function gmPanel() {
     var R = G.rates, me = G.me;
     var opt = function (o, sel) { return Object.keys(o).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(o[k].n) + '</option>'; }).join(''); };
     return '<div class="gm"><small style="opacity:.75">倍率會同步給同房間所有人（含之後進房的人）；其他功能只影響自己。召喚／清怪由該地圖的判定者執行。</small>' +
       '<h4>傳送地圖</h4><select id="gmMap">' + opt(MW.MAPS, G.mapId) + '</select><button class="btn g" data-a="gmMap">傳送</button>' +
-      '<h4>各地圖配樂（只存在這支手機）</h4>' + (function () { var set = {}; try { set = JSON.parse(localStorage.getItem('mw_bgmset') || '{}'); } catch (e) {} return Object.keys(MW.MAPS).map(function (k) { var cur = set[k] || ''; return '<label style="display:block">' + esc(MW.MAPS[k].n) + ' <select data-bgm="' + k + '"><option value="">預設（' + (MW.bgmOf ? MW.bgmOf(k).replace(/^bgm-|\.mp3$/g, '') : '') + '）</option>' + (MW.BGMS || []).map(function (f) { return '<option value="' + f + '"' + (f === cur ? ' selected' : '') + '>' + f.replace(/^bgm-|\.mp3$/g, '') + '</option>'; }).join('') + '</select></label>'; }).join(''); })() +
       '<h4>遊戲倍率（最高 1000 倍）</h4><label>經驗 ×<input id="gmExp" type="number" step="1" min="0.1" max="1000" value="' + R.exp + '"></label><label>掉寶 ×<input id="gmDrop" readonly title="掉寶固定 100 倍" type="number" step="1" min="0" max="1000" value="' + R.drop + '"></label><label>葉幣 ×<input id="gmMeso" type="number" step="1" min="0" max="1000" value="' + R.meso + '"></label><br>' +
       '<button class="btn" data-a="gmRates">套用到全房間</button>' + [1, 10, 100, 1000].map(function (v) { return '<button class="btn g" data-a="gmPreset" data-v="' + v + '">全部 ×' + v + '</button>'; }).join('') +
       '<h4>角色</h4><label>等級 <input id="gmLv" type="number" min="1" max="200" value="' + me.lv + '"></label><button class="btn g" data-a="gmLv">設定</button>　<label>葉幣 <input id="gmMs" type="number" value="10000"></label><button class="btn g" data-a="gmMeso">給予</button><br>' +
       '<button class="btn g" data-a="gmAp">AP +10</button><button class="btn g" data-a="gmSp">SP +10</button><button class="btn g" data-a="gmHeal">全回復</button><label>職業 <select id="gmJob">' + opt(MW.JOBS, me.job) + '</select></label><button class="btn g" data-a="gmJob">設定職業</button>' +
       '<h4>道具</h4><select id="gmItem">' + opt(MW.ITEMS) + '</select> <label>數量 <input id="gmQ" type="number" min="1" value="1" style="width:56px"></label><button class="btn g" data-a="gmItem">給予</button>' +
-      '<h4>開關</h4>' + [['god', '無敵'], ['oneHit', '一擊必殺'], ['show', '顯示網路資訊']].map(function (x) { return '<button class="btn ' + (G.gm[x[0]] ? '' : 'g') + '" data-a="gmTog" data-k="' + x[0] + '">' + x[1] + '：' + (G.gm[x[0]] ? '開' : '關') + '</button>'; }).join('') +
+      '<h4>開關</h4>' + [['god', '無敵'], ['oneHit', '一擊必殺'], ['allSk', '全技能滿級（換職業即可測試該職業全部技能）'], ['show', '顯示網路資訊']].map(function (x) { return '<button class="btn ' + (G.gm[x[0]] ? '' : 'g') + '" data-a="gmTog" data-k="' + x[0] + '">' + x[1] + '：' + (G.gm[x[0]] ? '開' : '關') + '</button>'; }).join('') +
       '<label>移速加成 <select id="gmSpd">' + [0, 30, 60, 100].map(function (v) { return '<option' + (G.gm.speed === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select>%</label>' +
       '<h4>怪物</h4><select id="gmMob">' + opt(MW.MOBS) + '</select> <label>數量 <input id="gmMn" type="number" min="1" max="20" value="3" style="width:56px"></label><button class="btn g" data-a="gmSpawn">在身邊召喚</button><button class="btn r" data-a="gmClear">清除本圖怪物</button>' +
       '<h4>其他</h4><button class="btn g" data-a="gmBoss">頭目立刻出現</button><button class="btn r" data-a="gmLock">隱藏開發者按鈕</button></div>';
@@ -498,7 +523,9 @@
     gmHeal: function () { G.me.hp = G.hpMax(); G.me.mp = G.mpMax(); },
     gmJob: function () { var v = $('gmJob').value, J = MW.JOBS[v]; if (J && J.p) { G.me.job = J.p; G.me.j2 = v; } else { G.me.job = v; G.me.j2 = null; } G.sys('職業設為 ' + G.job().n); },
     gmItem: function () { var id = $('gmItem').value, q = Math.max(1, Math.round(num('gmQ', 1))), D = MW.ITEMS[id]; if (D.type === 'equip') { for (var i = 0; i < Math.min(q, 20); i++) G.addItem(G.mkItem(id)); } else { var it = G.mkItem(id); it.q = q; G.addItem(it); } G.sys('獲得「' + D.n + '」×' + q); },
-    gmTog: function (b) { var k = b.getAttribute('data-k'); G.gm[k] = G.gm[k] ? 0 : 1; },
+    gmTog: function (b) { var k = b.getAttribute('data-k'); G.gm[k] = G.gm[k] ? 0 : 1;
+      if (k === 'allSk' && !G.skillLv.gmAll) { var sl0 = G.skillLv; G.skillLv = function (id) { var S = MW.SKILLS[id], me = G.me;   /* 開發者：目前職業（含新手、一轉、二轉）的技能全部當作滿級，不用 SP */
+        if (G.gm.allSk && S && me && (S.job === 'beginner' || S.job === me.job || S.job === me.j2)) return S.max || 20; return sl0.apply(this, arguments); }; G.skillLv.gmAll = 1; } },
     gmMap: function () { G.enterMap($('gmMap').value); },
     gmSpawn: function () { var t = $('gmMob').value, n = Math.max(1, Math.min(20, Math.round(num('gmMn', 1)))), P = G.pl; if (G.map.safe) { G.sys('村莊裡不能召喚怪物'); return; }
       if (G.auth) { for (var i = 0; i < n; i++) G.spawnMob(t, P.x + (i - (n - 1) / 2) * 30 + P.face * 80, P.y, 'gm'); } else NET.send('gm', { op: 'spawn', m: G.mapId, type: t, x: P.x + P.face * 80, y: P.y, n: n }); G.sys('召喚 ' + MW.MOBS[t].n + ' ×' + n); },
@@ -539,6 +566,8 @@
         me.meso += got; S.multi = {}; if (n) { G.sys('賣出 ' + n + ' 件，得到 ' + got.toLocaleString() + ' 葉幣'); G.snd('pick'); G.save(); } break; }
       case 'equip': equip(me.inv.equip[S.sel.i], S.sel.i); break;
       case 'unequip': { var s = b.getAttribute('data-s'), it = me.eq[s]; if (it && G.addItem(it)) { me.eq[s] = null; S.eqSel = null; G.snd('click'); } break; }
+      case 'rech': { var ri = me.inv.use[+b.getAttribute('data-i')], RD = ri && MW.ITEMS[ri.id]; if (!RD || !RD.rech) break; var rc = Math.ceil((G.slotMax(RD) - ri.q) * (RD.unit || 0)); if (me.meso < rc) { G.sys('葉幣不足'); G.snd('fail'); break; } me.meso -= rc; ri.q = G.slotMax(RD); G.snd('buy'); G.sys('充值「' + RD.n + '」'); break; }
+      case 'chair': if (MW.CHAIR) MW.CHAIR.use((me.inv[S.sel.tab] || [])[S.sel.i]); break;
       case 'use': UI.useItem(S.sel.i); if (UI.st.win !== 'inv') return; if (!me.inv.use[S.sel.i]) S.sel = null; break;
       case 'discard': { var tb = me.inv[S.tab], x = tb[S.sel.i]; if (!x) break; if (S.confirm !== x) { S.confirm = x; G.sys('再按一次「丟棄」確定丟掉「' + G.itemName(x) + '」'); return; } tb.splice(S.sel.i, 1); S.sel = null; S.confirm = null; break; }
       case 'sell': case 'sellAll': { var tb2 = me.inv[S.tab], y = tb2[S.sel.i]; if (!y) break; var n = a === 'sellAll' ? (y.q || 1) : 1; me.meso += sellPrice(y.id) * n; if (y.q > n) y.q -= n; else { tb2.splice(S.sel.i, 1); S.sel = null; } G.snd('pick'); break; }
@@ -565,9 +594,9 @@
       case 'layout': UI.editLayout(true); return;
       case 'shop': S.shop = b.getAttribute('data-s'); S.win = 'shop'; break;
       case 'storage': S.storage = 1; S.win = 'storage'; break;
-      case 'buy': { var bid = b.getAttribute('data-id'), bn = +b.getAttribute('data-n'), D = MW.ITEMS[bid], SHP = MW.SHOPS[S.shop] || {}, cost = ((SHP.price && SHP.price[bid]) || D.price) * bn; if (me.meso < cost) { G.sys('葉幣不足'); G.snd('fail'); return; } var it2 = G.mkItem(bid); if (D.type !== 'equip') it2.q = bn; if (G.addItem(it2)) { me.meso -= cost; G.sys('購買「' + D.n + '」×' + bn); G.snd('pick'); } break; }
+      case 'buy': { var bid = b.getAttribute('data-id'), bn = +b.getAttribute('data-n'), D = MW.ITEMS[bid], SHP = MW.SHOPS[S.shop] || {}, cost = ((SHP.price && SHP.price[bid]) || D.price) * bn; if (me.meso < cost) { G.sys('葉幣不足'); G.snd('fail'); return; } var it2 = G.mkItem(bid); if (D.type !== 'equip') it2.q = D.rech ? G.slotMax(D) * bn : bn; /* 原著：飛鏢、子彈一次買一整組 */ if (G.addItem(it2)) { me.meso -= cost; G.sys('購買「' + D.n + '」×' + bn); G.snd('pick'); } break; }
       case 'job': doJob(b.getAttribute('data-j')); break;
-      case 'gift': { if (!me.giftPend) break; var gid = b.getAttribute('data-id'), ok = 0; for (var gi = 0; gi < 10; gi++) { var gw = G.mkItem(gid); if (gw && G.addItem(gw)) ok++; } var sc = G.mkItem('scW10'); sc.q = 30; G.addItem(sc); me.giftPend = 0; G.sys('已收到 ' + MW.ITEMS[gid].n + ' ×' + ok + '、武器攻擊卷軸 10% ×30' + (ok < 10 ? '（裝備欄滿了，少了 ' + (10 - ok) + ' 把）' : '')); G.save(); break; }
+      case 'gift': { if (!me.giftPend) break; var gid = b.getAttribute('data-id'), ok = 0; for (var gi = 0; gi < 10; gi++) { var gw = G.mkItem(gid); if (gw && G.addItem(gw)) ok++; } var sc = G.mkItem(MW.WSCROLL(gid, 10)); sc.q = 30;   /* 原著：這把武器種類的攻擊卷軸 10% */ G.addItem(sc); me.giftPend = 0; G.sys('已收到 ' + MW.ITEMS[gid].n + ' ×' + ok + '、武器攻擊卷軸 10% ×30' + (ok < 10 ? '（裝備欄滿了，少了 ' + (10 - ok) + ' 把）' : '')); G.save(); break; }
       case 'taxi': { var fee2 = +b.getAttribute('data-fee'); if (me.meso < fee2) { G.sys('葉幣不夠'); break; } me.meso -= fee2; UI.close(); G.enterMap(b.getAttribute('data-to')); G.sys('搭計程車到了' + MW.MAPS[b.getAttribute('data-to')].n); return; }
       case 'doScroll': doScroll(b.getAttribute('data-w'), b.getAttribute('data-k')); return;
       case 'sfx': G.sfx = G.sfx ? 0 : 1; lsSet('mw_sfx', G.sfx); break;
@@ -583,9 +612,14 @@
     if (!it) return; var me = G.me, D = MW.ITEMS[it.id], req = D.req || {};
     if (me.lv < (req.lv || 0)) { G.sys('等級不足'); G.snd('fail'); return; }
     if (req.job && [].concat(req.job).indexOf(me.job) < 0) { G.sys('職業不符'); G.snd('fail'); return; }
+    if (['str', 'dex', 'int', 'luk'].some(function (k) { return req[k] && G.total(k) < req[k]; })) { G.sys('能力值不足'); G.snd('fail'); return; }   // 原著：STR／DEX／INT／LUK 需求
+    // 原著：雙手武器（14x）不能拿盾牌
+    var two = function (x) { return x && Math.floor(+String(x.id).slice(1) / 100000) === 14; };
+    var off2 = D.slot === 'shield' && two(me.eq.weapon) ? 'weapon' : (D.slot === 'weapon' && two(it) && me.eq.shield ? 'shield' : null);
+    if (off2) { if (me.inv.equip.length >= 96) { G.sys('背包滿了'); G.snd('fail'); return; } me.inv.equip.push(me.eq[off2]); me.eq[off2] = null; }
     var old = me.eq[D.slot]; me.inv.equip.splice(idx, 1); me.eq[D.slot] = it; if (old) me.inv.equip.splice(idx, 0, old);
     // 原著：套服（長袍）佔上衣＋褲子，穿套服就脫褲子，穿褲子就脫套服
-    var off = D.set ? 'bottom' : (D.slot === 'bottom' && me.eq.top && (MW.ITEMS[me.eq.top.id] || {}).set ? 'top' : null); if (off && me.eq[off]) { if (me.inv.equip.length >= 48) { G.sys('背包滿了，無法換下' + (off === 'top' ? '套服' : '褲子')); } else { me.inv.equip.push(me.eq[off]); me.eq[off] = null; } }
+    var off = D.set ? 'bottom' : (D.slot === 'bottom' && me.eq.top && (MW.ITEMS[me.eq.top.id] || {}).set ? 'top' : null); if (off && me.eq[off]) { if (me.inv.equip.length >= 96) { G.sys('背包滿了，無法換下' + (off === 'top' ? '套服' : '褲子')); } else { me.inv.equip.push(me.eq[off]); me.eq[off] = null; } }
     UI.st.sel = null; G.snd('click'); G.sys('穿上「' + G.itemName(it) + '」');
   }
   G.sfx = lsGet('mw_sfx') === '0' ? 0 : 1;
