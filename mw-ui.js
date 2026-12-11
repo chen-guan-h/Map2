@@ -479,6 +479,7 @@
   function doScroll(where, key) {
     var me = G.me, S = UI.st, sc = me.inv.use[S.scroll]; if (!sc) return; var F = MW.ITEMS[sc.id].scroll;
     var it = where === 'eq' ? me.eq[key] : me.inv.equip[+key]; if (!it) return;
+    if (!canScroll(it)) return;   // 原著：卷軸不適用這件裝備（或沒有可衝次數）就不能用（道具放回原處）
     if (F.white ? !(it.fail > 0) : !(it.upg > 0)) return;
     sc.q--; if (sc.q <= 0) { me.inv.use.splice(S.scroll, 1); }
     var ok = Math.random() * 100 < F.rate, msg;
@@ -491,7 +492,7 @@
       it.upg--; it.fail = (it.fail || 0) + 1; msg = '卷軸失敗……';
       if (F.boom && Math.random() * 100 < F.boom) { if (where === 'eq') me.eq[key] = null; else me.inv.equip.splice(+key, 1); msg = '卷軸失敗，裝備損毀了！'; }
     }
-    G.snd(ok ? 'encOk' : 'encNo'); if (MW.FX2 && MW.FX2.ready()) MW.FX2.mine(ok ? 'encOk' : 'encNo'); else G.fxAdd(ok ? 'buff' : 'hit', G.pl.x, G.pl.y - (ok ? 0 : 50), 1, 0); G.announce(msg); G.save();
+    G.snd(ok ? 'encOk' : 'encNo'); if (MW.FX2 && MW.FX2.ready()) MW.FX2.mine(ok ? 'encOk' : 'encNo'); G.save();   /* 原著：只有特效、音效（全地圖看得到），沒有文字訊息 */
     if (!me.inv.use[S.scroll] || me.inv.use[S.scroll].id !== sc.id) { UI.st.sel = null; }
     UI.render();
   }

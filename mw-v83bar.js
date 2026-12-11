@@ -124,7 +124,7 @@
       if (me.lv > S.lv && me.lv < 11) S.blink[2] = S.clock || 1; S.lv = me.lv;   // 原著：10 等以下升級時「能力」鍵會閃
       var c = R.cx, U = S.U; c.save(); c.setTransform(R.scale * U, 0, 0, R.scale * U, 0, 0); c.imageSmoothingEnabled = false;
       emoRow(c); namePanel(c, me);
-      if (S.quick) quick(c, quickBox(), G.me.quick, QKEY, R8, QK, 4, 2, RG, RGY); quick(c, leftBox(), G.me.quickL, null, L9, LK, 3, 3, LG, LG);
+      pages(); if (S.quick) { quick(c, quickBox(), G.me.quick, QKEY, R8, QK, 4, 2, RG, RGY); pageDots(c, quickBox()); } padDraw(c, dt);
       holdTick();
       c.save(); c.translate(S.ox, 0); var Y = S.y;
       if (S.chat !== 1) chatLog(c);
@@ -179,6 +179,26 @@
         if (ic) { c.drawImage(ic, x + Math.round((32 - ic.width) / 2), y + Math.round((32 - ic.height) / 2)); if (s.t !== 'skill' && MW.ITEMS[s.id] && MW.ITEMS[s.id].type !== 'act') count(c, String(itemCount(s.id)), x, y + 21); }
         var k = keys && A.qkey[keys[i]]; if (k) draw(c, k, x + 2, y + 2, k[3], k[4]); });
       c.restore(); }
+    // 左方向鍵（使用者要求）：平常全透明，只留 5 號中心的微透明圓圈；手指按著時邊框慢慢淡入，放開慢慢淡出；1、3、7、9 沒放東西就一直全透明
+    //   要放東西進來時（拖曳中、指定快捷欄）整組顯示出來
+    S.padA = 0;
+    function padDraw(c, dt) { var q = leftBox(), sl = G.me.quickL || [], WMc = MW.V83WIN && MW.V83WIN.WM && MW.V83WIN.WM.carry, show = !!(UI.st.assign || (WMc && WMc.moved) || (idrag && idrag.on) || (drag && drag.on) || UI.st.win === 'slots'),
+        tgt = show || Object.keys(pad).length ? 1 : 0; S.padA = tgt > S.padA ? Math.min(1, S.padA + dt / 0.15) : Math.max(0, S.padA - dt / 0.35);
+      var base = A.base.quickSlot; c.save(); c.translate(q.x, q.y); c.scale(LK, LK);
+      L9.forEach(function (o, i) { var x = o[0], y = o[1], s0 = sl[i];
+        if (i === 4) { c.globalAlpha = 1; c.beginPath(); c.arc(x + 16, y + 16, 13, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,.16)'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(255,255,255,.42)'; c.stroke(); return; }
+        if (!s0 && !show) return; var a = S.padA; if (a <= 0.01) return;
+        c.globalAlpha = a * 0.45; part(c, base, 7, 8, 32, 32, x, y);
+        if (s0 && HOLD[s0.id] && isHeld(sl, i)) { c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(x, y, 32, 32); }
+        var ic = drag && drag.arr === sl && drag.from === i && drag.on ? null : qIcon(s0); c.globalAlpha = a * 0.6;
+        if (ic) { c.drawImage(ic, x + Math.round((32 - ic.width) / 2), y + Math.round((32 - ic.height) / 2)); if (s0.t !== 'skill' && MW.ITEMS[s0.id] && MW.ITEMS[s0.id].type !== 'act') count(c, String(itemCount(s0.id)), x, y + 21); } });
+      c.restore(); }
+    // 右快捷欄三頁（使用者要求）：左右滑動換頁；每頁 8 格，me.quick＝目前這一頁
+    function pages() { var me = G.me; if (!me.qpages || me.qpages.length !== 3) { me.qpages = [me.quick || [], [null, null, null, null, null, null, null, null], [null, null, null, null, null, null, null, null]]; me.qpage = 0; }
+      me.qpage = Math.max(0, Math.min(2, me.qpage | 0)); if (me.quick) me.qpages[me.qpage] = me.quick; else me.quick = me.qpages[me.qpage]; }
+    function turnPage(d) { var me = G.me; pages(); me.qpage = (me.qpage + d + 3) % 3; me.quick = me.qpages[me.qpage]; UI.slotDirty = 1; G.snd('click'); G.save && G.save(); }
+    function pageDots(c, q) { var n = G.me.qpage | 0; for (var i = 0; i < 3; i++) { c.fillStyle = i === n ? 'rgba(255,255,255,.95)' : 'rgba(150,150,150,.8)'; c.fillRect(Math.round(q.x + q.w / 2 + (i - 1) * 11 - 3), Math.round(q.y + 3), 6, 6); } }
+    var rsw = {};   // 在右快捷欄上按下的手指：快速左右滑＝換頁
     // 等級、職業、名字（原著狀態列左段），放在左上角小地圖右邊
     function namePanel(c, me) { var x = S.nx, y = S.ny; part(c, A.base.backgrnd2, 0, 36, 209, 35, x, y);
       var lv = String(me.lv), lx = x + (me.lv < 10 ? 50 : me.lv < 100 ? 44 : 38); for (var i = 0; i < lv.length; i++) { var d = A.levelNo[lv[i]]; draw(c, d, lx, y + 11, d[3], d[4]); lx += 11; }
@@ -232,29 +252,32 @@
       if (r === 'emobt') { S.emo = S.emo ? 0 : 1; ls('mw_emo', S.emo); G.snd('click'); return; }
       if (r === 'emo') { G.setExpr(MW.AV.EXPR_KEYS[emoAt(p.x, p.y)]); return; }
       var lb = leftBox(); if (!UI.st.assign && p.x >= lb.x && p.x < lb.x + lb.w && p.y >= lb.y && p.y < lb.y + lb.h) { var c0 = padCell(p.x, p.y); pad[e.pointerId] = c0; if (c0 !== 4 && G.me.quickL[c0]) pressSlot(e.pointerId, { k: 'L', arr: G.me.quickL, i: c0 }); return; }   // 方向鍵（含格子之間、中心 5）
+      if (r === 'quickpanel' || (r === 'slot' && slotRef(p.x, p.y).k === 'R')) rsw[e.pointerId] = { x: e.clientX, y: e.clientY, t: Date.now() };
       if (r === 'slot') { var ref = slotRef(p.x, p.y); if (UI.st.assign) { ref.arr[ref.i] = UI.st.assign; UI.st.assign = null; UI.slotDirty = 1; G.snd('click'); if (UI.st.win === 'slots') UI.render(); return; }
         if (ref.k === 'L') { pad[e.pointerId] = ref.i; pressSlot(e.pointerId, ref); return; }   // 方向鍵：手指按著可以滑到別格，放開就回到中心
-        pressSlot(e.pointerId, ref); if (ref.arr[ref.i] && !HOLD[ref.arr[ref.i].id] && !drag) drag = { pid: e.pointerId, arr: ref.arr, from: ref.i, x: e.clientX, y: e.clientY, on: 0, sl: ref.arr[ref.i] }; return; }
+        pressSlot(e.pointerId, ref); if (ref.arr[ref.i] && !HOLD[ref.arr[ref.i].id] && !drag) drag = { pid: e.pointerId, arr: ref.arr, from: ref.i, x: e.clientX, y: e.clientY, on: 0, sl: ref.arr[ref.i], t0: Date.now() }; return; }
       if (r === 'edge') { drag = { edge: 1, y: p.y, h: S.chatH }; return; }
       if (r === 'log') { drag = { log: 1, y: p.y, s: S.scroll }; return; }
       if (r === 'cscroll') { var hs = sHit(p.x - S.ox, p.y); if (hs === 'thumb') { drag = { thumb: 1, y: p.y, s: S.scroll }; return; } scrollBy(hs); if (hs === -1 || hs === 1) { S.sHold = hs; var t0 = setTimeout(function rep() { if (S.sHold !== hs) return; scrollBy(hs); S.sTimer = setTimeout(rep, 80); }, 400); S.sTimer = t0; } G.snd('click'); return; }
       if (r === 'bar') { var b = hitBtn(bx, by); S.down = b; S.hover = b; if (!b && by >= 7 && by < 29 && bx < S.sw - 32) openInput(); } }, true);
     window.addEventListener('pointermove', function (e) {
+      var sw = rsw[e.pointerId]; if (sw) { var sdx = e.clientX - sw.x, sdy = e.clientY - sw.y; if (Math.abs(sdx) > 40 && Math.abs(sdx) > Math.abs(sdy) * 1.5) { delete rsw[e.pointerId];
+          if (Date.now() - sw.t < 450 && !(drag && drag.on)) { releaseSlot(e.pointerId); if (drag && drag.pid === e.pointerId) drag = null; turnPage(sdx < 0 ? 1 : -1); return; } } }
       if (pad[e.pointerId] != null) { var pq = toUI(e), ci = padCell(pq.x, pq.y); if (ci !== pad[e.pointerId]) { releaseSlot(e.pointerId); pad[e.pointerId] = ci; if (ci !== 4 && G.me.quickL[ci]) pressSlot(e.pointerId, { k: 'L', arr: G.me.quickL, i: ci }); } e.stopImmediatePropagation(); return; }
       var hh = holds[e.pointerId]; if (hh && HOLD[hh.sl.id]) { var rf = slotRef.apply(null, (function (q) { return [q.x, q.y]; })(toUI(e)));   // 手指在方向鍵之間滑動：換成滑到的那一格
         if (typeof rf === 'object' && rf.arr[rf.i] && HOLD[rf.arr[rf.i].id] && (rf.arr !== hh.arr || rf.i !== hh.i)) { releaseSlot(e.pointerId); pressSlot(e.pointerId, rf); } }
       if (drag && drag.edge) { var p = toUI(e); S.chatH = Math.max(26, Math.min(S.y - 40, drag.h + drag.y - p.y)); return; }
       if (drag && drag.thumb) { var p3 = toUI(e), sb3 = sbox(), m3 = maxScroll(); S.scroll = Math.max(0, Math.min(m3, Math.round(drag.s - (p3.y - drag.y) / Math.max(1, sb3.h - 51) * m3))); return; }
       if (drag && drag.log) { var p2 = toUI(e), n = Math.round((p2.y - drag.y) / LINE_H); S.scroll = Math.max(0, Math.min(G.chat.length - logBox().rows, drag.s + n)); return; }
-      if (drag && drag.from != null && e.pointerId === drag.pid) { if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 24 && !HOLD[drag.sl.id]) { drag.on = 1; releaseSlot(drag.pid); drag.g = ghost(qIcon(drag.sl)); }
+      if (drag && drag.from != null && e.pointerId === drag.pid) { if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 24 && !HOLD[drag.sl.id] && (drag.arr !== G.me.quick || Date.now() - drag.t0 >= 250 || Math.abs(e.clientY - drag.y) > Math.abs(e.clientX - drag.x))) {   /* 右快捷欄：快速左右滑是換頁，按住一下再拖才是搬圖示 */ drag.on = 1; releaseSlot(drag.pid); drag.g = ghost(qIcon(drag.sl)); }
         if (drag.g) { drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px'; } return; }
       if (e.target !== R.cv) { if (!S.down) S.hover = null; return; } var q = toUI(e), r = region(q), b = r === 'bar' ? hitBtn(q.x - S.ox, q.y - S.y) : null; S.hover = r === 'emobt' ? 'emo' : b; R.cv.style.cursor = curs(b || r === 'emobt' || r === 'emo' || r === 'slot' ? 1 : 0); }, true);
     window.addEventListener('pointerup', function (e) {
-      releaseSlot(e.pointerId); delete pad[e.pointerId]; S.sHold = 0; clearTimeout(S.sTimer);
+      releaseSlot(e.pointerId); delete pad[e.pointerId]; delete rsw[e.pointerId]; S.sHold = 0; clearTimeout(S.sTimer);
       if (drag && (drag.pid == null || drag.pid === e.pointerId)) { var d = drag; drag = null; if (d.edge) { ls('mw_chath', Math.round(S.chatH)); return; } if (d.log || d.thumb) return;
         if (d.from != null && d.on) { if (d.g) d.g.remove(); var p = toUI(e), to = slotRef(p.x, p.y); if (typeof to === 'object') { var t = to.arr[to.i]; to.arr[to.i] = d.arr[d.from]; d.arr[d.from] = t; } else if (to === -1) d.arr[d.from] = null; UI.slotDirty = 1; G.snd('click'); } return; }
       var b = S.down; S.down = null; if (!b) return; var q = toUI(e); if (hitBtn(q.x - S.ox, q.y - S.y) === b) { G.snd('click'); b.fn(); } if (e.pointerType !== 'mouse') S.hover = null; }, true);
-    window.addEventListener('pointercancel', function (e) { releaseSlot(e.pointerId); delete pad[e.pointerId]; if (drag && drag.g) drag.g.remove(); drag = null; S.down = null; }, true);
+    window.addEventListener('pointercancel', function (e) { releaseSlot(e.pointerId); delete pad[e.pointerId]; delete rsw[e.pointerId]; if (drag && drag.g) drag.g.remove(); drag = null; S.down = null; }, true);
     R.cv.addEventListener('wheel', function (e) { var p = toUI(e); if (S.chat !== 3 || region(p) !== 'log') return; e.preventDefault(); S.scroll = Math.max(0, Math.min(G.chat.length - logBox().rows, S.scroll + (e.deltaY < 0 ? 1 : -1))); }, { passive: false });
     function ghost(img) { var g = document.createElement('img'); g.className = 'qghost'; if (img) g.src = img.src; document.body.appendChild(g); return g; }
     // 從背包把消耗、裝飾道具拖到快捷欄（原著）
