@@ -5,7 +5,7 @@
 (function () {
   var MW = window.MW = window.MW || {};
   var APP = 'chen-maple-world-v1', MAX = 6;
-  var N = MW.NET = { room: null, roomNo: 1, peers: {}, me: null, joinTs: Date.now() + Math.random(), handlers: {}, ready: false, status: '連線中…', mode: 'p2p', acts: {} };
+  var N = MW.NET = { gone: {}, room: null, roomNo: 1, peers: {}, me: null, joinTs: Date.now() + Math.random(), handlers: {}, ready: false, status: '連線中…', mode: 'p2p', acts: {} };
   function rid() { return Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6); }
   // ---- 測試用：同一瀏覽器分頁互連（API 和 Trystero 相同）----
   function localJoin(roomId) {
@@ -53,12 +53,14 @@
     N.peers = {}; N.roomNo = no; var id = 'mw-' + String(no).padStart(4, '0');
     var r = N.mode === 'local' ? localJoin(id) : wrapTry(id); N.room = r; N.me = r.selfId; N.acts = {};
     ACTS.forEach(function (a) { var x = r.makeAction(a); N.acts[a] = x; x[1](function (d, from) {
-      if (a === 'hi') { var p = N.peers[from] || (N.peers[from] = { id: from }); p.joinTs = d.joinTs; p.name = d.name; p.seen = Date.now(); if (!d.re) N.send('hi', N.hello(true), from); N.checkFull(); }
+      if (N.room !== r) return; var lp = N.peers[from]; if (lp) { lp.last = Date.now(); if (a !== 'hi') lp.away = false; }
+      if (a === 'hi') { var p = N.peers[from] || (N.peers[from] = { id: from }); p.joinTs = d.joinTs; p.name = d.name; p.seen = Date.now(); p.away = !!d.away; if (d.away) return; if (!d.re) N.send('hi', N.hello(true), from); N.checkFull(); }
       var h = N.handlers[a]; if (h) try { h(d, from); } catch (e) { console.error('net ' + a, e); }
     }); });
-    r.onPeerJoin(function (pid) { N.peers[pid] = N.peers[pid] || { id: pid }; N.send('hi', N.hello(false), pid); N.handlers.join && N.handlers.join(pid); });
-    r.onPeerLeave(function (pid) { delete N.peers[pid]; N.handlers.leave && N.handlers.leave(pid); });
-    N.status = '房間 ' + String(no).padStart(4, '0'); N.ready = true; N.handlers.room && N.handlers.room(no);
+    r.onPeerJoin(function (pid) { if (N.room !== r) return; if (N.gone[pid]) { clearTimeout(N.gone[pid]); delete N.gone[pid]; } N.peers[pid] = N.peers[pid] || { id: pid }; N.peers[pid].last = Date.now(); N.send('hi', N.hello(false), pid); N.handlers.join && N.handlers.join(pid); });
+    r.onPeerLeave(function (pid) { if (N.room !== r) return; delete N.peers[pid]; clearTimeout(N.gone[pid]);   // 斷線 20 秒內重新連上就當作沒離開（隊伍不解散、組隊任務不被踢出）
+      N.gone[pid] = setTimeout(function () { delete N.gone[pid]; if (!N.peers[pid]) N.handlers.leave && N.handlers.leave(pid); }, 20000); });
+    N.status = '房間 ' + String(no).padStart(4, '0'); N.ready = true; N.joinedAt = Date.now(); if (N.quiet) N.quiet = false; else { N.alone = 0; N.handlers.room && N.handlers.room(no); }
     setTimeout(N.checkFull, 3500);
   }
   N.hello = function (re) { return { joinTs: N.joinTs, name: (MW.G && MW.G.me && MW.G.me.name) || '', re: !!re }; };
@@ -78,5 +80,14 @@
     N.status = '連線模組下載中…';
     return loadTrystero().then(function () { join(N.ch || 1); }).catch(function (e) { N.status = '離線（連線模組下載失敗）'; console.error(e); });
   };
+  // ---- 斷線自動重連：WebRTC 偶爾會「看得到房間、收不到對方」（手機切背景、網路切換、配對失敗），
+  //      商業遊戲靠伺服器心跳＋斷線重連；這裡改成：對方 12 秒沒任何資料、或房間只剩自己、或從背景切回來 → 悄悄重新進同一個房間重新配對 ----
+  N.rejoin = function () { if (!N.room || !N.ready) return; N.lastRe = Date.now(); N.quiet = true; join(N.roomNo); };
+  var hidAt = 0;
+  setInterval(function () { if (!N.room || !N.ready || document.hidden) return; var t = Date.now(), ks = Object.keys(N.peers);
+    if (ks.length) { N.alone = 0; N.aloneT = 0; if (ks.some(function (k) { return !N.peers[k].away && t - (N.peers[k].last || t) > 12000; }) && t - (N.lastRe || 0) > 20000) N.rejoin(); return; }
+    if (!N.aloneT) N.aloneT = t; var wait = [20000, 40000, 60000][Math.min(N.alone || 0, 2)]; if (t - N.aloneT > wait) { N.alone = (N.alone || 0) + 1; N.aloneT = 0; N.rejoin(); } }, 3000);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { hidAt = Date.now(); N.send('hi', { joinTs: N.joinTs, name: N.hello(true).name, re: true, away: 1 }); return; }   // 告訴別人「我切到背景」，別把我當斷線
+    if (hidAt && Date.now() - hidAt > 4000) setTimeout(N.rejoin, 300); hidAt = 0; });
   N.count = function () { return Object.keys(N.peers).length + 1; };
 })();

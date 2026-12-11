@@ -465,7 +465,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   var FX2 = MW.FX2 = { ok: false };
   FX2.ready = function () { return FX2.ok && !!(MW.MSFX && window.MW_FX); };
   function fx2Load() { if (FX2.ok || FX2.ld) return; FX2.ld = 1; var s = document.createElement('script'); s.src = 'mw-ms-fx2.js'; s.onload = function () { var F = window.MW_FX, X = window.MW_FX2; if (!F || !X) return; Object.keys(X.img).forEach(function (k) { F.img['x:' + k] = X.img[k]; });
-      FX2.seq = {}; Object.keys(X.fx).forEach(function (k) { FX2.seq[k] = X.fx[k].map(function (f) { var y = f.slice(); y[0] = 'x:' + y[0]; return y; }); }); FX2.ok = true; }; document.head.appendChild(s); }
+      FX2.seq = {}; Object.keys(X.fx).forEach(function (k) { FX2.seq[k] = X.fx[k].map(function (f) { var y = f.slice(); y[0] = 'x:' + y[0]; return y; }); }); FX2.ok = true; FX2.flush && FX2.flush(); }; s.onerror = function () { s.remove(); FX2.ld = 0; setTimeout(fx2Load, 3000); }; document.head.appendChild(s); }   // 下載失敗（手機網路不穩）就重試
   setTimeout(fx2Load, 2500);
   FX2.at = function (k, x, y, me2) { if (!FX2.ready() || !FX2.seq[k]) return false; MW.MSFX.list.push({ s: FX2.seq[k], t0: G.t, x: x, y: y, f: 1, follow: me2 ? 1 : 0, me: me2 ? 1 : 0 }); return true; };
   FX2.mine = function (k) { var P = G.pl; FX2.at(k, P.x, P.y, true); NET.send('fx2', { m: G.mapId, k: k, x: Math.round(P.x), y: Math.round(P.y) }); };
@@ -473,7 +473,9 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   // 升級、轉職：原本的光柱改成原著特效（轉職時職業會先變）
   var lastJ = null, fa0 = G.fxAdd;
   G.fxAdd = function (k, x, y) { if (k === 'levelup' && FX2.ready()) { var m = G.me, jk = m ? m.job + '/' + (m.j2 || '') : '', isMe = Math.abs(x - G.pl.x) < 2 && Math.abs(y - G.pl.y) < 2;
-      var kind = isMe && lastJ != null && jk !== lastJ ? 'jobUp' : 'levelUp'; if (isMe) lastJ = jk; if (FX2.at(kind, x, y, isMe)) return; } return fa0.apply(this, arguments); };
+      var kind = isMe && lastJ != null && jk !== lastJ ? 'jobUp' : 'levelUp'; if (isMe) lastJ = jk; if (FX2.at(kind, x, y, isMe)) return; }
+    if (k === 'levelup' && !FX2.ready()) { var me3 = Math.abs(x - G.pl.x) < 2 && Math.abs(y - G.pl.y) < 2; PEND.push([x, y, me3, G.t]); fx2Load(); } return fa0.apply(this, arguments); };   // 特效檔還沒下載好：等好了再補放
+  var PEND = []; FX2.flush = function () { var L = PEND; PEND = []; L.forEach(function (q) { if (G.t - q[3] < 10) FX2.at('levelUp', q[2] ? G.pl.x : q[0], q[2] ? G.pl.y : q[1], q[2]); }); };
   setInterval(function () { var m = G.me; if (m && lastJ == null) lastJ = m.job + '/' + (m.j2 || ''); }, 1000);
   // 任務完成：原著 QuestClear
   var an0 = G.announce; G.announce = function (t) { if (/^任務完成/.test(String(t)) && FX2.ready()) FX2.mine('questClear'); return an0.apply(this, arguments); };

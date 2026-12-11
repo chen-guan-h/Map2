@@ -23,10 +23,15 @@
         X.dialog(d.nm + ' 想加你為好友，要接受嗎？', null, function (ok) { if (ok) { add(d.nm); N.send('pt', { k: 'budok', nm: G.me.name }, from); G.sys('和 ' + d.nm + ' 成為好友了', 'exp'); } else N.send('pt', { k: 'budno', nm: G.me.name }, from); }); return; }
       if (d && d.k === 'budok') { add(d.nm); G.sys('和 ' + d.nm + ' 成為好友了', 'exp'); return; }
       if (d && d.k === 'budno') { G.sys(d.nm + ' 拒絕了好友邀請'); return; }
+      if (d && (d.k === 'invack' || d.k === 'busy') && invW[from]) { clearTimeout(invW[from]); delete invW[from]; if (d.k === 'invack') return; }
+      if (d && d.k === 'inv') N.send('pt', { k: 'invack' }, from);   // 回報「邀請收到了」
       if (d && d.k === 'inv' && !gopt('partyInvite')) { N.send('pt', { k: 'busy' }, from); return; }
       h0 && h0(d, from);
       // 原著：收到組隊邀請跳出確認框
       if (d && d.k === 'inv' && Q.invitation()) { var iv = Q.invitation(); X.dialog(iv.nm + ' 邀請你加入隊伍，要加入嗎？', null, function (ok) { Q.answer(ok); }); } });
+    // 邀請 6 秒沒有回音＝對方連線不通：提示並重新配對
+    var invW = {}, inv0 = Q.invite; Q.invite = function (pid) { inv0.apply(this, arguments); if (!pid || /^bot:/.test(pid)) return; clearTimeout(invW[pid]);
+      invW[pid] = setTimeout(function () { delete invW[pid]; G.sys('邀請沒有送達，對方的連線不穩，正在重新連線，請稍後再邀請一次。'); N.rejoin && N.rejoin(); }, 6000); };
     function add(nm) { if (buds().some(function (b) { return b.name === nm; })) return; buds().push({ name: nm, group: GRP }); G.save(); }
     // ---------- 視窗 ----------
     function mk() { var o = X.win('userlist', U5.bg, 312, 389); o.btns = []; o.bg = null; o.tab = MW.UL_TAB != null ? MW.UL_TAB : Q.party ? 1 : 0; MW.UL_TAB = null; o.sel = null; o.first = [0, 0];

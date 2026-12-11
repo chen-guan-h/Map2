@@ -180,7 +180,7 @@
   Ctx.prototype.job = function () { return jobCode(); };
   Ctx.prototype.meso = function (d) { var me = G().me; if (d) { me.meso = (me.meso || 0) + d; G().sys((d > 0 ? '得到' : '花費') + ' 楓幣 ' + Math.abs(d), 'exp'); G().save(); } return me.meso || 0; };
   Ctx.prototype.have = function (id, n) { return count(id) >= (n || 1); };
-  Ctx.prototype.gain = function (id, n) { return giveItem(id, n); };
+  Ctx.prototype.gain = function (id, n) { var r = giveItem(id, n); if (r && n > 0) (this.rw = this.rw || { it: [] }).it.push([id, n]); return r; };
   Ctx.prototype.warp = function (m, p) { close(); G().enterMap(String(m), p); };
   Ctx.prototype.qs = function (id) { return QD.state(id); };
   Ctx.prototype.qStart = function (id) { startQ(id, true); };
@@ -191,9 +191,10 @@
   Ctx.prototype.hp = function (v) { var me = G().me; if (v != null) me.hp = v; return me.hp; };
   Ctx.prototype.hpMax = function () { return G().hpMax(); };
   Ctx.prototype.gender = function () { return G().me.g === 'f' ? 1 : 0; };
-  Ctx.prototype.exp = function (x) { var me = G().me, e = Math.round(x * QD.expMul(me.lv)); G().gainExp(e / (G().rates ? G().rates.exp : 1), false); G().sys('經驗 +' + e, 'exp'); };
+  Ctx.prototype.exp = function (x) { (this.rw = this.rw || { it: [] }).x = (this.rw.x || 0) + x; var me = G().me, e = Math.round(x * QD.expMul(me.lv)); G().gainExp(e / (G().rates ? G().rates.exp : 1), false); G().sys('經驗 +' + e, 'exp'); };
   Ctx.prototype.forceStart = function (id) { st()[id] = { s: 1, k: {} }; G().save(); };
-  Ctx.prototype.forceEnd = function (id) { var D = QD.q[id], S = st()[id] || (st()[id] = { s: 1, k: {} }); S.s = 2; S.t = Date.now(); G().announce('任務完成「' + D.n + '」'); G().snd && G().snd('questClear'); G().save(); };
+  Ctx.prototype.forceEnd = function (id) { var D = QD.q[id], S = st()[id] || (st()[id] = { s: 1, k: {} }), rw = this.rw || { it: [] }; this.rw = null; partyPeers().forEach(function (p) { qsend({ k: 'fins', q: id, rw: rw }, p); });   // 腳本任務也全隊一起完成、一起領獎勵
+    S.s = 2; S.t = Date.now(); G().announce('任務完成「' + D.n + '」'); G().snd && G().snd('questClear'); G().save(); };
   Ctx.prototype.info = function (k) { tuto(k); };
   Ctx.prototype.cnt = function (id) { return count(id); };
   // 原著伺服器自訂的進度旗標（例：二轉 100003～100011），不會出現在任務視窗
@@ -244,6 +245,10 @@
   function onQ2(d, from) { var g = G(); if (!g || !g.me) return;
     if (d.k === 'cnt') { var c = {}; (d.ids || []).forEach(function (i) { c[i] = count(i); }); qsend({ k: 'cr', c: c }, from); return; }
     if (d.k === 'cr') { PC[from] = d.c || {}; return; }
+    if (d.k === 'fins' && QD.q[d.q]) { var rw = d.rw || {}, nm2 = ((g.others || {})[from] || {}).n || '隊友', L2 = []; g.sys(nm2 + ' 交了任務「' + QD.q[d.q].n + '」，全隊一起完成', 'exp');
+      if (rw.x) { var e2 = Math.round(rw.x * QD.expMul(g.me.lv)); g.gainExp(e2 / (g.rates ? g.rates.exp : 1), false); L2.push('經驗 ' + e2); }
+      (rw.it || []).forEach(function (x) { if (giveItem(x[0], x[1])) L2.push(itemName(x[0]) + (x[1] > 1 ? ' ×' + x[1] : '')); });
+      var S2 = st()[d.q] || (st()[d.q] = { s: 1, k: {} }); S2.s = 2; S2.t = Date.now(); g.announce('任務完成「' + QD.q[d.q].n + '」' + (L2.length ? '：' + L2.join('、') : '')); g.save(); QD.dirty = 1; MW.UI && MW.UI.render && MW.UI.render(); return; }
     if (d.k === 'fin' && QD.q[d.q]) { var D = QD.q[d.q]; Object.keys(d.take || {}).forEach(function (i) { var k = itemKey(i); if (k) takeItem(k, d.take[i]); });
       var nm = ((g.others || {})[from] || {}).n || '隊友'; g.sys(nm + ' 交了任務「' + D.n + '」，全隊一起完成', 'exp'); endQ(d.q, false, true); MW.UI && MW.UI.render && MW.UI.render(); } }
   // ---------- 任務流程（原著 Say：0＝接任務、1＝交任務；yes／no／stop／lost／ask） ----------

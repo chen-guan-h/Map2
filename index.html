@@ -10,6 +10,8 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#1c2436;color:#fff;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;touch-action:none;-webkit-text-size-adjust:100%}
 canvas#cv{position:fixed;inset:0;display:block}
+/* iOS 長按：不要跳出選取文字、放大鏡、拷貝選單、灰色點擊框（Android 本來就沒有） */
+*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
 #title{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow-y:auto;touch-action:pan-y;background:linear-gradient(#6fc3ff,#c9ecff 60%,#8fd67a 60.5%,#5aa84a);z-index:5}
 .box{width:min(92vw,400px);background:linear-gradient(#41527a,#28324a);border:2px solid #b8c8e6;border-radius:12px;padding:14px 16px;box-shadow:0 8px 30px #0008;text-align:center}
 h1{margin:0 0 2px;font-size:34px;letter-spacing:4px;color:#ffe27a;text-shadow:0 3px 0 #a0522d,0 0 12px #fff6}
@@ -29,6 +31,10 @@ input{width:100%;box-sizing:border-box;padding:9px;font-size:16px;border-radius:
 .err{color:#ff9a9a;font-size:13px;min-height:18px}
 textarea{width:100%;box-sizing:border-box;height:70px;font-size:12px}
 </style>
+<script>(function () { function ed(t) { return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
+  document.addEventListener('selectstart', function (e) { if (!ed(e.target)) e.preventDefault(); });
+  ['gesturestart', 'gesturechange'].forEach(function (k) { document.addEventListener(k, function (e) { e.preventDefault(); }); });   // iOS 雙指縮放
+  document.addEventListener('dblclick', function (e) { if (!ed(e.target)) e.preventDefault(); }, { passive: false }); })();</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -41,7 +47,7 @@ textarea{width:100%;box-sizing:border-box;height:70px;font-size:12px}
 <script src="mw-ms.js?v=28"></script>
 <script src="mw-ms-csidx.js?v=60"></script>
 <script src="mw-doll.js?v=61"></script>
-<script src="mw-net.js?v=58"></script>
+<script src="mw-net.js?v=74"></script>
 <script src="mw-game.js?v=63"></script>
 <script src="mw-ms-fx3.js?v=54"></script>
 <script src="mw-ms-mobt.js?v=55"></script>
@@ -57,7 +63,7 @@ textarea{width:100%;box-sizing:border-box;height:70px;font-size:12px}
 <script src="mw-quest.js?v=70"></script>
 <script src="mw-bot.js?v=67"></script>
 <script src="mw-eq.js?v=58"></script>
-<script src="mw-job2.js?v=67"></script>
+<script src="mw-job2.js?v=74"></script>
 <script src="mw-eq2.js?v=33"></script>
 <script src="mw-items2.js?v=57"></script>
 <script src="mw-portal.js?v=35"></script>
@@ -74,9 +80,9 @@ textarea{width:100%;box-sizing:border-box;height:70px;font-size:12px}
 <script src="mw-ms-qalarm.js?v=68"></script>
 <script src="mw-v83qalarm.js?v=69"></script>
 <script src="mw-v83keys.js?v=50"></script>
-<script src="mw-v83ul.js?v=56"></script>
+<script src="mw-v83ul.js?v=74"></script>
 <script src="mw-v83fx.js?v=52"></script>
-<script src="mw-quest2.js?v=70"></script>
+<script src="mw-quest2.js?v=74"></script>
 <script src="mw-q-maple.js?v=67"></script>
 <script src="mw-npcscr-maple.js?v=67"></script>
 <script src="mw-q-vic1.js?v=67"></script>
