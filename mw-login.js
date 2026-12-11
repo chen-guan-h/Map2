@@ -43,10 +43,26 @@
   function bindSave(k) { MW.G.save = function () { if (!MW.G.me) return; try { localStorage.setItem(k, JSON.stringify(MW.G.me)); MW.G.savedAt = Date.now(); } catch (e) { MW.G.saveErr = 1; } keepResume(); }; }   // 存到這個帳號的這個角色
   document.addEventListener('visibilitychange', function () { if (document.hidden && MW.LOGIN.key && MW.G.me) MW.G.save(); });
   window.addEventListener('pagehide', function () { if (MW.LOGIN.key && MW.G.me) MW.G.save(); });
+  // ---------- 進遊戲前的下載畫面（原著 Login.img/Notice/Loading）：特效、地圖、怪物、技能、音樂下載好才進遊戲 ----------
+  //   最多等 30 秒，超過就先進遊戲，剩下的在背景繼續下載
+  function LoadBox(done, cancel) { var A = window.MW_LOADING, P = MW.PRELOAD, t0 = performance.now(), max = 0, zeroAt = 0, ended = false, x = Math.round((W - 282) / 2), y = Math.round((H - 144) / 2);
+    var d = { t: 0, buttons: [] }; if (cancel) d.buttons.push(Btn(A && A.cancel, x + 109, y + 113, function () { if (ended) return; ended = true; cancel(); }));
+    d.enter = function () { }; d.esc = function () { if (d.buttons[0]) d.buttons[0].fn(); };
+    d.tick = function () { if (ended) return 1; var left = P && P.left ? P.left() : 0, now = performance.now(); max = Math.max(max, left); if (left) zeroAt = 0; else if (!zeroAt) zeroAt = now;
+      if ((zeroAt && now - zeroAt > 300 && now - t0 > 600) || now - t0 > 30000) { ended = true; setTimeout(done, 0); } return max ? (max - left) / max : 1; };
+    d.draw = function (c) { var p = d.tick(); if (!A) return; draw(c, A.bg, x, y); var b = A.bar[Math.max(0, Math.min(A.bar.length - 1, Math.round(p * (A.bar.length - 1))))]; if (b) draw(c, b, x + 131, y + 98); d.buttons.forEach(function (bt) { bt.draw(c); }); };
+    return d; }
+  function loadScreen(done) {   // 30 分鐘內重開：沒有登入畫面，用黑底顯示
+    if (!window.MW_LOADING || !MW.PRELOAD) { done(); return; }
+    var root = document.createElement('div'); root.style.cssText = 'position:fixed;inset:0;background:#000;z-index:50'; var cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;image-rendering:pixelated'; root.appendChild(cv); document.body.appendChild(root);
+    function fit() { var vw = window.innerWidth, vh = window.innerHeight, K = Math.min(vw / W, vh / H); cv.style.left = Math.round((vw - W * K) / 2) + 'px'; cv.style.top = Math.round((vh - H * K) / 2) + 'px'; cv.style.width = W * K + 'px'; cv.style.height = H * K + 'px'; }
+    fit(); window.addEventListener('resize', fit); var c = cv.getContext('2d'), fin = false;
+    var d = LoadBox(function () { fin = true; window.removeEventListener('resize', fit); root.remove(); done(); });
+    (function loop() { if (fin) return; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); d.draw(c); requestAnimationFrame(loop); })(); }
   function resume(opt) { var r = null; try { r = JSON.parse(localStorage.getItem(RES) || 'null'); } catch (e) { } if (!r || !r.k || Date.now() - (r.t || 0) > RES_MS) return false;
     var me = charLoad(r.k); if (!me) return false; MW.LOGIN.key = r.k; MW.LOGIN.acc = r.acc; MW.NET.ch = r.ch || 1; bindSave(r.k);
     var s = document.createElement('script'); s.src = 'mw-ms-snd.js?v=30'; document.head.appendChild(s); var tt = document.getElementById('title'); if (tt) tt.style.display = 'none';
-    if (MW.PRELOAD) { MW.PRELOAD.common(); MW.PRELOAD.forChar(me); } opt.start(me); return true; }
+    if (MW.PRELOAD) { MW.PRELOAD.common(); MW.PRELOAD.forChar(me); } loadScreen(function () { opt.start(me); }); return true; }
   function run(opt) {
     if (resume(opt)) return;
     L = window.MW_LOGIN; var MS = MW.MSMAP;
@@ -236,8 +252,10 @@
       nameBoard(); }
     // ==================== 進遊戲 ====================
     function enter(k, me) { MW.LOGIN.key = k; MW.LOGIN.acc = S.acc; MW.NET.ch = S.ch + 1;
-      bindSave(k); keepResume();
-      stopped = true; window.removeEventListener('resize', fit); root.remove(); opt.start(me); }
+      if (MW.PRELOAD) { MW.PRELOAD.common(); MW.PRELOAD.forChar(me); }
+      if (S.loading) return; var d = S.loading = LoadBox(function () { S.dlg.splice(S.dlg.indexOf(d), 1); S.loading = null;
+        bindSave(k); keepResume(); stopped = true; window.removeEventListener('resize', fit); root.remove(); opt.start(me); },
+        function () { S.dlg.splice(S.dlg.indexOf(d), 1); S.loading = null; MW.LOGIN.key = null; }); S.dlg.push(d); }
     // ---------- 輸入 ----------
     function pos(e) { return { x: (e.clientX - OX) / K, y: (e.clientY - OY) / K }; }
     function top() { return S.dlg[S.dlg.length - 1] || S.scr; }

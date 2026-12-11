@@ -234,10 +234,16 @@
     var layer = document.createElement('div'); layer.id = 'cslayer'; layer.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9000;touch-action:none;display:none;background:transparent';
     document.body.appendChild(layer);
     function ev(e) { return S.open && S.ready && e.target === layer; }
-    window.addEventListener('pointerdown', function (e) { if (!ev(e)) return; e.stopImmediatePropagation(); e.preventDefault(); var p = toCS(e); move(p.x, p.y); down(p.x, p.y); }, true);
-    window.addEventListener('pointerup', function (e) { if (!ev(e)) return; e.stopImmediatePropagation(); var p = toCS(e); upAt(p.x, p.y); }, true);
-    window.addEventListener('pointermove', function (e) { if (!ev(e)) return; e.stopImmediatePropagation(); var p = toCS(e); move(p.x, p.y); }, true);
-    window.addEventListener('wheel', function (e) { if (!S.open || !S.ready) return; e.stopImmediatePropagation(); var p = { x: S.mx, y: S.my }; if (grid(LOCK, p.x, p.y) >= 0 || (p.x < 250 && p.y > 330 && p.y < 420)) S.cfirst = Math.max(0, Math.min(Math.max(0, Math.ceil(locker().length / LOCK.cols) - LOCK.rows), S.cfirst + (e.deltaY > 0 ? 1 : -1))); else if (p.x < 250 && p.y >= 420) S.ifirst = Math.max(0, Math.min(24 - INV.rows, S.ifirst + (e.deltaY > 0 ? 1 : -1))); else if (p.x > LX && p.x < LX + 412) { var n = pages(); if (n) S.page = Math.max(0, Math.min(n - 1, S.page + (e.deltaY > 0 ? 1 : -1))); } }, { capture: true, passive: true });
+    var SW = null;   // 手機：手指上下滑動＝捲動（同滾輪）
+    window.addEventListener('pointerdown', function (e) { if (!ev(e)) return; e.stopImmediatePropagation(); e.preventDefault(); var p = toCS(e); SW = e.pointerType !== 'mouse' && !S.dlg ? { x: p.x, y: p.y, ly: p.y, acc: 0, on: false } : null; move(p.x, p.y); down(p.x, p.y); }, true);
+    window.addEventListener('pointerup', function (e) { if (!ev(e)) return; e.stopImmediatePropagation(); var p = toCS(e), sw = SW; SW = null; if (sw && sw.on) { S.press = null; return; } upAt(p.x, p.y); }, true);
+    window.addEventListener('pointermove', function (e) { if (!ev(e)) return; e.stopImmediatePropagation(); var p = toCS(e);
+      if (SW) { if (!SW.on && Math.abs(p.y - SW.y) > 8 && Math.abs(p.y - SW.y) > Math.abs(p.x - SW.x)) { SW.on = true; S.press = null; lastClick.k = null; }
+        if (SW.on) { SW.acc += p.y - SW.ly; SW.ly = p.y; var pg = SW.x > LX && SW.x < LX + 412; if (pg && SW.n) return;   /* 商品清單是一頁一頁的：滑一次換一頁 */
+          while (SW.acc <= -30) { SW.acc += 30; wheelAt(SW.x, SW.y, 1); SW.n = 1; if (pg) break; } while (SW.acc >= 30) { SW.acc -= 30; wheelAt(SW.x, SW.y, -1); SW.n = 1; if (pg) break; } return; } }
+      move(p.x, p.y); }, true);
+    window.addEventListener('wheel', function (e) { if (!S.open || !S.ready) return; e.stopImmediatePropagation(); wheelAt(S.mx, S.my, e.deltaY > 0 ? 1 : -1); }, { capture: true, passive: true });
+    function wheelAt(x, y, d) { var p = { x: x, y: y }, e = { deltaY: d }; if (grid(LOCK, p.x, p.y) >= 0 || (p.x < 250 && p.y > 330 && p.y < 420)) S.cfirst = Math.max(0, Math.min(Math.max(0, Math.ceil(locker().length / LOCK.cols) - LOCK.rows), S.cfirst + (e.deltaY > 0 ? 1 : -1))); else if (p.x < 250 && p.y >= 420) S.ifirst = Math.max(0, Math.min(24 - INV.rows, S.ifirst + (e.deltaY > 0 ? 1 : -1))); else if (p.x > LX && p.x < LX + 412) { var n = pages(); if (n) S.page = Math.max(0, Math.min(n - 1, S.page + (e.deltaY > 0 ? 1 : -1))); } }
     function keyEv(down) { return function (e) { if (!S.open) return; e.stopImmediatePropagation(); var k = e.key; if (k === 'ArrowLeft') KEY.l = down; else if (k === 'ArrowRight') KEY.r = down; else if (down && k === 'Escape') { if (S.dlg) S.dlg.done(false); else confirmBox('確定要離開購物商城嗎？', function (ok) { if (ok) closeCS(); }); } else if (down && k === 'Enter' && S.dlg) { var b = S.dlg.btns[0]; if (b) b.fn(); } }; }
     window.addEventListener('keydown', keyEv(true), true); window.addEventListener('keyup', keyEv(false), true);
     MW.V83CS = { open: MW.CS_OPEN, close: closeCS, st: S, data: function () { return D; }, groups: function () { return GROUPS; }, buy: buy, takeOut: takeOut, putIn: putIn, gain: gainNx, rules: rules };

@@ -32,6 +32,8 @@
   function next() { if (busy || !Q.length) return; busy = true; var f = Q.shift(), ended = false; function done() { if (ended) return; ended = true; busy = false; setTimeout(next, 30); }
     try { f(done); } catch (e) { done(); } setTimeout(done, 60000); }
   var P = MW.PRELOAD = { want: want, task: task, reg: REG };
+  // 還有幾個檔沒下載完（排隊中＋正在下載＋其他模組正在下載的）：進遊戲前的下載畫面用
+  P.left = function () { var n = Q.length + (busy ? 1 : 0); Object.keys(REG).forEach(function (k) { if (!REG[k].st) n++; }); return n; };
   // ---------- 2. 登入畫面：共用資料（版本號要跟各模組自己下載時一樣） ----------
   P.common = function () {
     ['mw-ms-snd2.js?v=30', 'mw-ms-fx2.js', 'mw-ms-iconraw.js?v=55', 'mw-ms-aft.js?v=53', 'mw-tuto.js?v=31'].forEach(want);

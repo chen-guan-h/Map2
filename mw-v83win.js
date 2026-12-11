@@ -438,9 +438,14 @@
       var g = o.grab && o.grab(lx, ly); WM.press = { win: o, lx: lx, ly: ly, x: p.x, y: p.y, grab: g, t: Date.now() }; if (g) WM.carry = g; }, true);
     window.addEventListener('pointermove', function (e) { var p = toUI(e); WM.mouse = p; if (e.pointerType === 'mouse') WM.touch = false;
       if (WM.drag) { WM.drag.o.x = Math.round(p.x - WM.drag.dx); WM.drag.o.y = Math.round(p.y - WM.drag.dy); return; }
+      // 手機：有捲軸的視窗用手指上下滑動來捲（快速滑＝捲動；按住 0.25 秒再拖＝拖道具、技能）
+      var pr0 = WM.press; if (pr0 && pr0.win && pr0.win.wheel && WM.touch && !pr0.sc && !(WM.carry && WM.carry.moved)) { var ddx = p.x - pr0.x, ddy = p.y - pr0.y;
+        if (Math.abs(ddy) > 7 && Math.abs(ddy) > Math.abs(ddx) && (!WM.carry || Date.now() - pr0.t < 250)) { pr0.sc = { y: p.y, acc: ddy, mx: pr0.x }; WM.carry = null; WM.tapTip = null; WM.last = null; } }
+      if (pr0 && pr0.sc) { var sc = pr0.sc, stp = pr0.win.swipeStep || 30; sc.acc += p.y - sc.y; sc.y = p.y; WM.mouse = { x: sc.mx, y: p.y };
+        while (sc.acc <= -stp) { sc.acc += stp; pr0.win.wheel(1); } while (sc.acc >= stp) { sc.acc -= stp; pr0.win.wheel(-1); } return; }
       if (WM.carry && WM.press && !WM.carry.moved && Math.hypot(p.x - WM.press.x, p.y - WM.press.y) > 6) { WM.carry.moved = 1; WM.tapTip = null; G.snd('click'); }
       if (e.target === R.cv) { var o = top(p.x, p.y), b = o && hitBtn(o, p.x - o.x, p.y - o.y); WM.hoverBtn = b || (WM.dlg && dlgHit(p) ? hitBtn(WM.dlg, p.x - WM.dlg.x, p.y - WM.dlg.y) : null); } }, true);
-    window.addEventListener('pointerup', function (e) { var p = toUI(e), pr = WM.press; WM.press = null;
+    window.addEventListener('pointerup', function (e) { var p = toUI(e), pr = WM.press; WM.press = null; if (pr && pr.sc) { WM.carry = null; return; }
       if (WM.drag) { var d = WM.drag; WM.drag = null; POS[d.o.name] = [d.o.x, d.o.y]; ls('mw_v83pos', JSON.stringify(POS)); return; }
       if (pr && pr.btn) { var o0 = pr.dlg ? WM.dlg : pr.win; if (o0 && hitBtn(o0, p.x - o0.x, p.y - o0.y) === pr.btn) { G.snd('click'); pr.btn.fn(); } return; }
       var c = WM.carry; WM.carry = null;
@@ -448,9 +453,9 @@
         if (o) { if (o.drop) o.drop(p.x - o.x, p.y - o.y, c); return; }
         var q = MW.V83BAR.slotRef(p.x, p.y); if (typeof q === 'object') { if (c.kind === 'skill') q.arr[q.i] = { t: 'skill', id: c.id }; else if (c.kind === 'item' && (c.tab === 'use' || c.tab === 'setup') && !MW.ITEMS[c.id].scroll) q.arr[q.i] = { t: 'item', id: c.id }; else if (c.kind === 'bind' && MW.V83KEYS) q.arr[q.i] = MW.V83KEYS.toQuick(c.b); UI.slotDirty = 1; G.snd('click'); return; }
         if (q === -1 && c.kind === 'item' && !(p.y >= BS.y && p.x >= BS.ox && p.x < BS.ox + 756)) dropItem(c); return; }
-      if (pr && pr.win) { var now = Date.now(), key = pr.win.name + ':' + Math.floor(pr.lx / 8) + ':' + Math.floor(pr.ly / 8), L = WM.last;
-        if (L && L.key === key && now - L.t < 400) { WM.last = null; WM.tapTip = null; if (pr.win.dbl) pr.win.dbl(pr.lx, pr.ly); return; }
-        WM.last = { key: key, t: now };
+      if (pr && pr.win) { var now = Date.now(), key = pr.win.name, L = WM.last;   // 點兩下：同一個視窗、兩下相距 16 像素內（手指第二下會有一點偏差）
+        if (L && L.key === key && now - L.t < (WM.touch ? 500 : 400) && Math.abs(L.lx - pr.lx) <= 16 && Math.abs(L.ly - pr.ly) <= 16) { WM.last = null; WM.tapTip = null; if (pr.win.dbl) pr.win.dbl(pr.lx, pr.ly); return; }
+        WM.last = { key: key, t: now, lx: pr.lx, ly: pr.ly };
         if (WM.touch && pr.win.tip) { var t = pr.win.tip(pr.lx, pr.ly); WM.tapTip = t ? t : null; if (t) WM.tapTip.win = pr.win; WM.tipAt = { x: pr.x, y: pr.y }; } } }, true);
     R.cv.addEventListener('wheel', function (e) { var p = toUI(e), o = top(p.x, p.y); if (!o || !o.wheel) return; e.preventDefault(); e.stopImmediatePropagation(); o.wheel(e.deltaY > 0 ? 1 : -1); }, { passive: false, capture: true });
   }

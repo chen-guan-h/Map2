@@ -180,7 +180,19 @@
         var inY = function (y) { return y > top + 1 && y < bot - 1; };
         var hit = P.seg ? Math.abs(bot - P.y) <= 3 && top < P.y - 3 : (inY(P.y) || inY(oy)) && (!w[3] || Math.sign(ox - wx) === w[3]);
         if (hit && P.seg && P.seg.x0 < wx - 2 && P.seg.x1 > wx + 2) hit = false;
-        if (hit) { P.x = wx - Math.sign(P.x - ox); P.vx = 0; break; } } }; }, 50);
+        if (hit) { P.x = wx - Math.sign(P.x - ox); P.vx = 0; break; } } }; G._wh = 1; }, 50);
+  // 原著：落地是用「這一格移動的路線」和踏板線段求交點；斜坡被切成小台階後，斜著落下可能從台階的縫穿過去 → 用原著的踏板線再檢查一次
+  var hook4 = setInterval(function () { var G = MW.G; if (!G || !G._wh) return; clearInterval(hook4); var u1 = G.update, LN = null, LD = null;
+    function lines(D) { if (LD === D) return LN; LD = D; LN = D.fh.filter(function (f) { return f[0] !== f[2]; }).map(function (f) { return f[0] < f[2] ? f : [f[2], f[3], f[0], f[1]]; }); return LN; }
+    function yl(g, x) { x = Math.max(g[0], Math.min(g[2], x)); return g[1] + (g[3] - g[1]) * (x - g[0]) / (g[2] - g[0]); }
+    G.update = function (dt) { var P = G.pl, ox = P && P.x, oy = P && P.y, ws = P && P.seg, r = u1.apply(this, arguments); var M = G.map, D = M && M.ms && MS.data[M.ms];
+      if (G.noLand || !D || !P || P.seg || P.rope || P.dead || P.vy < 0 || P.y <= oy) return r;
+      var best = null, by = 1e9, di = P.dropIgnore; lines(D).forEach(function (g) { var tl = ws ? 0 : 0.5; if (P.x < g[0] - tl || P.x > g[2] + tl) return;   /* 剛從地面走出邊緣：不能再踩回原本那條 */ var yn = yl(g, P.x);
+        if (oy > yl(g, ox) + 0.5 || P.y < yn - 0.01 || yn >= by) return;
+        if (di && di.x0 >= g[0] - 1 && di.x1 <= g[2] + 1 && Math.abs(yl(g, (di.x0 + di.x1) / 2) - di.y) <= 2.5) return;   // 正在往下跳穿過的那層
+        best = g; by = yn; });
+      if (!best) return r; var sg = null, sd = 1e9; G.segs.forEach(function (s) { if (s === di) return; var dx = P.x < s.x0 ? s.x0 - P.x : P.x > s.x1 ? P.x - s.x1 : 0, d = dx * 4 + Math.abs(s.y - by); if (dx <= 2 && Math.abs(s.y - by) <= 3 && d < sd) { sd = d; sg = s; } });
+      if (sg) { P.seg = sg; P.y = sg.y; P.vy = 0; if (P.x < sg.x0) P.x = sg.x0; else if (P.x > sg.x1) P.x = sg.x1; } return r; }; }, 50);
   // ---------- 畫 ----------
   function frame(s, t) { var tot = 0, i; for (i = 0; i < s.length; i++) tot += s[i][3]; if (s.length < 2) return [s[0], 0]; var ms = (t * 1000) % tot; for (i = 0; i < s.length; i++) { if (ms < s[i][3]) return [s[i], ms / s[i][3]]; ms -= s[i][3]; } return [s[0], 0]; }
   function drawS(c, D, s, t, x, y, flip) { var fp = frame(s, t), f = fp[0]; if (!f) return; var im = img(D, f[0]); if (!im.complete) return;
