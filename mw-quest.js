@@ -151,7 +151,8 @@
   //   第 1 關：隊員各自找克羅特拿問題，收集和答案一樣數量的通行券換通行證，隊長交出「隊伍人數 − 1」張通行證
   //   第 2～4 關：繩子 4 選 3、平台 5 選 3、木桶 6 選 3，隊長找克羅特確認；第 5 關：10 隻頭目各掉 1 張通行證，隊長交 10 張；之後每個人找克羅特領 1 樣獎勵、進獎勵關
   //   原著 3～4 人、21～30 級；照使用者要求：4 人以上（電腦隊員也算人數）、21 級以上不設上限；通行證以隊伍合計計算（使用者的任務道具規則）
-  //   原著的倒數計時器圖檔不在附件的 wz 裡，沒有做 ----------
+  //   第 2～4 關照原著只有隊長能找克羅特確認；電腦隊員依序換站位組合（隊長確認答錯就換下一組）
+  //   原著倒數計時器（Map.wz Obj/etc.img timer）：畫在畫面上方中間（mw-v83bar.js），第 5 關過關後停止 ----------
   var PQ_MIN = 4, PQ_LV = 21, PQ_TIME = 30 * 60, PQ_EXP = [100, 200, 400, 800, 1500], EXIT = '103000890', KERN = '103000000';
   // 原著第 1 關問題（克羅特）
   var QS = [['問題來了。請收集和#b劍士一轉所需的最低等級#k一樣數量的通行券。', 10], ['問題來了。請收集和#b劍士一轉所需的最低力量#k一樣數量的通行券。', 35],
@@ -194,7 +195,7 @@
   // ---------- 原著效果：過關（quest/party/clear＋Party1/Clear）、答錯（quest/party/wrong_kor＋Party1/Failed）；圖與音效在 mw-ms-kpq.js（進組隊任務才下載） ----------
   var FX = null, IMC = {};
   function kpqAssets(cb) { if (window.MW_KPQ) { if (cb) cb(); return; } var s = document.getElementById('kpqfx');
-    if (!s) { s = document.createElement('script'); s.id = 'kpqfx'; s.src = 'mw-ms-kpq.js?v=80'; document.head.appendChild(s); } if (cb) s.addEventListener('load', function () { cb(); }); }
+    if (!s) { s = document.createElement('script'); s.id = 'kpqfx'; s.src = 'mw-ms-kpq.js?v=81'; document.head.appendChild(s); } if (cb) s.addEventListener('load', function () { cb(); }); }
   function im(u) { var i = IMC[u]; if (!i) { i = IMC[u] = new Image(); i.src = u; } return i; }
   function showFx(k) { kpqAssets(function () { var K = window.MW_KPQ; if (!K) return; (K.fx[k] || []).forEach(function (f) { im(f[0]); }); FX = { k: k, t0: performance.now() };
     if (MW.SND && MW.SND.play) MW.SND.play(K.snd[k === 'clear' ? 'clear' : 'failed'], 0.7); }); }
@@ -203,7 +204,7 @@
     var I = im(f[0]); if (!I.complete || !I.naturalWidth) return; c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); c.imageSmoothingEnabled = false; c.drawImage(I, Math.round(R.vw / 2 - f[1]), Math.round(R.vh / 2 - f[2])); c.restore(); }
   // ---------- 過關、答錯 ----------
   function stageExp(s) { var e = PQ_EXP[s - 1] * Q.EXP_K; if (e) G().gainExp(e / (G().rates ? G().rates.exp : 1), false); }
-  function onClr(s) { if (!pq) return; (pq.clr = pq.clr || {})[s] = 1; if (s === 5) pq.done = 1; stageExp(s);
+  function onClr(s) { if (!pq) return; (pq.clr = pq.clr || {})[s] = 1; pq.tries = 0; if (s === 5) pq.done = 1; stageExp(s);
     var ms = String(103000799 + s); if (MW.MSMAP && MW.MSMAP.env) MW.MSMAP.env[ms + '/gate'] = G().t;   // 原著 environmentChange("gate", 2)：門打開
     if (stageOf() === s) showFx('clear');
     if (s < 5 && MW.MSMAP) MW.MSMAP.load(String(103000800 + s)); G().save(); }
@@ -217,9 +218,8 @@
     Object.keys(G().others).forEach(function (k) { var o = G().others[k]; if (o.m === mid) chk(o.x, o.y, o.a === 'climb', o.a !== 'climb' && o.a !== 'jump'); });
     var co = pq.combo[s], ok = on.every(function (v, i) { return v === (co.indexOf(i) >= 0 ? 1 : 0); });
     if (ok) { clearStage(s); return true; }
-    pq.tries = (pq.tries || 0) + 1; wrong(s); return false; }
-  // 電腦隊員代替隊長問克羅特（使用者要求電腦隊員能自己過第 2～4 關；mw-bot.js）
-  Q.pqCheck = function () { var s = stageOf(); if (isLdr() && pq && RECTS[s] && !cleared(s)) check(); };
+    if (!MW.BOT || !MW.BOT.settled || MW.BOT.settled()) pq.tries = (pq.tries || 0) + 1;   // 電腦隊員站好了才換下一組站位
+    wrong(s); return false; }
   // ---------- 通行證：隊伍合計（自己＋隊員；電腦隊員拿到就直接交給隊長） ----------
   var CR = {};
   function humansBut() { return Q.party ? Q.party.mem.map(function (m) { return m[0]; }).filter(function (p) { return p !== meId() && !/^bot:/.test(p); }) : []; }
@@ -250,7 +250,8 @@
     else if (d.k === 'end') pqEnd();
   }
   // 時間到（原著 30 分鐘；第 5 關過關後計時停止）、離開組隊任務地圖
-  setInterval(function () { var g = G(); if (!g || !g.me || !pq) return;
+  function clk() { if (MW.V83BAR) MW.V83BAR.clockEnd = pq && !pq.done ? pq.t0 + PQ_TIME * 1000 : null; }
+  setInterval(function () { var g = G(); clk(); if (!g || !g.me || !pq) return;
     if (/^pq/.test(g.mapId)) pq.in = 1; else if (pq.in) { leaveEvent(); return; }
     if (!pq.done && (Date.now() - pq.t0) / 1000 > PQ_TIME) { if (isLdr()) pqSend({ k: 'end' }); pqEnd(); } }, 1000);
   // ---------- 原著 NPC 對話（翻成中文） ----------

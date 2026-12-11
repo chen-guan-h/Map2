@@ -205,6 +205,8 @@
     else if (E.t === 'portal') { b.x = E.dx; b.y = E.dy; b.seg = g.segAt(E.dx, E.dy, 3); b.vx = b.vy = 0; b.edge = null; }   // 原著：站在傳送點上按上，移到同地圖另一個傳送點
     return I; }
   // 這條路走不通（卡住太久）：暫時不走這條，重新找路
+  // 第 2～4 關：要站位的電腦隊員都站好了嗎（隊長確認答錯時，站好了才換下一組，避免還沒走到就跳過組合）
+  B.settled = function () { var g = G(); return bots().filter(function (b) { return b.mode === 'auto' && !b.dead && !b.ctrl; }).every(function (b) { return !b.spotting || !!b.onSpot; }); };
   B._nav = { route: function (b, t) { return route(b, t, 0.016); }, think: function (b) { return think(b, 0.016); }, map: function () { return navMap(); }, plan: function (b, f, x, t) { return plan(b, f, x, t); } };
   function giveUpEdge(b) { var g = G(), e = b.edge; if (e) { (b.bad = b.bad || {})[e.t + e.sx + ':' + e.lx] = g.t + 20; } b.edge = null; b.replan = 0; }
   // 走到目標（同一個平台）：同一層用走的；在繩子上就爬
@@ -280,8 +282,8 @@
       var occ = A.map(function (a, i) { return hum.some(function (h) { return inRect(h, a); }) ? i : -1; }).filter(function (i) { return i >= 0; });
       var free = A.map(function (a, i) { return i; }).filter(function (i) { return occ.indexOf(i) < 0; }), need = Math.max(0, 3 - occ.length);   // 真人站了幾個位置，電腦就少站幾個（讓位給玩家）
       var autos = bots().filter(function (x) { return x.mode === 'auto' && !x.dead; }), k = autos.indexOf(b), C = combos(free, need), co = C[(pq.tries || 0) % Math.max(1, C.length)] || [];
-      if (k >= 0 && k < need) { var t = spotTarget(co[k]); return t ? (goTo(b, t, dt) || {}) : {}; }
-      var sp = g.map.spawnAt || [100, 100]; return goTo(b, { x: sp[0] + 60 + k * 30, y: sp[1], tol: 20 }, dt) || {};   // 多出來的電腦隊員站到入口旁，不要擋到密碼區
+      if (k >= 0 && k < need) { var t = spotTarget(co[k]); if (!t) return {}; var mv = goTo(b, t, dt); b.spotting = 1; b.onSpot = mv ? 0 : g.t; return mv || {}; }
+      b.spotting = 0; var sp = g.map.spawnAt || [100, 100]; return goTo(b, { x: sp[0] + 60 + k * 30, y: sp[1], tol: 20 }, dt) || {};   // 多出來的電腦隊員站到入口旁，不要擋到密碼區
     }
     var hI = hunt(b, dt); if (hI) return hI;
     // 沒有怪：在附近走走
@@ -304,11 +306,6 @@
       o.lk = o.lk || MW.AV.fix(MW.AV.withEquip(b.look, { weapon: { id: JOB[b.job].wp } }), b.g); o.md = b.mode; o.ct = b.ctrl; o.cp = b.cp; o.ps = b.pass; o.ow = me();
       if (b.act) { o.act = b.act; o.actT = g.t - 0.5 + b.actT; }
     });
-    // 第 2～4 關：3 個位置都有人（電腦或玩家）站好 1.5 秒，電腦隊員就代替隊長去問嚮導；答錯就換下一組（玩家只要輔助，站上去電腦就讓位）
-    var pq = Q().pq(); if (pq && /^pq[234]$/.test(g.mapId) && Q().pqCheck && B.list.some(function (b) { return b.mode === 'auto' && !b.dead && !b.ctrl; })) {
-      var A2 = Q().areaOf(+g.mapId.slice(2)), P2 = g.pl, pos = [{ x: P2.x, y: P2.y, a: P2.rope ? 'climb' : P2.seg ? 'stand' : 'jump' }].concat(Object.keys(g.others).map(function (k3) { return g.others[k3]; }).filter(function (o) { return o.m === g.mapId; }));
-      var on = A2.map(function (a, i) { return pos.some(function (h) { return inRect(h, a); }) ? i : -1; }).filter(function (i) { return i >= 0; }), key = on.join(',');
-      if (on.length >= 3) { if (key !== B.ckKey) { B.ckKey = key; B.ckT = g.t; } else if (g.t - B.ckT > 1.5 && g.t - (B.lastCk || 0) > 3) { B.lastCk = g.t; B.ckKey = null; Q().pqCheck(); } } else B.ckKey = null; }
     if (B.list.length && g.t - lastBs > 0.12) { lastBs = g.t; NET().send('pt', { k: 'bs', L: B.list.map(function (b) { var o = g.others[b.id]; return [b.id, o.m, Math.round(o.x), Math.round(o.y), o.f, o.a, o.n, o.g, o.j, o.l, o.hp, o.hm, o.w, o.c, o.rp, o.e, o.md, o.ct, o.cp, o.ps, b.act ? 1 : 0]; }), lk: g.t - (B.lkT || 0) > 2 ? B.list.map(function (b) { return [b.id, g.others[b.id].lk]; }) : null }); if (g.t - (B.lkT || 0) > 2) B.lkT = g.t; }
   };
   // ---------- 收到的訊息（掛在組隊訊息 pt 上，不用改連線模組） ----------
