@@ -86,7 +86,7 @@
       .then(function () { return Promise.all(Object.keys(window.MWA.mobs).map(function (a) { return window.MWA.mobs[a]._p; })); }); }
   MS.load = function (id) {
     if (MS.data[id] && MS.data[id]._ok) return Promise.resolve();
-    if (!loading[id]) loading[id] = (MS.data[id] ? Promise.resolve() : script('mw-map-' + id + '.js?v=' + (/^10300080[0-5]$|^103000890$/.test(id) ? 80 : 29))).then(function () { var D = MS.data[id]; if (!D) { delete loading[id]; return; }
+    if (!loading[id]) loading[id] = (MS.data[id] ? Promise.resolve() : script('mw-map-' + id + '.js?v=' + (/^10300080[0-5]$|^103000890$/.test(id) ? 80 : id === '101000300' ? 83 : 29))).then(function () { var D = MS.data[id]; if (!D) { delete loading[id]; return; }
       return assets(D).then(function () { Object.keys(MW.MAPS).forEach(function (k) { if (MW.MAPS[k].ms === id) build(k, D); }); D._ok = 1;
         return Promise.all(Object.keys(D.img).map(function (k) { var i = img(D, k); return i.decode ? i.decode().catch(function () { }) : null; })); }); });
     return loading[id];
