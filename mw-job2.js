@@ -138,11 +138,11 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   def('2301004', 'cleric', '天使祝福', { t: 'buff', party: 1, acc: F('2301004', 'acc'), eva: F('2301004', 'eva'), pdd: F('2301004', 'pdd'), mdd: F('2301004', 'mdd'), anim: 'cast', d: '提升範圍內隊員的命中、迴避、防禦' });
   // 弓箭手
   mastery('3100000', 'hunter', '精準之弓', W_BOW); fa('3100001', 'hunter', '終極之弓', W_BOW); booster('3101002', 'hunter', '快速之箭', W_BOW);
-  def('3101004', 'hunter', '無形箭', { t: 'buff', w: W_BOW, anim: 'cast', d: '一段時間內射箭不消耗箭矢' });
+  def('3101004', 'hunter', '無形箭', { t: 'buff', w: W_BOW, anim: 'cast', d: '一段時間內射箭不消耗箭矢（本遊戲沒有箭矢消耗，只有特效）' });
   def('3101005', 'hunter', '爆裂箭', { t: 'attack', w: W_BOW, dmg: F('3101005', 'x'), hits: 1, mobs: 1, range: 380, anim: 'shoot', fx: 'arrow', splash: '3101005', stun: { prop: F('3101005', 'prop'), time: F('3101005', 'time') }, d: '射出會爆炸的箭，波及周圍最多 6 名敵人，有機率使其昏迷' });
   def('3101003', 'hunter', '強弓', { t: 'attack', w: W_BOW, dmg: F('3101003', 'damage'), hits: 1, mobsT: F('3101003', 'mobCount'), mobs: 6, rangeT: F('3101003', 'range'), range: 150, anim: 'shoot', fx: 'arrow', kb: F('3101003', 'prop'), d: '近距離用弓攻擊並擊退敵人' });
   mastery('3200000', 'xbowman', '精準之弩', W_XB); fa('3200001', 'xbowman', '終極之弩', W_XB); booster('3201002', 'xbowman', '快速之弩', W_XB);
-  def('3201004', 'xbowman', '無形箭', { t: 'buff', w: W_XB, anim: 'cast', d: '一段時間內射箭不消耗箭矢' });
+  def('3201004', 'xbowman', '無形箭', { t: 'buff', w: W_XB, anim: 'cast', d: '一段時間內射箭不消耗箭矢（本遊戲沒有箭矢消耗，只有特效）' });
   def('3201005', 'xbowman', '穿透箭', { t: 'attack', w: W_XB, dmg: F('3201005', 'damage'), hits: 1, mobs: 6, range: 420, pierce: 1, anim: 'shoot', fx: 'arrow', d: '射出貫穿一整排敵人的箭（最多 6 名）' });
   def('3201003', 'xbowman', '強弩', { t: 'attack', w: W_XB, dmg: F('3201003', 'damage'), hits: 1, mobsT: F('3201003', 'mobCount'), mobs: 6, rangeT: F('3201003', 'range'), range: 150, anim: 'shoot', fx: 'arrow', kb: F('3201003', 'prop'), d: '近距離用弩攻擊並擊退敵人' });
   // 盜賊
@@ -179,8 +179,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   var PIR1 = { 5000000: 'p_bullet', 5001001: 'p_flash', 5001002: 'p_kick', 5001003: 'p_double', 5001005: 'p_dash' };
   function bunOf(sid) { return BUN[Math.floor(+sid / 10000)]; }
   function keyOf(sid) { return PIR1[sid] || ('k' + sid); }
-  function skLoad(b, cb) { if (!b || BUNL[b]) { if (cb) cb(); return; } BUNL[b] = 1; var s = document.createElement('script'); s.src = 'mw-ms-sk-' + b + '.js'; s.onload = function () { if (cb) cb(); }; s.onerror = function () { BUNL[b] = 0; if (cb) cb(); }; document.head.appendChild(s); }
-  MW.J2.bun = function (jobId) { return BUN[jobId]; };   // 背景預先下載用（mw-preload.js）
+  function skLoad(b) { if (!b || BUNL[b]) return; BUNL[b] = 1; var s = document.createElement('script'); s.src = 'mw-ms-sk-' + b + '.js'; s.onerror = function () { BUNL[b] = 0; }; document.head.appendChild(s); }
   MW.J2.load = skLoad;
   window.MW_SK_ADD = function (o) {
     var F2 = window.MW_FX, U = window.MW_UI_ART, pre = o.b + ':';
@@ -237,19 +236,6 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   function mobsIn(cx, cy, box, face) { var lt = box[0], rb = box[1]; return Object.keys(G.mobs).map(function (k) { return G.mobs[k]; }).filter(function (m) {
     if (m.dead) return false; var dx = (m.x - cx) * (face || 1), my = m.y - m.h * 0.5; return dx >= lt[0] - 20 && dx <= rb[0] + 20 && my >= cy + lt[1] - 40 && my <= cy + rb[1] + 40; }); }
   function box(sid, l) { var lt = V(sid, 'lt', l), rb = V(sid, 'rb', l); return [lt || [-250, -150], rb || [250, 150]]; }
-  // 原著技能動作（Skill.wz 各技能的 action；沒寫 action 的：攻擊技能用武器的普通攻擊動作、魔法用 swingO1／swingO3、增益用 alert2）
-  //   身體素材還沒有的動作（alert2、darksight、straight、somersault、doublefire）先用原本的動作，素材補上後自動改用原著
-  var WPOSE = { sword: 1, axe: 1, blunt: 1, dagger: 1, sword2: 5, axe2: 5, blunt2: 5, spear: 2, polearm: 2 };
-  var APOSE = { 1: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], 2: ['swingT2', 'swingP1', 'swingP2', 'stabT1', 'stabT2'], 5: ['swingT1', 'swingT2', 'swingT3', 'stabO1', 'stabO2'] };
-  function weapPose() { var w = wt(); if (w === 'wand' || w === 'staff') return ['swingO2']; return APOSE[WPOSE[w]] || null; }
-  var OACT = { 1000: weapPose, 1001: ['alert2'], 1002: ['alert2'], 1001003: ['alert2'], 1001004: weapPose, 1001005: weapPose, 2001002: ['alert2'], 2001003: ['alert2'],
-    2001004: ['swingO1', 'swingO3'], 2001005: ['swingO1', 'swingO3'], 3001003: ['alert2'], 3001004: ['shoot1'], 3001005: ['shoot1'], 4001002: ['alert2'], 4001003: ['darksight'],
-    4001334: ['stabO1', 'stabO2'], 4001344: ['swingO1', 'swingO2', 'swingO3'], 5001001: ['straight'], 5001002: ['somersault'], 5001003: ['doublefire'] };
-  function hasAct(a) { return !!(S && S.base && S.base.specs && S.base.specs[a]); }
-  function origAct(o) { var L = OACT[o]; if (typeof L === 'function') L = L(); if (!L) return null; L = L.filter(hasAct); return L.length ? L[Math.floor(Math.random() * L.length)] : null; }
-  MW.J2.origAct = origAct;
-  Object.keys(MW.SKILLS).forEach(function (k) { var S0 = MW.SKILLS[k]; if (!S0 || !OACT[S0.o] || S0.sid) return; var base = S0.anim;
-    try { Object.defineProperty(S0, 'anim', { configurable: true, get: function () { var a = origAct(S0.o); return a ? 'raw:' + a : base; }, set: function (v) { base = v; } }); } catch (e) { } });
   // 一般攻擊、技能攻擊：選原著動作、速度、技能附加效果
   var atk0 = G.attack;
   G.attack = function (skill) {
@@ -278,8 +264,6 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
     return ok;
   };
   // 攻擊命中時（自己這邊算完傷害）：附加狀態、吸血、偷竊、波及
-  // 攻擊打中的時間照原著往後延（mw-game.js procAtk）：延後執行時要還原這次攻擊的技能資料
-  if (G.ctxs) G.ctxs.push({ get: function () { return CUR; }, set: function (v) { CUR = v; } });
   var hit0 = G.hitMobs;
   G.hitMobs = function (list, from) {
     if (CUR && from === (NET.me || 'me')) {
@@ -292,7 +276,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
         if (S2.holy && MW.J2.undead[m.type]) h[1] = h[1].map(function (v) { return v * 2; });
         if (Object.keys(st).length) h[2] = st;
         // 生命吸收：吸收傷害的 x%（最多自己最大 HP 的一半、不超過怪物剩餘 HP）
-        if (S2.drain) { var tot = 0; h[1].forEach(function (v) { tot += Math.abs(v); }); var hp = Math.min(Math.round(tot * S2.drain(l) / 100), Math.round(G.hpMax() / 2), Math.max(0, m.hp)); if (hp > 0) { G.me.hp = Math.min(G.hpMax(), G.me.hp + hp); G.dmgText(G.pl.x, G.pl.y - 80, hp, 'heal', 0.2); } }
+        if (S2.drain) { var tot = 0; h[1].forEach(function (v) { tot += Math.abs(v); }); var hp = Math.min(Math.round(tot * S2.drain(l) / 100), Math.round(G.hpMax() / 2), Math.max(0, m.hp)); if (hp > 0) { G.me.hp = Math.min(G.hpMax(), G.me.hp + hp); G.dmgText(G.pl.x, G.pl.y - 80, hp, 'other', 0.2); } }
         // 偷竊：每隻怪只能偷一次
         if (S2.steal && !m.stolen && rnd(S2.steal(l))) { m.stolen = 1; stealFrom(m); }
         // MP 吸收（法師被動）
@@ -303,7 +287,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
       if (S2.splash && C.tgt[0]) { var t0 = C.tgt[0], bx = box(S2.splash, l), more = mobsIn(t0.x, t0.y - t0.h * 0.5, bx, 1).filter(function (m) { return C.tgt.indexOf(m) < 0; }).slice(0, Math.max(0, (S2.mobsT ? S2.mobsT(l) : 6) - 1));
         var r = G.atkRange(S2), pct = S2.dmg(l);
         more.forEach(function (m) { var D = MW.MOBS[m.type], v = Math.max(1, Math.round((r[0] + Math.random() * (r[1] - r[0])) * pct / 100 - D.def * 0.6)); var st = {}; if (S2.stun && rnd(S2.stun.prop(l))) st.stn = S2.stun.time(l);
-          list.push([m.id, [v]].concat(Object.keys(st).length ? [st] : [])); G.dmgText(m.x, m.y - m.h - 6, v, 'me', 0.05); G.fxAdd('hit', m.x, m.y - m.h * 0.5, G.pl.face, 0.05); }); }   // 原著：爆裂箭波及的怪晚 50ms
+          list.push([m.id, [v]].concat(Object.keys(st).length ? [st] : [])); G.dmgText(m.x, m.y - m.h - 6, v, 'me', 0.35); G.fxAdd('hit', m.x, m.y - m.h * 0.5, G.pl.face, 0.35); }); }
     }
     // 負責判定的人：套用狀態
     if (G.auth) list.forEach(function (h) { var m = G.mobs[h[0]]; if (m && h[2]) applySt(m, h[2]); });
@@ -328,22 +312,12 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
     CUR = { k: key, S: S2, l: l, tgt: [] }; try { if (out.length) G.hitMobs(out, NET.me || 'me'); } finally { CUR = null; }
     return true;
   }
-  // 終極攻擊（原著 Skill.wz 各技能的 finalAttack）：只有列出的技能會接；用列出的武器種類時、照機率 prop 發動，
-  //   在出手後「到動作結束的 1/3」時追加一次攻擊（照原著出手時間與飛行時間打中，傷害 damage%、1 隻）；一般攻擊不會接
-  var FAL = { 1001004: { 1100002: [30, 40], 1100003: [31, 41], 1200002: [30, 40], 1200003: [32, 42], 1300002: [43], 1300003: [44] },
-    1001005: { 1100002: [30, 40], 1100003: [31, 41], 1200002: [30, 40], 1200003: [32, 42], 1300002: [43], 1300003: [44] },
-    3001004: { 3100001: [45], 3200001: [46] }, 3001005: { 3100001: [45], 3200001: [46] }, 3201005: { 3200001: [46] }, 3101005: { 3100001: [45] } };
   function finalAttack(S2) {
-    var L = S2 && FAL[S2.o || S2.sid]; if (!L) return; var me = G.me, w = me.eq.weapon, wid = w && w.id, m = /(\d{7})$/.exec(wid || ''), wcat = m ? Math.floor(+m[1] / 10000) % 100 : -1;
-    for (var fid in L) { var k = 'k' + fid, F2 = SK[k], l = lvOf(k); if (!F2 || !l || L[fid].indexOf(wcat) < 0) continue;
-      if (Math.floor(Math.random() * 101) > F2.prop(l)) return;
-      var P = G.pl, sf = P.act ? (P.actDur || 0.8) / 0.8 : 1, B = window.MW_MS && window.MW_MS.base, act = MW.DOLL.actName(P.act ? P.act.anim : 'slash'), fr = (B && B.specs[act]) || [], tot = 0;
-      fr.forEach(function (d) { tot += d; }); var hd = G.atkLaunch(P.act ? P.act.anim : 'slash', sf), at = hd + (tot / 1000 * sf - hd) / 3;
-      G.later(G.t + at, function () { if (P.dead || !G.me.eq.weapon || G.me.eq.weapon.id !== wid) return;
-        var ranged = wcat === 45 || wcat === 46, J = G.job(), o0 = { anim: F2.anim, fx: F2.fx, range: F2.range, hits: F2.hits, mobs: F2.mobs, dmg: F2.dmg, from: F2.from };
-        F2.anim = ranged ? 'shoot' : 'slash'; F2.fx = ranged ? 'arrow' : 'slash'; F2.range = ranged ? 300 : J.range; F2.hits = 1; F2.mobs = 1; F2.dmg = F2.fdmg; F2.from = ranged ? 65 : 0;   // 原著：弓弩的終極攻擊從前方 65 射出
-        try { G.attack(k); } finally { Object.keys(o0).forEach(function (x) { F2[x] = o0[x]; }); } });
-      return; }
+    var w = wt(); Object.keys(SK).forEach(function (k) { var F2 = SK[k], l = lvOf(k); if (!l || !F2.fa || !mine(k) || !F2.w()) return; if (!rnd(F2.prop(l))) return;
+      var P = G.pl, range = /^(bow|xbow)$/.test(w) ? 380 : 100;
+      var t = Object.keys(G.mobs).map(function (x) { return G.mobs[x]; }).filter(function (m) { var dx = (m.x - P.x) * P.face; return !m.dead && dx > -20 && dx < range && Math.abs(m.y - P.y) < 90; }).sort(function (a, b) { return Math.abs(a.x - P.x) - Math.abs(b.x - P.x); })[0];
+      if (!t) return; var r = G.atkRange(null), D = MW.MOBS[t.type], v = Math.max(1, Math.round((r[0] + Math.random() * (r[1] - r[0])) * F2.fdmg(l) / 100 - D.def * 0.6));
+      setTimeout(function () { if (t.dead || !G.mobs[t.id]) return; G.dmgText(t.x, t.y - t.h - 6, v, 'me', 0); G.fxAdd('hit', t.x, t.y - t.h * 0.5, P.face, 0); G.hitMobs([[t.id, [v]]], NET.me || 'me'); }, 420); });
   }
   function mpEat(m) { Object.keys(SK).forEach(function (k) { var E = SK[k], l = lvOf(k); if (!l || !E.mpEat || !mine(k) || !rnd(E.prop(l))) return; var mm = MW.J2.mobmp[m.type] || 0; if (!mm) return;
     var v = Math.round(mm * E.x(l) / 100); if (v > 0) { G.me.mp = Math.min(G.mpMax(), G.me.mp + v); G.sys('魔力吸收 MP +' + v); } }); }
@@ -353,7 +327,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   var lseq = 0;
   function localDrop(x, y, it) { var id = 'L' + (++lseq) + Date.now().toString(36); G.drops[id] = { id: id, x: x, y: y, owner: NET.me || 'me', t0: G.t, item: it, pop: 0, local: 1 }; }
   MW.J2.localDrop = localDrop;
-  var pk0 = G.pickDrop; G.pickDrop = function (d) { if (d && d.local) { if (G.pickCd > G.t || !G.canPick(d)) return; G.pickCd = G.t + 0.12; G.dropGone(d, NET.me || 'me'); delete G.drops[d.id]; G.gotDrop(d); return; } return pk0.apply(this, arguments); };
+  var pk0 = G.pickDrop; G.pickDrop = function (d) { if (d && d.local) { if (G.pickCd > G.t || !G.canPick(d)) return; G.pickCd = G.t + 0.12; delete G.drops[d.id]; G.gotDrop(d); return; } return pk0.apply(this, arguments); };
   // 技能使用（增益、範圍、瞬移、治癒……）
   var use0 = G.useSkill;
   G.useSkill = function (id) {
@@ -372,7 +346,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
     if (S2.t === 'buff') { addBuff(id, l); if (S2.party) partyBuff(id, l, S2.sid); }
     else if (S2.t === 'area') areaSkill(id, S2, l);
     else if (S2.t === 'heal') heal(id, S2, l);
-    else if (S2.t === 'mprec') { var cost = Math.round(G.hpMax() * S2.x(l) / 100); if (m.hp <= cost) { m.mp += mp; G.sys('HP 不足'); return; } m.hp -= cost; var gain = Math.round(cost * S2.y(l) / 100); m.mp = Math.min(G.mpMax(), m.mp + gain); G.dmgText(P.x, P.y - 80, gain, 'heal', 0); }
+    else if (S2.t === 'mprec') { var cost = Math.round(G.hpMax() * S2.x(l) / 100); if (m.hp <= cost) { m.mp += mp; G.sys('HP 不足'); return; } m.hp -= cost; var gain = Math.round(cost * S2.y(l) / 100); m.mp = Math.min(G.mpMax(), m.mp + gain); G.dmgText(P.x, P.y - 80, gain, 'other', 0); }
     if (S2.cd) m.cds[id] = Date.now() + S2.cd(l) * 1000;
     var j0 = S2.job; S2.job = m.job;   // 讓原本的特效、音效流程照常（G.useSkill 外層的原著特效掛鉤）
     try { P.act = { anim: S2.anim || 'cast', root: 1 }; P.actT = 0.6; P.actDur = 0.6; P.at = 0; G.fxAdd('buff', P.x, P.y, 1, 0); G.snd('buff'); NET.send('fx', { m: G.mapId, k: 'buff', a: 'cast', x: P.x, y: P.y, f: P.face }); } finally { S2.job = j0; }
@@ -387,7 +361,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
     if (G.auth) L.forEach(function (h) { applySt(G.mobs[h[0]], h[2]); }); else NET.send('j2s', { m: G.mapId, L: L });
     G.sys('「' + S2.n + '」影響了 ' + L.length + ' 隻怪物'); }
   function heal(id, S2, l) { var m = G.me, P = G.pl, mag = G.total('matk') + G.total('int'), amt = Math.max(1, Math.round((G.total('int') * 1.2 + G.total('luk')) * mag / 1000 * S2.hpP(l) / 100 * 1.5));
-    m.hp = Math.min(G.hpMax(), m.hp + amt); G.dmgText(P.x, P.y - 80, amt, 'heal', 0);
+    m.hp = Math.min(G.hpMax(), m.hp + amt); G.dmgText(P.x, P.y - 80, amt, 'other', 0);
     var Q = MW.QUEST, p = Q && Q.party, bx = box(S2.box, l);
     if (p) p.mem.forEach(function (x) { if (x[0] === (NET.me || 'me')) return; var o = G.others[x[0]]; if (!o || o.m !== G.mapId || Math.abs(o.x - P.x) > bx[1][0] || Math.abs(o.y - P.y) > 200) return; NET.send('j2h', { hp: amt, n: m.name }, x[0]); });
     // 不死系怪物受到傷害
@@ -416,7 +390,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   // 連線：隊伍增益、治癒、範圍技能的狀態（給負責判定的人）、別人的技能特效素材
   var nh = setInterval(function () { if (!NET.handlers || !NET.handlers.fx || !NET.on) return; clearInterval(nh);
     NET.on('j2b', function (d) { var S2 = MW.SKILLS[d.id]; if (!S2 || !G.me) return; skLoad(bunOf(S2.sid)); addBuff(d.id, d.l); G.sys(d.n + ' 對你使用「' + S2.n + '」'); G.fxAdd('buff', G.pl.x, G.pl.y, 1, 0); });
-    NET.on('j2h', function (d) { if (!G.me || G.pl.dead) return; G.me.hp = Math.min(G.hpMax(), G.me.hp + d.hp); G.dmgText(G.pl.x, G.pl.y - 80, d.hp, 'heal', 0); });
+    NET.on('j2h', function (d) { if (!G.me || G.pl.dead) return; G.me.hp = Math.min(G.hpMax(), G.me.hp + d.hp); G.dmgText(G.pl.x, G.pl.y - 80, d.hp, 'other', 0); });
     NET.on('j2s', function (d) { if (!G.auth || d.m !== G.mapId) return; (d.L || []).forEach(function (h) { var m = G.mobs[h[0]]; if (m) applySt(m, h[2]); }); });
     var fx0 = NET.handlers.fx; NET.on('fx', function (d) { if (d && d.s && /^k\d/.test(d.s)) { var S2 = MW.SKILLS[d.s]; if (S2) skLoad(bunOf(S2.sid)); } return fx0.apply(this, arguments); });
     var sd0 = NET.send; NET.send = function (name, d) { if (name === 'st' && d && G.me) d.j2 = G.me.j2 || null; return sd0.apply(this, arguments); };
@@ -465,7 +439,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   var FX2 = MW.FX2 = { ok: false };
   FX2.ready = function () { return FX2.ok && !!(MW.MSFX && window.MW_FX); };
   function fx2Load() { if (FX2.ok || FX2.ld) return; FX2.ld = 1; var s = document.createElement('script'); s.src = 'mw-ms-fx2.js'; s.onload = function () { var F = window.MW_FX, X = window.MW_FX2; if (!F || !X) return; Object.keys(X.img).forEach(function (k) { F.img['x:' + k] = X.img[k]; });
-      FX2.seq = {}; Object.keys(X.fx).forEach(function (k) { FX2.seq[k] = X.fx[k].map(function (f) { var y = f.slice(); y[0] = 'x:' + y[0]; return y; }); }); FX2.ok = true; FX2.flush && FX2.flush(); }; s.onerror = function () { s.remove(); FX2.ld = 0; setTimeout(fx2Load, 3000); }; document.head.appendChild(s); }   // 下載失敗（手機網路不穩）就重試
+      FX2.seq = {}; Object.keys(X.fx).forEach(function (k) { FX2.seq[k] = X.fx[k].map(function (f) { var y = f.slice(); y[0] = 'x:' + y[0]; return y; }); }); FX2.ok = true; }; document.head.appendChild(s); }
   setTimeout(fx2Load, 2500);
   FX2.at = function (k, x, y, me2) { if (!FX2.ready() || !FX2.seq[k]) return false; MW.MSFX.list.push({ s: FX2.seq[k], t0: G.t, x: x, y: y, f: 1, follow: me2 ? 1 : 0, me: me2 ? 1 : 0 }); return true; };
   FX2.mine = function (k) { var P = G.pl; FX2.at(k, P.x, P.y, true); NET.send('fx2', { m: G.mapId, k: k, x: Math.round(P.x), y: Math.round(P.y) }); };
@@ -473,9 +447,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   // 升級、轉職：原本的光柱改成原著特效（轉職時職業會先變）
   var lastJ = null, fa0 = G.fxAdd;
   G.fxAdd = function (k, x, y) { if (k === 'levelup' && FX2.ready()) { var m = G.me, jk = m ? m.job + '/' + (m.j2 || '') : '', isMe = Math.abs(x - G.pl.x) < 2 && Math.abs(y - G.pl.y) < 2;
-      var kind = isMe && lastJ != null && jk !== lastJ ? 'jobUp' : 'levelUp'; if (isMe) lastJ = jk; if (FX2.at(kind, x, y, isMe)) return; }
-    if (k === 'levelup' && !FX2.ready()) { var me3 = Math.abs(x - G.pl.x) < 2 && Math.abs(y - G.pl.y) < 2; PEND.push([x, y, me3, G.t]); fx2Load(); } return fa0.apply(this, arguments); };   // 特效檔還沒下載好：等好了再補放
-  var PEND = []; FX2.flush = function () { var L = PEND; PEND = []; L.forEach(function (q) { if (G.t - q[3] < 10) FX2.at('levelUp', q[2] ? G.pl.x : q[0], q[2] ? G.pl.y : q[1], q[2]); }); };
+      var kind = isMe && lastJ != null && jk !== lastJ ? 'jobUp' : 'levelUp'; if (isMe) lastJ = jk; if (FX2.at(kind, x, y, isMe)) return; } return fa0.apply(this, arguments); };
   setInterval(function () { var m = G.me; if (m && lastJ == null) lastJ = m.job + '/' + (m.j2 || ''); }, 1000);
   // 任務完成：原著 QuestClear
   var an0 = G.announce; G.announce = function (t) { if (/^任務完成/.test(String(t)) && FX2.ready()) FX2.mine('questClear'); return an0.apply(this, arguments); };

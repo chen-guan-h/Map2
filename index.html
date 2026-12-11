@@ -10,8 +10,6 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#1c2436;color:#fff;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;touch-action:none;-webkit-text-size-adjust:100%}
 canvas#cv{position:fixed;inset:0;display:block}
-/* iOS 長按：不要跳出選取文字、放大鏡、拷貝選單、灰色點擊框（Android 本來就沒有） */
-*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
 #title{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow-y:auto;touch-action:pan-y;background:linear-gradient(#6fc3ff,#c9ecff 60%,#8fd67a 60.5%,#5aa84a);z-index:5}
 .box{width:min(92vw,400px);background:linear-gradient(#41527a,#28324a);border:2px solid #b8c8e6;border-radius:12px;padding:14px 16px;box-shadow:0 8px 30px #0008;text-align:center}
 h1{margin:0 0 2px;font-size:34px;letter-spacing:4px;color:#ffe27a;text-shadow:0 3px 0 #a0522d,0 0 12px #fff6}
@@ -31,77 +29,39 @@ input{width:100%;box-sizing:border-box;padding:9px;font-size:16px;border-radius:
 .err{color:#ff9a9a;font-size:13px;min-height:18px}
 textarea{width:100%;box-sizing:border-box;height:70px;font-size:12px}
 </style>
-<script>(function () { function ed(t) { return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
-  document.addEventListener('selectstart', function (e) { if (!ed(e.target)) e.preventDefault(); });
-  ['gesturestart', 'gesturechange'].forEach(function (k) { document.addEventListener(k, function (e) { e.preventDefault(); }); });   // iOS 雙指縮放
-  document.addEventListener('dblclick', function (e) { if (!ed(e.target)) e.preventDefault(); }, { passive: false }); })();</script>
 </head>
 <body>
 <canvas id="cv"></canvas>
 <div id="title"><div class="box" id="tbox"><h1>楓葉世界</h1><div class="sub">奇幻橫向冒險 · 六人同房</div><div id="load">素材載入中…</div></div></div>
-<script src="mw-preload.js?v=74"></script>
-<script src="mw-data.js?v=58"></script>
+<script src="mw-data.js?v=28"></script>
 <script src="mw-assets.js?v=28"></script>
 <script src="mw-ms-npc.js?v=28"></script>
-<script src="mw-ms-mob.js?v=55"></script>
+<script src="mw-ms-mob.js?v=28"></script>
 <script src="mw-ms.js?v=28"></script>
-<script src="mw-ms-csidx.js?v=60"></script>
-<script src="mw-doll.js?v=61"></script>
-<script src="mw-net.js?v=74"></script>
-<script src="mw-game.js?v=63"></script>
-<script src="mw-ms-fx3.js?v=54"></script>
-<script src="mw-ms-mobt.js?v=55"></script>
-<script src="mw-render.js?v=58"></script>
-<script src="mw-ui.js?v=75"></script>
-<script src="mw-cash.js?v=36"></script>
-<script src="mw-world.js?v=31"></script>
-<script src="mw-msmap.js?v=75"></script>
+<script src="mw-doll.js?v=28"></script>
+<script src="mw-net.js?v=28"></script>
+<script src="mw-game.js?v=28"></script>
+<script src="mw-render.js?v=28"></script>
+<script src="mw-ui.js?v=28"></script>
+<script src="mw-cash.js?v=28"></script>
+<script src="mw-msmap.js?v=28"></script>
 <script src="mw-ms-ui.js?v=28"></script>
 <script src="mw-ms-ui2.js?v=28"></script>
 <script src="mw-msui.js?v=28"></script>
 <script src="mw-msui2.js?v=28"></script>
-<script src="mw-quest.js?v=70"></script>
-<script src="mw-bot.js?v=67"></script>
-<script src="mw-eq.js?v=58"></script>
-<script src="mw-job2.js?v=74"></script>
-<script src="mw-eq2.js?v=33"></script>
-<script src="mw-items2.js?v=57"></script>
-<script src="mw-portal.js?v=35"></script>
-<script src="mw-ms-ui3.js?v=41"></script>
-<script src="mw-v83fx2.js?v=56"></script>
-<script src="mw-v83bar.js?v=75"></script>
-<script src="mw-ms-ui4.js?v=39"></script>
-<script src="mw-ms-ui5.js?v=53"></script>
-<script src="mw-v83win.js?v=75"></script>
-<script src="mw-pet-data.js?v=45"></script>
-<script src="mw-pet.js?v=45"></script>
-<script src="mw-v83win2.js?v=63"></script>
-<script src="mw-v83quest.js?v=67"></script>
-<script src="mw-ms-qalarm.js?v=68"></script>
-<script src="mw-v83qalarm.js?v=69"></script>
-<script src="mw-v83keys.js?v=50"></script>
-<script src="mw-v83ul.js?v=74"></script>
-<script src="mw-v83fx.js?v=52"></script>
-<script src="mw-quest2.js?v=74"></script>
-<script src="mw-q-maple.js?v=67"></script>
-<script src="mw-npcscr-maple.js?v=67"></script>
-<script src="mw-q-vic1.js?v=67"></script>
-<script src="mw-q-vic2.js?v=67"></script>
-<script src="mw-npcscr-vic.js?v=67"></script>
+<script src="mw-quest.js?v=28"></script>
+<script src="mw-bot.js?v=28"></script>
+<script src="mw-eq.js?v=28"></script>
+<script src="mw-job2.js?v=28"></script>
 <script src="mw-ms-fx.js?v=28"></script>
-<script src="mw-msfx.js?v=58"></script>
-<script src="mw-snd.js?v=58"></script>
-<script src="mw-ms-login.js?v=42"></script>
-<script src="mw-ms-loading.js?v=74"></script>
-<script src="mw-login.js?v=74"></script>
-<script src="mw-v83cs.js?v=75"></script>
+<script src="mw-msfx.js?v=28"></script>
 <script>
 (function () {
   var MW = window.MW, G = MW.G, A = window.MWA, box = document.getElementById('tbox');
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   MW.R.init(document.getElementById('cv'));
   var st0 = document.createElement('style'); st0.textContent = MW.AV.CSS; document.head.appendChild(st0);
-  G.loadAll().then(function () { if (MW.LOGIN && window.MW_LOGIN && !/[?&]oldtitle=1/.test(location.search)) MW.LOGIN.run({ start: function (me) { G.me = me; start(); } }); else menu(); });   // 原著登入流程（mw-login.js）
+  G.loadAll().then(menu);
   function head() { return '<h1>楓葉世界</h1><div class="sub">奇幻橫向冒險 · 六人同房</div>'; }
   function menu() {
     var s = G.load();
@@ -145,7 +105,7 @@ textarea{width:100%;box-sizing:border-box;height:70px;font-size:12px}
     // 手機：按下開始時自動切全螢幕並鎖定橫向（需要使用者點擊才能觸發）
     if (window.matchMedia && matchMedia('(pointer:coarse)').matches) MW.UI.fullscreen();
     cancelAnimationFrame(raf);
-    var me = G.fixSave(G.me); me.look = MW.AV.fix(me.look, me.g); MW.AV.preload(me.look); me.buffs = []; if (!MW.MAPS[me.map]) me.map = (MW.MSMAP && MW.MSMAP.alias[me.map]) || 'town';
+    var me = G.fixSave(G.me); me.look = MW.AV.fix(me.look, me.g); MW.AV.preload(me.look); me.buffs = []; if (!MW.MAPS[me.map]) me.map = 'town';
     G.start(); G.enterMap(me.map); MW.UI.init(); MW.NET.start();
     G.sys('歡迎來到楓葉世界！' + (MW.UI && window.matchMedia && matchMedia('(pointer:coarse)').matches ? '' : '按「設定」看操作說明。'));
     var last = performance.now();
