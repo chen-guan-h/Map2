@@ -198,6 +198,7 @@
   // 原著：第 1 關交 3 張通行證就能過（隊伍少於 4 人時是隊員人數）
   function passNeed() { return pq ? Math.min(3, pq.n - 1) : 3; }
   Q.passNeed = passNeed;
+  Q.pqCheck = function () { if (isLdr() && pq && AREAS[pq.st]) check(); };   // 電腦隊員代替隊長問嚮導（mw-bot.js）
   Q.pq = function () { return pq; }; Q.areaOf = function (st) { return areaOf(st); }; Q.QS = QS;
   function isLdr() { return Q.party && Q.party.ldr === meId(); }
   function pqSend(d) { Q.party && Q.party.mem.forEach(function (m) { if (m[0] !== meId()) NET().send('pq', d, m[0]); }); }

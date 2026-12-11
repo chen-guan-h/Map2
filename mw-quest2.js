@@ -296,7 +296,7 @@
   function openOld(npc) { oldTalk('o' + npc); }
   function defLine(npc) { var L = QD.dl[npc]; return L && L.length ? L[Math.floor(Math.random() * L.length)] : null; }
   function talk(npc) {
-    if (npc === 9020000) { if (window.MWA && MWA.npcs['n9020000']) oldTalk('o9020000'); return; }   // 拉克里斯：廢棄都市組隊任務（KPQ）報名
+    if (npc === 9020000) { var R0 = rel(npc); if (!R0.end.length && !R0.start.length) { if (window.MWA && MWA.npcs['n9020000']) oldTalk('o9020000'); return; } }   // 有任務（例如 JM 的情報任務 2220 要交給拉克里斯）時照一般 NPC 先列任務   // 拉克里斯：廢棄都市組隊任務（KPQ）報名
     if (QD.busy) { if (dlg && dlg.style.display !== 'none' && dlg.innerHTML) { if (MW.UI && MW.UI.diag) G().sys('[診斷] 對話框已經開著，這次點擊不處理'); return; } close(); }   // 對話框已經不見了卻還卡著：解除
     var N = MW.NPCS['o' + npc]; if (!N) return;
     var R = rel(npc), scr = QD.scr[npc], c = new Ctx(npc), qs = R.end.concat(R.start);
@@ -307,7 +307,7 @@
       // 原著：NPC 有任務時先列出任務（藍色＝可接、綠色＝可交／進行中），最後一項是一般對話
       var t2 = (defLine(npc) || '有什麼事嗎？') + '\\n\\n'; qs.forEach(function (id, i) { t2 += '#L' + i + '#' + (R.end.indexOf(id) >= 0 ? '#g【進行中】' : '#b【可接】') + QD.q[id].n + '#k#l\\n'; });
       t2 += '#L99#聊天#l';
-      return c.menu(t2).then(function (sel) { if (sel === 99) { if (scr) return scr(c); if (N.shop || N.storage || N.taxi || N.job) { close(); oldTalk('o' + npc); return; } var t = defLine(npc); return t ? c.ok(t) : null; }
+      return c.menu(t2).then(function (sel) { if (sel === 99) { if (scr) return scr(c); if (N.shop || N.storage || N.taxi || N.job || npc === 9020000) { close(); oldTalk('o' + npc); return; } var t = defLine(npc); return t ? c.ok(t) : null; }
         var id = qs[sel]; if (!id) return; return R.end.indexOf(id) >= 0 ? flowEnd(c, id) : flowStart(c, id); });
     }).then(function () { close(); MW.UI && MW.UI.st && MW.UI.st.win === 'quest' && MW.UI.render(); }, function (e) { close(); if (e !== END) console.error(e); });
   }
@@ -355,7 +355,8 @@
     130100: [[4003001, 1, 1, 2030, 200000]], 1110101: [[4003001, 1, 1, 2030, 200000], [4031150, 1, 1, 2067, 300000]],
     2110200: [[4031020, 1, 1, 2050, 300000], [4031025, 1, 1, 2052, 300000]], 2230101: [[4031020, 1, 1, 2050, 300000], [4031025, 1, 1, 2052, 300000]],
     3230101: [[4031039, 1, 1, 2055, 150000]], 4230102: [[4031039, 1, 1, 2055, 150000]],
-    210100: [[4031150, 1, 1, 2067, 300000]], 1130100: [[4031150, 1, 1, 2067, 300000]] };
+    210100: [[4031150, 1, 1, 2067, 300000]], 1130100: [[4031150, 1, 1, 2067, 300000]],
+    9001006: [[4031856, 1, 1, 2191, 600000]], 9001005: [[4031857, 1, 1, 2192, 600000]] };   // 海盜二轉測驗場的章魚海盜：強力能量結晶（打手）、強力風之結晶（槍手）
   QD.EXTRA = EXTRA;
   // 這些任務：NPC 對話、任務說明都要告訴玩家「打什麼怪會掉」（接了任務才會掉）
   function hintOf(qid) { var by = {}; Object.keys(EXTRA).forEach(function (mob) { EXTRA[mob].forEach(function (d) { if (String(d[3]) !== String(qid)) return; (by[d[0]] = by[d[0]] || []).push(mob); }); });

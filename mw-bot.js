@@ -155,7 +155,7 @@
         for (var gx = 20; gx <= 90; gx += 10) { var hit = null; S.forEach(function (s) { var x = ex + d * gx; if (!hit && s._p !== p && x >= s.x0 && x <= s.x1 && s.y >= y - 30 && s.y <= y + 40) hit = s; }); if (hit) { add(p, hit._p, 'gap', ex, ex + d * gx, 40 + gx, { d: d }); break; } } });
       for (var x = p.x0 + 6; x <= p.x1 - 6; x += 20) { var y = yAt(p, x);
         if (p.segs.some(function (s) { return !s.solid && x >= s.x0 && x <= s.x1; })) { var bd = below(x, y + 2, p); if (bd) add(p, bd._p, 'drop', x, x, 25 + (bd.y - y) * 0.3); }
-        S.forEach(function (s) { if (s._p === p || s.y >= y - 6 || s.y < y - 70) return; var tx = Math.max(s.x0 + 4, Math.min(s.x1 - 4, x)), up = y - s.y, reach = WALK * (JUMP + Math.sqrt(Math.max(0, JUMP * JUMP - 2 * GRAV * up))) / GRAV - 6; if (Math.abs(tx - x) > reach) return; add(p, s._p, 'jump', x, tx, 45 + up + Math.abs(tx - x) * 0.5); }); }   // 原著跳躍最高約 77 像素；跳得越高，能往前跳的距離越短
+        S.forEach(function (s) { if (s._p === p || s.y >= y - 6 || s.y < y - 70) return; var mg = s.x1 - s.x0 > 24 ? 10 : 4, tx = Math.max(s.x0 + mg, Math.min(s.x1 - mg, x)), up = y - s.y, reach = WALK * (JUMP + Math.sqrt(Math.max(0, JUMP * JUMP - 2 * GRAV * up))) / GRAV - 6; if (Math.abs(tx - x) > reach) return; add(p, s._p, 'jump', x, tx, 45 + up + Math.abs(tx - x) * 0.5); }); }   // 原著跳躍最高約 77 像素；跳得越高，能往前跳的距離越短
     });
     g.ropes.forEach(function (r) { var bot = below(r.x, r.y1 - 8, null), top = g.segAt(r.x, r.y0, 4), base = new Map();
       if (bot && bot.y - r.y1 <= 55) base.set(bot._p, [r.x, bot.y]);
@@ -177,10 +177,10 @@
     var g = G(), I = {}; b.wantRope = b.edge && b.edge.t === 'rope' ? b.edge.r : t.rope || null;   // 要抓的那條繩子（路過別的繩子不要抓錯）
     if (t.rope && b.rope === t.rope) { b.edge = null; return null; }   // 已經在目標繩子上：爬到指定高度
     if (b.rope && b.edge && b.edge.r === b.rope) { var e = b.edge;
-      if (e.t === 'down') { I.d = 1; return I; } if (e.ex === 'top') { I.u = 1; return I; }
+      if (e.t === 'down') { I.d = 1; return I; } if (e.ex === 'top') { if (b.y <= e.r.y0 + 2) { I.j = 1; I[(e.to.x0 + e.to.x1) / 2 > b.x ? 'r' : 'l'] = 1; } else I.u = 1; return I; }   /* 爬到頂端還沒上去：往平台那邊跳下繩子 */
       if (b.y > e.r.y0 + 8) { I.u = 1; return I; } I.j = 1; I[e.ex > 0 ? 'r' : 'l'] = 1; return I; }
     if (b.rope) return null;   // 在繩子上但沒有要走的路線：照原本的走法（爬到目標高度跳下）
-    if (!b.seg) { if (b.edge) { var e1 = b.edge; if (e1.t === 'rope') { I.u = 1; if (Math.abs(e1.r.x - b.x) > 3) I[e1.r.x > b.x ? 'r' : 'l'] = 1; } if (e1.t === 'gap' || e1.t === 'walk' || (e1.t === 'jump' && Math.abs(e1.lx - b.x) > 6)) I[e1.lx > b.x ? 'r' : 'l'] = 1; if (e1.t === 'jump' && Math.abs(e1.lx - b.x) <= 4) b.vx *= 0.5; } return I; }
+    if (!b.seg) { if (b.edge) { var e1 = b.edge; if (e1.t === 'rope') { I.u = 1; if (Math.abs(e1.r.x - b.x) > 3) I[e1.r.x > b.x ? 'r' : 'l'] = 1; } if (e1.t === 'gap' || e1.t === 'walk' || (e1.t === 'jump' && Math.abs(e1.lx - b.x) > 3)) I[e1.lx > b.x ? 'r' : 'l'] = 1; if (e1.t === 'jump' && Math.abs(e1.lx - b.x) <= 3) b.vx *= 0.5; } return I; }
     var from = platOf(b.seg);
     if (t.rope) {   // 目標是繩子：走到能抓這條繩子的平台，跳上去抓（爬到目標高度交給原本的走法）
       if (!b.edge || b.edge.r !== t.rope || b.edgeFrom !== from || g.t > (b.replan || 0)) { var best = null, bc = 1e9, bad0 = b.bad || {};
@@ -192,7 +192,7 @@
     if (!t.rope && (!b.edge || b.edgeFrom !== from || g.t > (b.replan || 0))) { var pl = plan(b, from, b.x, to); b.edge = pl && pl.e; b.edgeFrom = from; b.replan = g.t + 1.5; if (!b.edge) return false; }
     var E = b.edge, dx = E.sx - b.x;
     if (Math.abs(dx) > 4) { I[dx > 0 ? 'r' : 'l'] = 1; return I; }
-    if (E.t === 'walk') I[E.d > 0 ? 'r' : 'l'] = 1; else if (E.t === 'drop') { I.d = 1; I.j = 1; } else if (E.t === 'jump') { I.j = 1; b.vx = Math.max(-WALK, Math.min(WALK, (E.lx - b.x) / 0.42)); if (Math.abs(E.lx - b.x) > 6) I[E.lx > b.x ? 'r' : 'l'] = 1; }   /* 起跳的速度剛好落在目標上 */
+    if (E.t === 'walk') I[E.d > 0 ? 'r' : 'l'] = 1; else if (E.t === 'drop') { I.d = 1; I.j = 1; } else if (E.t === 'jump') { I.j = 1; b.vx = Math.max(-WALK, Math.min(WALK, (E.lx - b.x) / 0.42)); if (Math.abs(E.lx - b.x) > 2) I[E.lx > b.x ? 'r' : 'l'] = 1; }   /* 起跳的速度剛好落在目標上 */
     else if (E.t === 'gap') { I.j = 1; I[E.d > 0 ? 'r' : 'l'] = 1; b.vx = E.d * WALK; }   /* 邊走邊跳（同玩家按著方向鍵跳） */
     else if (E.t === 'rope') { I.u = 1; if (Math.abs(E.r.x - b.x) <= 6) { b.x = E.r.x; if (b.seg.y - E.r.y1 > 6) I.j = 1; } else { I.j = 1; I[E.r.x > b.x ? 'r' : 'l'] = 1; } } else if (E.t === 'down') { b.x = E.r.x; I.d = 1; }
     else if (E.t === 'portal') { b.x = E.dx; b.y = E.dy; b.seg = g.segAt(E.dx, E.dy, 3); b.vx = b.vy = 0; b.edge = null; }   // 原著：站在傳送點上按上，移到同地圖另一個傳送點
@@ -227,11 +227,12 @@
   function hunt(b, dt, cx, cr) {
     var J = JOB[b.job], sk = b.skip || (b.skip = {}), L = mobsHere().filter(function (m) { return (cx == null || Math.abs(m.x - cx) < cr) && !(sk[m.id] > G().t); }); if (!L.length) return null;
     var taken = function (m) { return bots().some(function (x) { return x !== b && x.tgt === m; }) ? 500 : 0; };   // 分散打不同的怪
-    var m = b.tgt && L.indexOf(b.tgt) >= 0 ? b.tgt : L.sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 6 + taken(a)) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 6 + taken(c)); })[0];
+    var bp = b.seg && platOf(b.seg), same = function (m) { var s = G().segAt(m.x, m.y, 6); return bp && s && s._p === bp ? 0 : 600; };   // 同一個平台上的怪優先（不用一直爬上爬下）
+    var m = b.tgt && L.indexOf(b.tgt) >= 0 ? b.tgt : L.sort(function (a, c) { return (same(a) + Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3 + taken(a)) - (same(c) + Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3 + taken(c)); })[0];
     if (m !== b.tgt) { b.tgt = m; b.stuck = 0; }
     var dx = m.x - b.x, dy = Math.abs(m.y - b.y), want = Math.min(J.rng * 0.7, 200);
     if (dy < 50 && Math.abs(dx) < want) { b.stuck = 0; b.tgtT = G().t; if (Math.abs(dx) > 4) b.face = dx > 0 ? 1 : -1; return { atk: 1 }; }
-    if (b.tgtT == null || b.tgt !== b.tgtW) { b.tgtW = b.tgt; b.tgtT = G().t; } if (G().t - b.tgtT > 12) { sk[m.id] = G().t + 15; b.tgt = null; b.edge = null; return {}; }   // 12 秒還打不到：這隻先不打，換別隻
+    if (b.tgtT == null || b.tgt !== b.tgtW) { b.tgtW = b.tgt; b.tgtT = G().t; } if (G().t - b.tgtT > 30) { sk[m.id] = G().t + 15; b.tgt = null; b.edge = null; return {}; }   // 30 秒還打不到：這隻先不打，換別隻
     var r = goTo(b, { x: m.x - (dx > 0 ? 1 : -1) * want * 0.6, y: m.y, tol: want * 0.4 }, dt); return r || {};
   }
   // 第 2～4 關站位：電腦隊員依序試組合，隊長檢查密碼失敗就換下一組（3 個以上的自主電腦隊員一定試得出來）
@@ -255,7 +256,7 @@
       if (!b.need) { var QS = Q().QS || [[0, 6]]; b.need = QS[Math.floor(Math.random() * QS.length)][1]; }
       if (b.cp >= b.need) { b.cp = 0; b.pass = 1; g.sys(b.n + ' 答對問題，拿到通行證', 'exp'); return {}; }
       // 地上有沒人要的通行券：先去撿（同一層、近的優先；被別的電腦隊員鎖定的不搶）
-      var dr = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && d.item.id === 'o4001007' && !d.pending && (!d.owner || d.owner === b.id || g.t - d.t0 > 15) && !bots().some(function (x) { return x !== b && x.dr === d.id; }); })
+      var dr = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && d.item.id === 'o4001007' && !d.pending && (!d.owner || d.owner === b.id || g.t - d.t0 > 15) && !bots().some(function (x) { return x !== b && !x.dead && x.mode === 'auto' && (x.dr === d.id ? Math.abs(d.x - x.x) + Math.abs(d.y - x.y) * 3 <= Math.abs(d.x - b.x) + Math.abs(d.y - b.y) * 3 : false); }); })   /* 別的電腦隊員比較近才讓給它 */
         .sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
       b.dr = dr ? dr.id : null;
       if (dr) { if (b.drG !== dr.id) { b.drG = dr.id; b.stuck = 0; } return goTo(b, { x: dr.x, y: dr.y, tol: 14 }, dt) || {}; }
@@ -289,6 +290,11 @@
       o.lk = o.lk || MW.AV.fix(MW.AV.withEquip(b.look, { weapon: { id: JOB[b.job].wp } }), b.g); o.md = b.mode; o.ct = b.ctrl; o.cp = b.cp; o.ps = b.pass; o.ow = me();
       if (b.act) { o.act = b.act; o.actT = g.t - 0.5 + b.actT; }
     });
+    // 第 2～4 關：3 個位置都有人（電腦或玩家）站好 1.5 秒，電腦隊員就代替隊長去問嚮導；答錯就換下一組（玩家只要輔助，站上去電腦就讓位）
+    var pq = Q().pq(); if (pq && /^pq[234]$/.test(g.mapId) && Q().pqCheck && B.list.some(function (b) { return b.mode === 'auto' && !b.dead && !b.ctrl; })) {
+      var A2 = Q().areaOf(+g.mapId.slice(2)), P2 = g.pl, pos = [{ x: P2.x, y: P2.y, a: P2.rope ? 'climb' : P2.seg ? 'stand' : 'jump' }].concat(Object.keys(g.others).map(function (k3) { return g.others[k3]; }).filter(function (o) { return o.m === g.mapId; }));
+      var on = A2.map(function (a, i) { return pos.some(function (h) { return inRect(h, a); }) ? i : -1; }).filter(function (i) { return i >= 0; }), key = on.join(',');
+      if (on.length >= 3) { if (key !== B.ckKey) { B.ckKey = key; B.ckT = g.t; } else if (g.t - B.ckT > 1.5 && g.t - (B.lastCk || 0) > 3) { B.lastCk = g.t; B.ckKey = null; Q().pqCheck(); } } else B.ckKey = null; }
     if (B.list.length && g.t - lastBs > 0.12) { lastBs = g.t; NET().send('pt', { k: 'bs', L: B.list.map(function (b) { var o = g.others[b.id]; return [b.id, o.m, Math.round(o.x), Math.round(o.y), o.f, o.a, o.n, o.g, o.j, o.l, o.hp, o.hm, o.w, o.c, o.rp, o.e, o.md, o.ct, o.cp, o.ps, b.act ? 1 : 0]; }), lk: g.t - (B.lkT || 0) > 2 ? B.list.map(function (b) { return [b.id, g.others[b.id].lk]; }) : null }); if (g.t - (B.lkT || 0) > 2) B.lkT = g.t; }
   };
   // ---------- 收到的訊息（掛在組隊訊息 pt 上，不用改連線模組） ----------
