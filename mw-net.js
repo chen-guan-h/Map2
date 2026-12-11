@@ -43,7 +43,7 @@
     };
   }
   // 連線訊息種類（二轉的狀態異常 j2s、補血 j2h、隊伍增益 j2b、原著共用特效 fx2、被打 hu 也要在這裡登記才送得出去）
-  var ACTS = ['hi', 'st', 'mh', 'ms', 'me', 'dr', 'pk', 'pg', 'xp', 'ch', 'gm', 'fx', 'lv', 'tr', 'pt', 'pq', 'j2s', 'j2h', 'j2b', 'fx2', 'hu', 'ma', 'mah'];   // ma／mah：怪物出招、被怪物招式打中（mw-mobatk.js）
+  var ACTS = ['hi', 'st', 'mh', 'ms', 'me', 'dr', 'pk', 'pg', 'xp', 'ch', 'gm', 'fx', 'lv', 'tr', 'pt', 'pq', 'j2s', 'j2h', 'j2b', 'fx2', 'hu', 'ma', 'mah', 'sst'];   // sst：怪物身上的技能狀態特效（mw-skfx.js）   // ma／mah：怪物出招、被怪物招式打中（mw-mobatk.js）
   N.on = function (name, cb) { N.handlers[name] = cb; };
   N.send = function (name, data, to) { var a = N.acts[name]; if (a && N.room) try { a[0](data, to); } catch (e) { } };
   // 遊戲中換頻道（原著：頻道人數已滿就換不過去，留在原本的頻道）

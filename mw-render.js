@@ -97,7 +97,7 @@
       else { var fp = art.fps ? art.fps[an] || 6 : 8; fi = an === 'die' ? Math.min(n - 1, Math.floor(ms / 1000 * fp)) : Math.floor(ms / 1000 * fp) % n; }
       var face = (m.dir || 1) * (FACE[D.art] || (D.art.indexOf('ms_') === 0 ? -1 : 1)), x = m.x, y = m.y + (m.yo || 0);
       c.save(); c.globalAlpha = al; c.imageSmoothingEnabled = false;
-      if (!(MW.MOBATK && MW.MOBATK.draw(c, m, x, y, face))) { c.translate(x, y); c.scale(face, 1); c.drawImage(I[an], fi * art.w, 0, art.w, art.h, -art.w * s / 2, -art.h * s, art.w * s, art.h * s); }   // 出招：原著攻擊動作（mw-mobatk.js）
+      if (!(MW.MOBATK && MW.MOBATK.draw(c, m, x, y, face))) { c.translate(x, y); c.scale(face, 1); if (!(MW.SKFX && MW.SKFX.tint(c, m, I[an], fi * art.w, art.w, art.h, s))) c.drawImage(I[an], fi * art.w, 0, art.w, art.h, -art.w * s / 2, -art.h * s, art.w * s, art.h * s); }   // 出招：原著攻擊動作（mw-mobatk.js）
       c.restore(); c.imageSmoothingEnabled = true;
       // 原著怪物血條：52×10（黑、白、黑三層框），在身體上方 30px，被打之後出現；有 MobGage 的王改在畫面上方顯示
       if (!m.dead && G.t - (m.hitT || -9) < 5 && !(MW.V83FX && MW.V83FX.gage(D))) { var bx = Math.round(x) - 26, by2 = Math.round(y - m.h) - 30, bw2 = Math.floor(Math.max(0, Math.min(1, m.hp / m.hpMax)) * 46);
@@ -148,9 +148,10 @@
     if (CR && CR.anim) o = Object.assign({}, o, { anim: CR.anim });
     c.save(); c.globalAlpha = o.alpha == null ? 1 : o.alpha; c.translate(o.x + (CR ? CR.dx : 0), o.y + 1 + (CR ? CR.dy : 0));
     var climb = o.anim === 'climb'; c.scale(climb ? 1 : o.face, 1);
-    var wid = o.weapon;
+    var wid = o.weapon; if (MW.SKFX && MW.SKFX.who) MW.SKFX.who(o);   // 橡木偽裝、飛翔（mw-skfx.js）
     MW.DOLL.draw(c, { g: o.g, anim: o.anim, t: o.t, look: o.look, wid: o.weapon, ex: o.ex, sf: o.sf, climbMove: o.climbMove, rope: o.rope, blinkT: o.blinkT, behind: 1,
       weapon: wid ? function (F, sx, sy, behind) { drawWeapon(c, wid, F, sx, sy, behind); } : null });
+    if (MW.SKFX && MW.SKFX.who) MW.SKFX.who(null);
     c.restore();
     if (CR) MW.CASH.post(c, Object.assign({}, o, { anim: anim0 }), CR);
     if (!(CR && MW.CASH.nameTag(c, o, o.name, o.x, o.y + 6, o.me ? '#fff' : '#bde3ff'))) nameTag(c, o.name, o.x, o.y + 6, o.me ? '#fff' : '#bde3ff');
