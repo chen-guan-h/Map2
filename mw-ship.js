@@ -43,6 +43,10 @@
   function mobArt(cb) { if (window.MWA && MWA.mobs.ms_8150000) { var p = MWA.mobs.ms_8150000._p; return p ? p.then(cb) : cb(); }
     if (!mobLd) mobLd = new Promise(function (res) { var s = document.createElement('script'); s.src = 'mw-mob-8150000.js?v=83'; s.onload = s.onerror = function () { res(); }; document.head.appendChild(s); });
     mobLd.then(function () { var p = MWA.mobs.ms_8150000 && MWA.mobs.ms_8150000._p; return p; }).then(cb); }
+  // ---------- 船上死亡：在船艙裡復活（使用者要求；原著是回到出發的碼頭）。往返玩具城的船沒有船艙：在同一艘船上復活 ----------
+  var CABIN = { 200090000: 200090001, 200090001: 200090001, 200090010: 200090011, 200090011: 200090011, 200090100: 200090100, 200090110: 200090110 };
+  var hookR = setInterval(function () { var g = G(); if (!g || !g.revive || String(g.revive).indexOf('M.ret') < 0) return; clearInterval(hookR); var r0 = g.revive;
+    g.revive = function () { var to = CABIN[+g.mapId]; if (!to) return r0.apply(this, arguments); var me = g.me; me.hp = Math.round(g.hpMax() * 0.5); me.mp = Math.round(g.mpMax() * 0.5); g.pl.dead = false; g.pl.inv = 2; g.enterMap(String(to)); }; }, 100);
   // ---------- 船的圖（原著 shipObj）：碼頭進港、停靠、出港；航行中的蝙蝠魔船 ----------
   var IM = {};
   function img(u) { var i = IM[u]; if (!i) { i = IM[u] = new Image(); i.src = u; } return i; }
