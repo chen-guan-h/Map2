@@ -98,7 +98,8 @@
     D.fh.forEach(function (f) { if (f[0] === f[2]) return; var a = f[0] < f[2] ? f : [f[2], f[3], f[0], f[1]]; if (b.x < a[0] - 0.5 || b.x > a[2] + 0.5) return;
       var yl = function (x) { x = Math.max(a[0], Math.min(a[2], x)); return a[1] + (a[3] - a[1]) * (x - a[0]) / (a[2] - a[0]); }, yn = yl(b.x); if (oy > yl(ox) + 0.5 || b.y < yn - 0.01 || yn >= by) return; best = a; by = yn; });
     if (!best) return; g.segs.forEach(function (s) { if (s === b.dropIg || b.x < s.x0 - 2 || b.x > s.x1 + 2 || Math.abs(s.y - by) > 3) return; if (!b.seg || Math.abs(s.y - by) < Math.abs(b.seg.y - by)) b.seg = s; }); }
-  function put(b, x, y) { var g = G(), s = g.groundBelow(x, y - 4) || g.segAt(x, y, 6); b.x = x; b.y = s ? s.y : y; b.seg = s; b.rope = null; b.vx = b.vy = 0; g.fxAdd('poof', b.x, b.y, 1, 0); }
+  function put(b, x, y) { var g = G(), s = g.groundBelow(x, y - 4) || g.segAt(x, y, 6); if (!s || Math.abs(s.y - y) > 40) { x = g.pl.x; s = g.pl.seg || g.groundBelow(x, y - 4); }   // 旁邊沒有地面（例如地圖邊緣）：放在隊長腳下，不要掉到地圖外
+    b.x = x; b.y = s ? s.y : y; b.seg = s; b.rope = null; b.vx = b.vy = 0; g.fxAdd('poof', b.x, b.y, 1, 0); }
   // ---------- 攻擊（傷害給負責怪物的人判定；經驗不算電腦隊員） ----------
   // 原著：電腦隊員照職業用一轉的主力攻擊技能（動作、施放特效、飛行物、打中特效都用原著的）
   var SKB = { sword: ['w_power', ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2']], arcane: ['m_claw', ['swingO1', 'swingO3']], ranger: ['r_double', ['shoot1']], shade: ['t_lucky', ['swingO1', 'swingO2', 'swingO3']], brawler: ['p_flash', null] };
@@ -131,11 +132,12 @@
   }
   // ---------- 撿通行券 ----------
   function pick(b) {
-    var g = G(); Object.keys(g.drops).forEach(function (k) { var d = g.drops[k]; if (!d.item || (d.item.id !== 'o4001007' && d.item.id !== 'o4001008') || d.pending || (d.pop || 0) < 0.6) return;
+    var g = G(); Object.keys(g.drops).forEach(function (k) { var d = g.drops[k]; if (!d.item || (d.item.id !== 'o4001007' && d.item.id !== 'o4001008' && !(MW.LPQ && MW.LPQ.on() && MW.LPQ.botItem(d.item.id))) || d.pending || (d.pop || 0) < 0.6) return;
       if (Math.abs(d.x - b.x) > 40 || Math.abs(d.y - b.y) > 40) return; if (d.owner && d.owner !== b.id && g.t - d.t0 < 15 && (g.others[d.owner] || d.owner === me())) return;
       if (g.auth) { delete g.drops[k]; NET().send('dr', { m: g.mapId, rm: [k], by: b.id }); got(b, d); } else { d.pending = g.t; NET().send('pk', { m: g.mapId, id: k, b: b.id }); setTimeout(function () { if (g.drops[k]) g.drops[k].pending = 0; }, 1500); } });
   }
-  function got(b, d) { if (!d.item) return; if (d.item.id === 'o4001007') b.cp += d.item.q || 1; else if (d.item.id === 'o4001008') givePass(b, d.item.q || 1); }
+  function got(b, d) { if (!d.item) return; if (d.item.id === 'o4001007') b.cp += d.item.q || 1; else if (d.item.id === 'o4001008') givePass(b, d.item.q || 1);
+    else if (MW.LPQ && MW.LPQ.botItem(d.item.id)) { var it = G().mkItem(d.item.id); if (it) { it.q = d.item.q || 1; G().addItem(it); G().sys(b.n + ' 把' + MW.ITEMS[d.item.id].n + '交給你', 'exp'); } } }   // 玩具城組隊任務：撿到的通行證、鑰匙直接交給隊長
   // ---------- 自主判斷 ----------
   function mobsHere() { var g = G(); return Object.keys(g.mobs).map(function (k) { return g.mobs[k]; }).filter(function (m) { return !m.dead; }); }
   // ---------- 尋路（比照市售遊戲：把地圖的踏板整理成「平台」，平台之間用走下去、下跳、跳上去、跳過缺口、爬繩子連起來，
@@ -256,6 +258,9 @@
   function think(b, dt) {
     var g = G(), pq = Q().pq(), st = /^pq\d$/.test(g.mapId) && pq ? +g.mapId.slice(2) : 0, md = b.mode;
     if (md === 'wait') return {};
+    if (md === 'auto' && MW.LPQ && MW.LPQ.on()) { var lp = MW.LPQ.botThink(b, dt, { goTo: goTo, combos: combos, bots: bots }); if (lp) return lp;   // 玩具城組隊任務第 8 關站箱子
+      var dl = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && MW.LPQ.botItem(d.item.id) && !d.pending && reachable(b, d.x, d.y) && (!d.owner || d.owner === b.id || g.t - d.t0 > 15); }).sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
+      if (dl) return goTo(b, { x: dl.x, y: dl.y, tol: 14 }, dt) || {}; }
     if (md === 'spot') { var t0 = spotTarget(b.cmd); return t0 ? (goTo(b, t0, dt) || {}) : {}; }
     if (md === 'gather') { var w0 = b.who === me() ? g.pl : g.others[b.who]; if (!w0 || (w0.m && w0.m !== g.mapId)) return {}; return goTo(b, { x: w0.x + (B.list.indexOf(b) % 2 ? 1 : -1) * (30 + 18 * B.list.indexOf(b)), y: w0.y, tol: 14 }, dt) || {}; }
     if (md === 'follow') { var w = b.who === me() ? g.pl : g.others[b.who]; if (!w || w.m && w.m !== g.mapId) return {};

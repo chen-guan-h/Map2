@@ -198,7 +198,7 @@
       var D = MW.MOBS[m.type], ds = [];
       for (var h = 0; h < hits; h++) {
         var v = (r[0] + Math.random() * (r[1] - r[0])) * pct / 100, c = range > 150 && Math.random() * 100 < crit; if (c) v *= (G.passive('critD') || 150) / 100;
-        v = Math.max(1, Math.round(v - (D.def + (m.disY && m.disT > G.t ? m.disY : 0)) * 0.6)); if (S && S.fix) v = S.fix(lv); if (Math.random() > G.hitChance(D)) v = 0;   // 原著：固定傷害技能、命中率
+        v = Math.max(1, Math.round(v - ((S && S.magic && D.mdef != null ? D.mdef : D.def) + (m.disY && m.disT > G.t ? m.disY : 0)) * 0.6));   /* 魔法攻擊看怪物的魔法防禦（原著 MDDamage） */ if (S && S.fix) v = S.fix(lv); if (Math.random() > G.hitChance(D)) v = 0;   // 原著：固定傷害技能、命中率
         if (G.gm.oneHit) v = Math.max(v, m.hp + 1);
         ds.push(c ? -v : v);
       }

@@ -321,7 +321,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   function aoeAttack(key, S2, l) {
     var m = G.me, P = G.pl; if (P.rope || P.dead) return false; S2.id = key; var mp = S2.mp(l); if (m.mp < mp) { G.sys('MP 不足'); return false; } m.mp -= mp;
     var T = mobsIn(P.x, P.y - 35, box(S2.aoe, l), 1).slice(0, S2.mobs), r = G.atkRange(S2), out = [];
-    T.forEach(function (mb, i) { var D = MW.MOBS[mb.type], v = Math.max(1, Math.round(r[0] + Math.random() * (r[1] - r[0]) - D.def * 0.6)); if (Math.random() > G.hitChance(D)) v = 0; if (G.gm.oneHit) v = Math.max(v, mb.hp + 1);
+    T.forEach(function (mb, i) { var D = MW.MOBS[mb.type], v = Math.max(1, Math.round(r[0] + Math.random() * (r[1] - r[0]) - (D.mdef != null ? D.mdef : D.def) * 0.6)); if (Math.random() > G.hitChance(D)) v = 0; if (G.gm.oneHit) v = Math.max(v, mb.hp + 1);
       out.push([mb.id, [v]]); G.dmgText(mb.x, mb.y - mb.h - 6, v, v ? 'me' : 'miss', 0.3); G.fxAdd('hit', mb.x, mb.y - mb.h * 0.5, P.face, 0.3); mb.hitT = G.t + 0.3; });
     P.act = { anim: S2.anim || 'cast', root: 1 }; P.actT = 0.8; P.actDur = 0.8; P.at = 0; P.lastHitT = G.t; G.snd('cast');
     G.fxAdd('bolt', P.x, P.y, P.face, 0, P.x); NET.send('fx', { m: G.mapId, k: 'bolt', a: 'cast', x: P.x, y: P.y, f: P.face, tx: P.x });

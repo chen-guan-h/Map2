@@ -148,7 +148,7 @@
   Q.partyExp = function (e) { var p = Q.party; if (!p) return; p.mem.forEach(function (m) { if (m[0] === meId()) return; var o = G().others[m[0]]; if (o && o.m === G().mapId) NET().send('pt', { k: 'xp', e: Math.max(1, Math.round(e * 0.3)) }, m[0]); }); };
   // ---------- 組隊任務：照原著墮落城市組隊任務（Cosmic scripts：event/KerningPQ.js、npc/9020000.js 拉克里斯、9020001.js 克羅特、9020002.js 妮拉、portal/kpq0～3.js）
   //   30 分鐘、5 關；過關時：原著過關效果與音效、打開通往下一關的門（地圖物件 gate）、全隊得到原著過關經驗 100／200／400／800／1500（組隊任務經驗 3 倍），自己走進傳送點到下一關
-  //   第 1 關：隊員各自找克羅特拿問題，收集和答案一樣數量的通行券換通行證，隊長交出「隊伍人數 − 1」張通行證
+  //   第 1 關：隊員各自找克羅特拿問題，收集和答案一樣數量的通行券換通行證，隊長交出 3 張通行證（使用者要求固定 3 張）
   //   第 2～4 關：繩子 4 選 3、平台 5 選 3、木桶 6 選 3，隊長找克羅特確認；第 5 關：10 隻頭目各掉 1 張通行證，隊長交 10 張；之後每個人找克羅特領 1 樣獎勵、進獎勵關
   //   原著 3～4 人、21～30 級；照使用者要求：4 人以上（電腦隊員也算人數）、21 級以上不設上限；通行證以隊伍合計計算（使用者的任務道具規則）
   //   第 2～4 關照原著只有隊長能找克羅特確認；電腦隊員依序換站位組合（隊長確認答錯就換下一組）
@@ -191,7 +191,7 @@
   function stageOf() { var m = /^pq(\d)$/.exec(G().mapId || ''); return m ? +m[1] : 0; }
   function cleared(s) { return !!(pq && pq.clr && pq.clr[s]); }
   Q.pq = function () { return pq; }; Q.areaOf = function (st) { return areaOf(st); }; Q.QS = QS; Q.cleared = cleared;
-  Q.passNeed = function () { return pq ? Math.max(0, pq.n - 1) : 3; };   // 原著：隊伍人數 − 隊長
+  Q.passNeed = function () { return 3; };   // 使用者要求：固定交 3 張（原著是隊伍人數 − 隊長）
   // ---------- 原著效果：過關（quest/party/clear＋Party1/Clear）、答錯（quest/party/wrong_kor＋Party1/Failed）；圖與音效在 mw-ms-kpq.js（進組隊任務才下載） ----------
   var FX = null, IMC = {};
   function kpqAssets(cb) { if (window.MW_KPQ) { if (cb) cb(); return; } var s = document.getElementById('kpqfx');
@@ -199,10 +199,12 @@
   function im(u) { var i = IMC[u]; if (!i) { i = IMC[u] = new Image(); i.src = u; } return i; }
   function showFx(k) { kpqAssets(function () { var K = window.MW_KPQ; if (!K) return; (K.fx[k] || []).forEach(function (f) { im(f[0]); }); FX = { k: k, t0: performance.now() };
     if (MW.SND && MW.SND.play) MW.SND.play(K.snd[k === 'clear' ? 'clear' : 'failed'], 0.7); }); }
+  var QIM = {}; function qim(u) { var i = QIM[u]; if (!i) { i = QIM[u] = new Image(); i.src = u; } return i; }
   function drawFx(c, R) { if (!FX || !window.MW_KPQ) return; var F = MW_KPQ.fx[FX.k] || [], ms = performance.now() - FX.t0, f = null;
     for (var i = 0; i < F.length; i++) { if (ms < F[i][3]) { f = F[i]; break; } ms -= F[i][3]; } if (!f) { FX = null; return; }
     var I = im(f[0]); if (!I.complete || !I.naturalWidth) return; c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); c.imageSmoothingEnabled = false; c.drawImage(I, Math.round(R.vw / 2 - f[1]), Math.round(R.vh / 2 - f[2])); c.restore(); }
   // ---------- 過關、答錯 ----------
+  Q.showFx = showFx; Q.kpqAssets = kpqAssets;   // 玩具城組隊任務（mw-lpq.js）共用原著過關、答錯效果
   function stageExp(s) { var e = PQ_EXP[s - 1] * Q.EXP_K; if (e) G().gainExp(e / (G().rates ? G().rates.exp : 1), false); }
   function onClr(s) { if (!pq) return; (pq.clr = pq.clr || {})[s] = 1; pq.tries = 0; if (s === 5) pq.done = 1; stageExp(s);
     var ms = String(103000799 + s); if (MW.MSMAP && MW.MSMAP.env) MW.MSMAP.env[ms + '/gate'] = G().t;   // 原著 environmentChange("gate", 2)：門打開
@@ -250,7 +252,7 @@
     else if (d.k === 'end') pqEnd();
   }
   // 時間到（原著 30 分鐘；第 5 關過關後計時停止）、離開組隊任務地圖
-  function clk() { if (MW.V83BAR) MW.V83BAR.clockEnd = pq && !pq.done ? pq.t0 + PQ_TIME * 1000 : null; }
+  function clk() { if (MW.V83BAR && !(MW.LPQ && MW.LPQ.on())) MW.V83BAR.clockEnd = pq && !pq.done ? pq.t0 + PQ_TIME * 1000 : null; }   // 玩具城組隊任務進行中時由 mw-lpq.js 管計時器
   setInterval(function () { var g = G(); clk(); if (!g || !g.me || !pq) return;
     if (/^pq/.test(g.mapId)) pq.in = 1; else if (pq.in) { leaveEvent(); return; }
     if (!pq.done && (Date.now() - pq.t0) / 1000 > PQ_TIME) { if (isLdr()) pqSend({ k: 'end' }); pqEnd(); } }, 1000);
@@ -271,7 +273,7 @@
     if (s === 1) {
       if (isLdr()) { var need = Q.passNeed(); return askPass().then(function (n) {
         if (n >= need) { takePass(need); clearStage(1); return c.next('你們收集了 ' + need + ' 張通行證！恭喜過關！我會打開通往下一關的傳送點。到下一關有時間限制，請快一點。祝你們好運！'); }
-        return c.next('很抱歉，通行證的數量不夠。你要交給我正確數量的通行證，也就是隊伍人數減去隊長，這次總共是 ' + need + ' 張，才能過關。請讓隊員去解題、收集通行證，再交給你。'); }); }
+        return c.next('很抱歉，通行證的數量不夠。你要交給我正確數量的通行證，這次總共是 ' + need + ' 張，才能過關。請讓隊員去解題、收集通行證，再交給你。'); }); }
       if (pq.q === 0) return c.next('謝謝你把通行券帶來。請把通行證交給隊長，繼續下一關。');
       if (pq.q == null) { pq.q = 1 + Math.floor(Math.random() * QS.length); return c.next(QS[pq.q - 1][0]); }
       var Qn = QS[pq.q - 1]; if (count('o4001007') === Qn[1]) { take2('o4001007', Qn[1]); c.gain(4001008, 1); pq.q = 0; return c.next('答對了！你得到了一張#b通行證#k。請把它交給隊長。'); }
@@ -338,7 +340,9 @@
     setInterval(function () { var m = document.getElementById('menu'); if (!m) return; [['quest', '任務'], ['party', '組隊']].forEach(function (x) { if (document.getElementById('mb_' + x[0])) return; var b = document.createElement('button'); b.className = 'mb'; b.id = 'mb_' + x[0]; b.textContent = x[1]; b.onclick = function () { if (U.st.win === x[0]) U.close(); else { U.st.win = x[0]; U.render(); } }; m.insertBefore(b, document.getElementById('mb_set') || null); }); }, 1000);
     // NPC 頭上的任務記號
     var d0 = MW.R.draw; MW.R.draw = function (dt) { d0.apply(this, arguments); var c = MW.R.cx, R = MW.R; if (!c || !g.map) return; c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); c.translate(Math.round(-g.cam.x + R.vw / 2), Math.round(-g.cam.y + R.vh / 2));
-      (g.map.npcs || []).forEach(function (n) { var k = Q.mark(n[0]); if (!k) return; var y = n[2] - 92 + Math.sin(g.t * 4) * 3; c.fillStyle = k === '?' ? '#7dff7a' : k === '!' ? '#ffd84a' : '#ddd'; c.strokeStyle = '#3a2400'; c.lineWidth = 3; c.font = '900 22px "Arial Black",sans-serif'; c.textAlign = 'center'; c.strokeText(k, n[1], y); c.fillText(k, n[1], y); });
+      (g.map.npcs || []).forEach(function (n) { var k = Q.mark(n[0]), F = window.MW_QICON && MW_QICON[{ '!': '0', '…': '1', '?': '2' }[k]]; if (!F) return;   // 原著任務圖示（UI.wz QuestIcon）：燈泡＝可以接、書＝進行中／可以完成
+        var N = MW.NPCS[n[0]], A = N && window.MWA.npcs[N.art], top = n[2] - (A ? (A.foot ? A.foot[1] : A.h) * (A.scale || 1) : 80), tot = 0; F.forEach(function (f) { tot += f[3]; }); var ms = (g.t * 1000) % tot, f = F[0];
+        for (var i = 0; i < F.length; i++) { if (ms < F[i][3]) { f = F[i]; break; } ms -= F[i][3]; } var I = qim(f[0]); if (I.complete && I.naturalWidth) c.drawImage(I, Math.round(n[1] - f[1]), Math.round(top - 26 - f[2])); });
       c.restore(); drawFx(c, R); };
   }, 100);
 })();
