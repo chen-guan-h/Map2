@@ -265,7 +265,7 @@
   }
   // 克羅特（第 1～5 關）
   var NTH = { 2: ['第二關', '繩子', '抓', '抓得太低'], 3: ['第三關', '平台', '站', '站得太靠近邊緣'], 4: ['第四關', '木桶', '站', '站得太靠近邊緣'] };
-  function reward(c) { var L = REW.filter(function (x) { return MW.QD && MW.QD.itemKey(x[0]); }); if (!L.length) L = REW; var R = L[Math.floor(Math.random() * L.length)]; c.gain(R[0], R[1]); c.warp('pq6', 'st00'); }
+  function reward(c) { var L = REW.filter(function (x) { return MW.QD && MW.QD.itemKey(x[0]); }); if (!L.length) L = REW; var R = L[Math.floor(Math.random() * L.length)]; c.gain(R[0], R[1]); G().announce('組隊任務完成：第一次同行'); c.warp('pq6', 'st00'); }   // 購物商城點數（mw-v83cs.js 看這句給點）
   function cloto(c) {
     var s = stageOf(); if (!s || s > 5) return c.ok('無對話');
     if (!pq) return c.ok('請照隊長的指示通過這一關。');

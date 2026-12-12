@@ -114,6 +114,7 @@
       .sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
     var tx = m ? m.x : b.x + b.face * J.rng, hx = m ? Math.round(m.x) : null, hy = m ? Math.round(m.y - m.h * 0.5) : null;
     botFx(sk, J.fx, b.x, b.y, b.face, tx, hx, hy); NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, sk: sk, fx: J.fx, a: b.act, x: Math.round(b.x), y: Math.round(b.y), f: b.face, tx: Math.round(tx), hx: hx, hy: hy });
+    if (MW.LPQ && MW.LPQ.botHit) MW.LPQ.botHit(b, J.rng);   // 玩具城組隊任務：打到面前的箱子
     if (!m) return;
     var D = MW.MOBS[m.type], v = Math.max(1, Math.round(J.atk[0] + Math.random() * (J.atk[1] - J.atk[0]) - D.def * 0.6)); if (g.gm && g.gm.oneHit) v = m.hp + 1;
     g.dmgText(m.x, m.y - m.h - 6, v, 'other', 0.2); m.hitT = g.t + 0.2;
@@ -168,7 +169,11 @@
         [-1, 1].forEach(function (d) { var lb = below(r.x + d * 45, r.y0 - 2, null); if (lb && lb._p !== bp && lb.y < by - 10) add(bp, lb._p, 'rope', sx, r.x + d * 45, 40 + (r.y1 - r.y0) * 0.6, { r: r, ex: d }); });
         // 繩子中間旁邊的平台：爬到平台高度往旁邊跳下繩子（原著在繩子上任何高度都能按方向＋跳躍離開）
         S.forEach(function (s) { if (s._p === bp || s.y <= r.y0 + 16 || s.y >= by - 10 || s.y >= r.y1 + 4) return; var d = s.x0 > r.x ? 1 : s.x1 < r.x ? -1 : 0, gx = d > 0 ? s.x0 - r.x : r.x - s.x1; if (!d || gx < 6 || gx > 70) return;
-          add(bp, s._p, 'rope', sx, d > 0 ? s.x0 + 12 : s.x1 - 12, 45 + (by - s.y) * 0.6 + gx, { r: r, ex: d, ey: s.y - 14 }); }); });
+          add(bp, s._p, 'rope', sx, d > 0 ? s.x0 + 12 : s.x1 - 12, 45 + (by - s.y) * 0.6 + gx, { r: r, ex: d, ey: s.y - 14 }); });
+        // 離繩子比較遠的平台：先爬高一點再往旁邊跳下繩子，在空中一路按方向落到平台上（原著跳下繩子是 1.3 倍走路速度、跳一半高）
+        S.forEach(function (s) { if (s._p === bp || s.y >= by - 10) return; var d = s.x0 > r.x ? 1 : s.x1 < r.x ? -1 : 0, gx = d > 0 ? s.x0 - r.x : r.x - s.x1; if (!d || gx <= 70 || gx > 320 || s.x1 - s.x0 < 40) return;
+          var D = gx + Math.min(30, (s.x1 - s.x0) / 2), t = D / WALK, t1 = (MAXFALL + 300) / GRAV, drop = t <= t1 ? -300 * t + GRAV / 2 * t * t : -300 * t1 + GRAV / 2 * t1 * t1 + MAXFALL * (t - t1), ey = s.y - drop - 3;
+          if (ey < r.y0 + 16 || ey > r.y1 - 4) return; add(bp, s._p, 'rope', sx, d > 0 ? s.x0 + D - gx : s.x1 - (D - gx), 60 + (by - ey) * 0.6 + gx, { r: r, ex: d, ey: ey, far: 1 }); }); });
       if (top) { var dn = below(r.x, r.y1 - 2, top._p); if (dn) add(top._p, dn._p, 'down', r.x, r.x, 30 + (r.y1 - r.y0) * 0.5, { r: r }); } });
     // 同一張地圖裡的傳送點（原著：例如墮落城市的屋頂、地下）：走到傳送點按上
     var M = g.map; (M.portals || []).forEach(function (pt) { if (pt.to !== g.mapId || !M.sp || !M.sp[pt.tp]) return; var a = below(pt.x, pt.y - 6, null), d = M.sp[pt.tp], z = below(d[0], d[1] - 6, null); if (a && z) add(a._p, z._p, 'portal', pt.x, d[0], 60, { dx: d[0], dy: z.y }); });
@@ -187,9 +192,10 @@
     if (t.rope && b.rope === t.rope) { b.edge = null; return null; }   // 已經在目標繩子上：爬到指定高度
     if (b.rope && b.edge && b.edge.r === b.rope) { var e = b.edge;
       if (e.t === 'down') { I.d = 1; return I; } if (e.ex === 'top') { if (b.y <= e.r.y0 + 2) { I.j = 1; I[(e.to.x0 + e.to.x1) / 2 > b.x ? 'r' : 'l'] = 1; } else I.u = 1; return I; }   /* 爬到頂端還沒上去：往平台那邊跳下繩子 */
-      if (b.y > (e.ey != null ? e.ey : e.r.y0 + 8)) { I.u = 1; return I; } I.j = 1; I[e.ex > 0 ? 'r' : 'l'] = 1; return I; }
+      if (e.far && b.y < e.ey - 6) { I.d = 1; return I; }   /* 爬過頭了：往下一點，跳的高度要剛好 */
+      if (b.y > (e.ey != null ? e.ey : e.r.y0 + 8)) { I.u = 1; return I; } I.j = 1; I[e.ex > 0 ? 'r' : 'l'] = 1; e.off = g.t; return I; }
     if (b.rope) return null;   // 在繩子上但沒有要走的路線：照原本的走法（爬到目標高度跳下）
-    if (!b.seg) { if (b.edge) { var e1 = b.edge; if (e1.t === 'rope') { I.u = 1; if (Math.abs(e1.r.x - b.x) > 3) I[e1.r.x > b.x ? 'r' : 'l'] = 1; } if (e1.t === 'gap' || e1.t === 'walk' || (e1.t === 'jump' && Math.abs(e1.lx - b.x) > 3)) I[e1.lx > b.x ? 'r' : 'l'] = 1; if (e1.t === 'jump' && Math.abs(e1.lx - b.x) <= 3) b.vx *= 0.5; } return I; }
+    if (!b.seg) { if (b.edge) { var e1 = b.edge; if (e1.t === 'rope' && e1.off && g.t - e1.off < 3) I[e1.lx > b.x ? 'r' : 'l'] = 1; else if (e1.t === 'rope') { I.u = 1; if (Math.abs(e1.r.x - b.x) > 3) I[e1.r.x > b.x ? 'r' : 'l'] = 1; }   /* 剛跳下繩子：一路往落點按方向，不要再抓回繩子 */ if (e1.t === 'gap' || e1.t === 'walk' || (e1.t === 'jump' && Math.abs(e1.lx - b.x) > 3)) I[e1.lx > b.x ? 'r' : 'l'] = 1; if (e1.t === 'jump' && Math.abs(e1.lx - b.x) <= 3) b.vx *= 0.5; } return I; }
     var from = platOf(b.seg);
     if (t.rope) {   // 目標是繩子：走到能抓這條繩子的平台，跳上去抓（爬到目標高度交給原本的走法）
       if (!b.edge || b.edge.r !== t.rope || b.edgeFrom !== from || g.t > (b.replan || 0)) { var best = null, bc = 1e9, bad0 = b.bad || {};
@@ -203,7 +209,7 @@
     if (Math.abs(dx) > 4) { I[dx > 0 ? 'r' : 'l'] = 1; return I; }
     if (E.t === 'walk') I[E.d > 0 ? 'r' : 'l'] = 1; else if (E.t === 'drop') { I.d = 1; I.j = 1; } else if (E.t === 'jump') { I.j = 1; b.vx = Math.max(-WALK, Math.min(WALK, (E.lx - b.x) / 0.42)); if (Math.abs(E.lx - b.x) > 2) I[E.lx > b.x ? 'r' : 'l'] = 1; }   /* 起跳的速度剛好落在目標上 */
     else if (E.t === 'gap') { I.j = 1; I[E.d > 0 ? 'r' : 'l'] = 1; b.vx = E.d * WALK; }   /* 邊走邊跳（同玩家按著方向鍵跳） */
-    else if (E.t === 'rope') { I.u = 1; if (Math.abs(E.r.x - b.x) <= 6) { b.x = E.r.x; if (b.seg.y - E.r.y1 > 6) I.j = 1; } else { I.j = 1; I[E.r.x > b.x ? 'r' : 'l'] = 1; } } else if (E.t === 'down') { b.x = E.r.x; I.d = 1; }
+    else if (E.t === 'rope') { I.u = 1; if (Math.abs(E.r.x - b.x) <= 6) { b.x = E.r.x; b.vx = 0; if (b.seg.y - E.r.y1 > 6) I.j = 1; }   /* 站到繩子正下方：停住再往上跳（不然走路的慣性會讓人飄離繩子抓不到） */ else { I.j = 1; I[E.r.x > b.x ? 'r' : 'l'] = 1; } } else if (E.t === 'down') { b.x = E.r.x; I.d = 1; }
     else if (E.t === 'portal') { b.x = E.dx; b.y = E.dy; b.seg = g.segAt(E.dx, E.dy, 3); b.vx = b.vy = 0; b.edge = null; }   // 原著：站在傳送點上按上，移到同地圖另一個傳送點
     return I; }
   // 這條路走不通（卡住太久）：暫時不走這條，重新找路
@@ -258,7 +264,7 @@
   function think(b, dt) {
     var g = G(), pq = Q().pq(), st = /^pq\d$/.test(g.mapId) && pq ? +g.mapId.slice(2) : 0, md = b.mode;
     if (md === 'wait') return {};
-    if (md === 'auto' && MW.LPQ && MW.LPQ.on()) { var lp = MW.LPQ.botThink(b, dt, { goTo: goTo, combos: combos, bots: bots }); if (lp) return lp;   // 玩具城組隊任務第 8 關站箱子
+    if (md === 'auto' && MW.LPQ && MW.LPQ.on()) { var lp = MW.LPQ.botThink(b, dt, { goTo: goTo, combos: combos, bots: bots, reachable: reachable }); if (lp) return lp;   // 玩具城組隊任務第 8 關站箱子
       var dl = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && MW.LPQ.botItem(d.item.id) && !d.pending && reachable(b, d.x, d.y) && (!d.owner || d.owner === b.id || g.t - d.t0 > 15); }).sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
       if (dl) return goTo(b, { x: dl.x, y: dl.y, tol: 14 }, dt) || {}; }
     if (md === 'spot') { var t0 = spotTarget(b.cmd); return t0 ? (goTo(b, t0, dt) || {}) : {}; }

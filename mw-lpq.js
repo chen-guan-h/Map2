@@ -192,7 +192,7 @@
   function bonusNpc(c) { return c.yesNo('要離開獎勵關嗎？').then(function (y) { if (!y) return c.ok('明智的選擇。誰不想要#b獎勵關#k裡免費的楓幣呢？'); c.warp(LAST, 'st00'); }); }
   function arturo(c) { if (!L) return c.next('要回到#m221024500#的話，請往這邊走。').then(function () { c.warp(RECRUIT); });
     return c.next('恭喜你們封住了次元的裂縫！為了感謝你們的努力，我有一份禮物要送給你。請收下這個獎勵。').then(function () {
-      var R = REW.filter(function (x) { return MW.QD && MW.QD.itemKey(x[0]); }), x = R[Math.floor(Math.random() * R.length)]; if (x) c.gain(x[0], x[1]); clean(); L = null; G().save(); c.warp(RECRUIT); }); }
+      var R = REW.filter(function (x) { return MW.QD && MW.QD.itemKey(x[0]); }), x = R[Math.floor(Math.random() * R.length)]; if (x) c.gain(x[0], x[1]); G().announce('組隊任務完成：次元的裂縫'); clean(); L = null; G().save(); c.warp(RECRUIT); }); }
   function anderson(c) { var m = G().mapId;
     if (m === EXIT) return c.next('要回到報名的地方，請往這邊走。').then(function () { c.warp(RECRUIT); });
     return c.yesNo('一旦離開這張地圖，想再挑戰就得從頭開始。你還是要離開嗎？').then(function (y) { if (y) { leave(); c.warp(EXIT, 'st00'); } }); }
@@ -208,7 +208,27 @@
     (M.spawns || []).forEach(function (s) { if (once[s[1] + ',' + s[2]] && !/_once$/.test(s[0])) { var k = s[0] + '_once'; if (!MW.MOBS[k]) { MW.MOBS[k] = Object.assign({}, MW.MOBS[s[0]], { resp: 1e9 }); MW.DROPS[k] = MW.DROPS[s[0]]; } s[0] = k; } }); }
   // ---------- 電腦隊員（mw-bot.js 呼叫）：撿通行證交給隊長；第 8 關輪流站箱子組合 ----------
   K.botItem = function (id) { return id === PASS || id === KEY || id === PASS7; };
-  K.botThink = function (b, dt, T) { var g = G(); if (!L || g.mapId !== '922010800' || cleared(8)) return null;
+  // 打箱子：沒有通行證可撿時，走到還沒破的箱子旁邊打（電腦隊員都在隊長的畫面上，由隊長記錄箱子狀態）
+  function botBox(b, dt, T) { var g = G(), mid = g.mapId; if (!L || !isLdr() || !rlist(mid).length) return null;
+    if (Object.keys(g.drops).some(function (k) { var d = g.drops[k]; return d.item && K.botItem(d.item.id) && T.reachable(b, d.x, d.y); })) return null;   // 先撿通行證
+    var open = rlist(mid).map(function (r, i) { return i; }).filter(function (i) { var id = rlist(mid)[i][0]; return id !== '2201002' && id !== '2201003' && rstate(mid, i) < rlast(id); }); if (!open.length) return null;
+    var sk = b.rxSkip || (b.rxSkip = {}), mine = b.rxI != null && open.indexOf(b.rxI) >= 0 && !(sk[b.rxI] > g.t) ? b.rxI : null;
+    if (mine == null) { var taken = function (i) { return T.bots().some(function (x) { return x !== b && x.rxI === i; }) ? 600 : 0; };
+      var trap = function (i) { return rlist(mid)[i][0] === '2200002' && open.length > 1 ? 1e5 : 0; };   // 陷阱箱子留到最後（先把其他箱子打完）
+      var C = open.filter(function (i) { var p = rpos(mid, i); return !(sk[i] > g.t) && T.reachable(b, p.x, p.y); }).sort(function (i, j) { var p = rpos(mid, i), q = rpos(mid, j); return (Math.abs(p.x - b.x) + Math.abs(p.y - b.y) * 3 + taken(i) + trap(i)) - (Math.abs(q.x - b.x) + Math.abs(q.y - b.y) * 3 + taken(j) + trap(j)); });
+      if (!C.length) return null; mine = b.rxI = C[0]; b.rxT0 = g.t; }
+    var p = rpos(mid, mine), dx = p.x - b.x, dy = Math.abs(p.y - b.y);
+    if (dy < 40 && Math.abs(dx) < 70 && Math.abs(dx) > 15) { b.face = dx > 0 ? 1 : -1; b.rxT0 = g.t; return { atk: 1 }; }
+    if (g.t - (b.rxT0 || g.t) > 25) { sk[mine] = g.t + 20; b.rxI = null; return {}; }   // 25 秒還走不到：先換別的箱子
+    var side = b.x < p.x ? -1 : 1, s0 = g.segAt(p.x + side * 40, p.y, 8) ? side : -side;
+    return T.goTo(b, { x: p.x + s0 * 40, y: p.y, tol: 14 }, dt) || {}; }
+  K._rp = function (mid) { return rlist(mid).map(function (r, i) { return rpos(mid, i); }); };   // 測試用：箱子座標
+  // 電腦隊員出手時（mw-bot.js attack 呼叫）：面前的箱子被打一下
+  K.botHit = function (b, rng) { var g = G(), mid = g.mapId; if (!L || !isLdr() || !rlist(mid).length) return; var best = -1, bd = 1e9;
+    rlist(mid).forEach(function (r, i) { var id = r[0]; if (id === '2201002' || id === '2201003' || rstate(mid, i) >= rlast(id)) return; var p = rpos(mid, i), dx = (p.x - b.x) * b.face, dy = Math.abs(p.y - b.y);
+      if (dx > -25 && dx < Math.min(rng, 300) && dy < 55 && dx < bd) { bd = dx; best = i; } });
+    if (best >= 0) hitR(mid, best, meId()); };
+  K.botThink = function (b, dt, T) { var g = G(); if (L && g.mapId !== '922010800') return botBox(b, dt, T); if (!L || g.mapId !== '922010800' || cleared(8)) return null;
     var A = areas(), occ = [], P = g.pl, hum = [{ x: P.x, y: P.y, air: !P.seg }].concat(Object.keys(g.others).map(function (k) { return g.others[k]; }).filter(function (o) { return !o.bot && o.m === g.mapId; }).map(function (o) { return { x: o.x, y: o.y, air: o.a === 'jump' || o.a === 'climb' }; }));
     A.forEach(function (a, i) { if (hum.some(function (h) { return !h.air && h.x >= a.x0 && h.x <= a.x1 && h.y >= a.y0 - 4 && h.y <= a.y1 + 4; })) occ.push(i); });
     var free = A.map(function (a, i) { return i; }).filter(function (i) { return occ.indexOf(i) < 0; }), need = Math.max(0, 5 - occ.length);
