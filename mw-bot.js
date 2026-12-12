@@ -129,12 +129,16 @@
       if (Math.abs(m.x - b.x) < m.w * 0.4 + 12 && b.y > my - m.h * 0.85 && b.y - 60 < my) { var d = Math.max(1, Math.round(MW.MOBS[m.type].atk * (0.85 + Math.random() * 0.3) - JOB[b.job].def * (b.f || 1) * 0.5));
         hit(b, d, m.x); } });
     die(b);
-    if (b.hp < b.hm * 0.4 && b.potT <= 0 && (b.pots == null || b.pots > 0)) { b.potT = 6; b.pots = (b.pots == null ? 8 : b.pots) - 1; b.hp = Math.min(b.hm, b.hp + Math.round(b.hm * 0.35)); }   // 自動喝藥：每張地圖 8 瓶、6 秒一瓶、補 35%（跟玩家一樣會喝完）
+    if (b.potT <= 0) { b.potT = 0.5; var pc = (g.me.pet && g.me.pet.hp) || { on: 1, th: 50, id: 'potR' }, PD = pc.id && MW.ITEMS[pc.id];   // 自動喝藥：照寵物自動喝藥的設定（每 0.5 秒檢查、低於設定的 % 就喝設定的藥水），瓶數不限
+      if (pc.on && PD && b.hp / b.hm * 100 < pc.th) b.hp = Math.min(b.hm, b.hp + (PD.hp || 0) + Math.round(b.hm * (PD.hpR || 0) / 100)); }
   }
   function hit(b, d, mx) { var g = G(); b.hp -= d; b.inv = 1.5; b.hitT = g.t; g.dmgText(b.x, b.y - 80, d, 'hurt', 0); if (!b.rope) { b.vy = -230; b.vx = (b.x > mx ? 1 : -1) * 110; b.seg = null; b.knock = 1; b.act = null; } }
-  // 電腦隊員的等級跟著隊長（最低 Lv.21）：血量、攻擊、防禦照比例提高（不然在 Lv.35 以上的地方一下就被打倒）
-  function scale(b) { var g = G(), lv = Math.max(LV, (g.me && g.me.lv) || LV); if (b.lv === lv) return; var r = b.hm ? b.hp / b.hm : 1; b.lv = lv; b.f = lv / LV; b.hm = Math.round(JOB[b.job].hp * b.f); b.hp = Math.max(1, Math.round(b.hm * r)); }
-  function die(b) { if (b.hp > 0 || b.dead) return; b.hp = 0; b.dead = 1; b.act = null; b.rope = null; G().sys(b.n + ' 倒下了（到下一張地圖才會回來）'); }
+  // 電腦隊員的等級：在組隊任務裡＝那個組隊任務的最低等級（血量、攻擊、防禦照 Lv.21 的比例提高），其他地方 Lv.21
+  function pqLv(id) { return /^pq\d$/.test(id || '') ? 21 : /^9220(10[1-9]|11[01])\d{2}$/.test(id || '') ? 35 : 0; }   /* 922010000＝出口（旅程的終點）不算 */   // 組隊任務的最低等級：第一次同行 21、次元的裂縫 35
+  function scale(b) { var g = G(), lv = pqLv(g.mapId) || LV; if (b.lv === lv) return; var r = b.hm ? b.hp / b.hm : 1; b.lv = lv; b.f = lv / LV; b.hm = Math.round(JOB[b.job].hp * b.f); b.hp = Math.max(1, Math.round(b.hm * r)); }
+  // 原著：倒下變成墓碑，按「確定」後回到這張地圖的回城地圖復活（HP、MP 一半）；組隊任務裡倒下等於離開組隊任務。電腦隊員約 3 秒後「按確定」，到那張地圖才會再出現
+  function retOf(g) { var M = g.map; return (M && M.ret) || (/^pq/.test(g.mapId) ? '103000000' : g.mapId); }
+  function die(b) { if (b.hp > 0 || b.dead) return; var g = G(); b.hp = 0; b.dead = 1; b.deadT = g.t; b.deadRet = retOf(g); b.act = null; b.rope = null; g.sys(b.n + ' 倒下了'); }
   // 怪物的技能／遠距離攻擊打中電腦隊員（mw-mobatk.js 呼叫）：跟玩家一樣扣血、擊退、會倒下
   B.hurt = function (b, d, mx) { var g = G(); if (!b || b.dead || b.inv > 0 || g.map.safe) return false; hit(b, Math.max(1, Math.round(d - JOB[b.job].def * (b.f || 1) * 0.5)), mx); die(b); return true;
   }
@@ -314,7 +318,10 @@
     var g = G(); if (!g.me || !g.map) return;
     var p = Q().party; if (B.list.length && (!p || p.ldr !== me())) { B.list.forEach(function (b) { delete g.others[b.id]; }); NET().send('pt', { k: 'bx', L: B.list.map(function (b) { return b.id; }) }); B.list = []; B.myCtrl = null; return; }
     B.list.forEach(function (b) {
-      if (b.m !== g.mapId) { b.m = g.mapId; b.tgt = null; b.goal = null; b.cp = 0; b.pass = 0; b.need = 0; b.gave = 0; b.dead = 0; b.pots = 8; scale(b); b.hp = Math.max(b.hp, Math.round(b.hm * 0.5)); put(b, g.pl.x - 40 - 25 * B.list.indexOf(b), g.pl.y); }
+      if (b.dead && !b.away && (g.t - b.deadT > 3 || b.m !== g.mapId)) { b.away = b.deadRet; g.sys(b.n + ' 回到了「' + ((MW.MAPS[b.away] || {}).n || '城鎮') + '」'); }
+      if (b.away) { if (b.away === g.mapId && (b.m !== g.mapId || b.dead)) { b.away = null; b.dead = 0; b.m = g.mapId; scale(b); b.hp = Math.round(b.hm * 0.5); b.inv = 2; b.tgt = null; b.goal = null; b.cp = 0; b.pass = 0; b.need = 0; b.gave = 0; var sp0 = g.map.spawnAt || [g.pl.x, g.pl.y]; put(b, sp0[0], sp0[1]); g.sys(b.n + ' 復活了'); }
+        else { b.m = null; var oa = g.others[b.id] || (g.others[b.id] = { id: b.id, bot: 1, x: b.x, y: b.y, tx: b.x, ty: b.y, f: 1, n: b.n, g: b.g, j: b.job, l: b.lv || LV, hp: b.hp, hm: b.hm, w: JOB[b.job].wp }); oa.m = b.away; oa.a = 'stand'; oa.e = null; oa.seen = g.t; return; } }   // 在別張地圖（回城地圖）等隊長過去
+      if (b.m !== g.mapId) { b.m = g.mapId; b.tgt = null; b.goal = null; b.cp = 0; b.pass = 0; b.need = 0; b.gave = 0; scale(b); b.hp = Math.max(b.hp, Math.round(b.hm * 0.5)); put(b, g.pl.x - 40 - 25 * B.list.indexOf(b), g.pl.y); }
       if (b.ctrl && b.ctrl !== me() && !NET().peers[b.ctrl]) { b.ctrl = null; delete B.inp[b.id]; }
       if (b.tgt && (b.tgt.dead || !g.mobs[b.tgt.id])) b.tgt = null;
       var I = b.ctrl ? (B.inp[b.id] || {}) : (b.dead ? {} : think(b, dt) || {});

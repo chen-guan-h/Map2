@@ -102,6 +102,11 @@
   function build(id, D) {
     var M = MW.MAPS[id], segs = [];
     M.w = D.w; M.h = D.h + 120; M.y0 = 0;
+    // 原著鏡頭範圍：地圖有 VRLeft／VRTop／VRRight／VRBottom 就用它（本遊戲座標的 0～w、0～h）；沒有的話用原著用戶端的預設：
+    //   地面最左＋10、最右－10、最高－135、最低＋110（地圖檔沒有 VR 時，座標原點是最左地面－20、最高地面－600）
+    (function () { var xs = [], ys = []; D.fh.forEach(function (f) { xs.push(f[0], f[2]); ys.push(f[1], f[3]); }); (D.wall || []).forEach(function (w) { xs.push(w[0]); ys.push(w[1], w[2]); });
+      if (!xs.length) { M.vb = [0, 0, D.w, D.h]; return; } var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+      M.vb = (x0 === 20 && y0 === 600) ? [x0 + 10, y0 - 135, x1 - 10, y1 + 110] : [0, 0, D.w, D.h]; })();
     D.fh.forEach(function (f) { var x0 = Math.min(f[0], f[2]), x1 = Math.max(f[0], f[2]); if (x1 - x0 < 1) return;
       var dy = Math.abs(f[3] - f[1]), n = Math.max(1, Math.ceil(dy / 2)), w = (x1 - x0) / n;
       for (var i = 0; i < n; i++) { var a = x0 + i * w, b = x0 + (i + 1) * w; segs.push([Math.round(a), Math.round(b), Math.round(sy(f, (a + b) / 2))]); } });
@@ -200,18 +205,26 @@
     if (flip) { c.save(); c.translate(x, y); c.scale(-1, 1); if (al < 1) c.globalAlpha *= al; c.drawImage(im, -f[1], -f[2]); c.restore(); }
     else if (al < 1) { var a0 = c.globalAlpha; c.globalAlpha = a0 * al; c.drawImage(im, x - f[1], y - f[2]); c.globalAlpha = a0; } else c.drawImage(im, x - f[1], y - f[2]); }
   // 背景（螢幕座標）：front＝0 畫在最後面，front＝1 畫在角色前面
+  // 原著背景（照原著用戶端的算法）：
+  //   一般：畫面位置 = x + (鏡頭左邊＋畫面寬/2)×(100＋rx)/100 − 鏡頭左邊（rx＝−100 黏在地圖上，0 黏在畫面上，中間值是遠景視差）；y 同理用 ry
+  //   type 4、6 橫向自動捲動、5、7 直向自動捲動：每秒 rx×5（ry×5）像素；type 1、3、4、6、7 橫向平鋪，2、3、5、6、7 直向平鋪（間隔 cx／cy，0＝圖寬高）
+  //   畫面比原著 800×600 大時：越黏在畫面上的背景放得越大（才蓋得滿），黏在地圖上的保持原尺寸
+  var HT = { 1: 1, 3: 1, 4: 1, 6: 1, 7: 1 }, VT = { 2: 1, 3: 1, 5: 1, 6: 1, 7: 1 }, HS = { 4: 1, 6: 1 }, VS = { 5: 1, 7: 1 };
   MS.back = function (c, front) {
     var G = MW.G, R = MW.R, D = MS.data[G.map.ms]; if (!D) { c.fillStyle = '#0a0a14'; c.fillRect(0, 0, R.vw, R.vh); return; }
     if (!front) { c.fillStyle = '#000'; c.fillRect(0, 0, R.vw, R.vh); }
-    var vw = R.vw, vh = R.vh, camX = G.cam.x - vw / 2, camY = G.cam.y - vh / 2, off = D.off || { x: 0, y: 0 }, t = G.t;
+    var W = R.vw, H = R.vh, off = D.off || { x: 0, y: 0 }, camL = G.cam.x - W / 2 + off.x, camT = G.cam.y - H / 2 + off.y, t = G.t, k = Math.max(W / 800, H / 600);
     c.imageSmoothingEnabled = false;
-    D.bg.forEach(function (b) { if (!!b.fr !== !!front) return; var T = b.t, rX = [1, 3, 4, 6].indexOf(T) >= 0, rY = [2, 3, 5, 7].indexOf(T) >= 0, sx = b.cx || b.w, sy2 = b.cy || b.h;
-      var x = b.x + vw / 2 - (camX + off.x + vw / 2) * b.rx / 100, y = b.y + vh / 2 - (camY + off.y + vh / 2) * b.ry / 100;
-      if (T === 4 || T === 6) x = b.x + t * b.rx; if (T === 5 || T === 7) y = b.y + t * b.ry;   // 自動捲動
-      var xs = rX ? Math.floor((-x - b.w) / sx) : 0, xe = rX ? Math.ceil((vw - x + b.w) / sx) : 0, ys = rY ? Math.floor((-y - b.h) / sy2) : 0, ye = rY ? Math.ceil((vh - y + b.h) / sy2) : 0;
-      if (xe - xs > 60 || ye - ys > 60) return;
+    D.bg.forEach(function (b) { if (!!b.fr !== !!front) return; var T = b.t, seq = D.seq[b.s]; if (!seq || !seq[0]) return;
+      var still = function (tiled, r) { return tiled ? 1 : Math.max(0, Math.min(1, 1 + r / 100)); }, m = k <= 1 ? 1 : 1 + (k - 1) * Math.min(still(HT[T], b.rx), still(VT[T], b.ry));
+      var x = HS[T] ? b.x + t * b.rx * 5 - camL : b.x + (camL + W / 2) * (100 + b.rx) / 100 - camL;
+      var y = VS[T] ? b.y + t * b.ry * 5 - camT : b.y + (camT + H / 2) * (100 + b.ry) / 100 - camT;
+      x += (m - 1) * b.x; y += (m - 1) * b.y;
+      var f0 = seq[0], ox = b.f ? (b.w - f0[1]) : f0[1], oy = f0[2], sx = (b.cx || b.w) * m, sy2 = (b.cy || b.h) * m, xs = [x], ys = [y], i;
+      if (HT[T] && sx > 0) { xs = []; for (i = (((x - ox * m) % sx) + sx) % sx - sx + ox * m; i - ox * m < W; i += sx) xs.push(i); if (xs.length > 80) return; }
+      if (VT[T] && sy2 > 0) { ys = []; for (i = (((y - oy * m) % sy2) + sy2) % sy2 - sy2 + oy * m; i - oy * m < H; i += sy2) ys.push(i); if (ys.length > 80) return; }
       var a0 = c.globalAlpha; c.globalAlpha = (b.a == null ? 255 : b.a) / 255;
-      for (var xi = xs; xi <= xe; xi++) for (var yi = ys; yi <= ye; yi++) drawS(c, D, D.seq[b.s], t, Math.round(x + xi * sx), Math.round(y + yi * sy2), b.f);
+      xs.forEach(function (ax) { ys.forEach(function (ay) { if (m === 1) drawS(c, D, seq, t, Math.round(ax), Math.round(ay), b.f); else { c.save(); c.translate(ax, ay); c.scale(m, m); drawS(c, D, seq, t, 0, 0, b.f); c.restore(); } }); });
       c.globalAlpha = a0; });
   };
   // 物件、地形圖塊（世界座標，只畫畫面內）＋看得到的傳送點

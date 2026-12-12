@@ -15,8 +15,16 @@
   };
   function tile(c, tx, ty, x, y, w, h) { var I = G.img.set; if (!I) return; c.drawImage(I, tx * 16, ty * 16, 16, 16, x, y, w || T, h || T); }
   // ---------- 鏡頭 ----------
+  // 原著鏡頭（原著用戶端的跟隨濾波）：瞄準腳底上方 50 像素的點，x、y 各自算；離目標 28 像素以內不動，
+  //   超過時落後 (k×d)/(ms×d＋k)（k＝100000）──小移動慢慢跟、遠距離很快追上；最後限制在地圖的鏡頭範圍（VR）內，地圖比畫面窄就置中
   function camera(dt) {
-    var P = G.camFollow || G.pl, M = G.map, tx = P.x, ty = P.y - 60;   // 控制電腦隊員時鏡頭跟著它
+    var P = G.camFollow || G.pl, M = G.map;
+    if (M && M.vb) { var F = G.camF; if (!F || F.m !== G.mapId || F.who !== P) F = G.camF = { m: G.mapId, who: P, x: P.x, y: P.y - 50 };
+      var ms = Math.min(dt, 0.1) * 1000, K = 100000, ax = function (from, to) { var d = Math.abs(to - from), left = d > 28 ? (K * d) / (ms * d + K) : d; return to < from ? to + left : to - left; };
+      F.x = ax(F.x, P.x); F.y = ax(F.y, P.y - 50); var B = M.vb, hw0 = R.vw / 2, hh0 = R.vh / 2;
+      G.cam.x = B[2] - B[0] < R.vw ? (B[0] + B[2]) / 2 : Math.max(B[0] + hw0, Math.min(B[2] - hw0, F.x));
+      G.cam.y = B[3] - B[1] < R.vh ? (B[1] + B[3]) / 2 : Math.max(B[1] + hh0, Math.min(B[3] - hh0, F.y)); return; }
+    var tx = P.x, ty = P.y - 60;   // 控制電腦隊員時鏡頭跟著它
     G.cam.x += (tx - G.cam.x) * Math.min(1, dt * 6); G.cam.y += (ty - G.cam.y) * Math.min(1, dt * 5);
     var hw = R.vw / 2, hh = R.vh / 2;
     G.cam.x = M.w < R.vw ? M.w / 2 : Math.max(hw, Math.min(M.w - hw, G.cam.x)); G.cam.y = Math.max(M.y0 ? M.y0 + hh : hh - 200, Math.min(M.h - hh, G.cam.y));   // 砍掉上半部的地圖：鏡頭不往上看
