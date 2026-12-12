@@ -39,7 +39,7 @@
     var P = G().pl, b = { id: 'bot:' + String(me()).slice(0, 6) + ':' + (++seq), n: '電腦' + J.n + n, job: job, g: g, look: randLook(g), x: P.x - 30 * (bots().length + 1), y: P.y, vx: 0, vy: 0, seg: null, rope: null, face: 1, anim: 'stand',
       hp: JOB[job].hp, hm: JOB[job].hp, mode: 'auto', cmd: null, ctrl: null, atkT: 0, act: null, actT: 0, inv: 0, cp: 0, pass: 0, need: 0, m: G().mapId, potT: 0, stuck: 0, goal: null };
     b.seg = G().groundBelow(b.x, b.y - 4); if (b.seg) b.y = b.seg.y;
-    MW.AV.preload(b.look, g); if (job === 'brawler' && MW.J2 && MW.J2.load) MW.J2.load('pirate'); B.list.push(b); p.mem.push([b.id, b.n]); sendRos(); G().sys(b.n + '（Lv.' + LV + '）加入了隊伍', 'exp'); MW.UI.render();
+    MW.AV.preload(b.look, g); if (job === 'brawler' && MW.J2 && MW.J2.load) MW.J2.load('pirate'); scale(b); b.hp = b.hm; B.list.push(b); p.mem.push([b.id, b.n]); sendRos(); G().sys(b.n + '（Lv.' + LV + '）加入了隊伍', 'exp'); MW.UI.render();
   };
   B.remove = function (id) { var b = find(id); if (!b) return; B.list = B.list.filter(function (x) { return x !== b; }); delete G().others[id]; var p = Q().party; if (p) { p.mem = p.mem.filter(function (m) { return m[0] !== id; }); sendRos(); } NET().send('pt', { k: 'bx', L: [id] }); G().sys(b.n + ' 離開了隊伍'); };
   // ---------- 指令 ----------
@@ -116,20 +116,27 @@
     botFx(sk, J.fx, b.x, b.y, b.face, tx, hx, hy); NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, sk: sk, fx: J.fx, a: b.act, x: Math.round(b.x), y: Math.round(b.y), f: b.face, tx: Math.round(tx), hx: hx, hy: hy });
     if (MW.LPQ && MW.LPQ.botHit) MW.LPQ.botHit(b, J.rng);   // 玩具城組隊任務：打到面前的箱子
     if (!m) return;
-    var D = MW.MOBS[m.type], v = Math.max(1, Math.round(J.atk[0] + Math.random() * (J.atk[1] - J.atk[0]) - D.def * 0.6)); if (g.gm && g.gm.oneHit) v = m.hp + 1;
+    var D = MW.MOBS[m.type], v = Math.max(1, Math.round((J.atk[0] + Math.random() * (J.atk[1] - J.atk[0])) * (b.f || 1) - D.def * 0.6)); if (g.gm && g.gm.oneHit) v = m.hp + 1;
     g.dmgText(m.x, m.y - m.h - 6, v, 'other', 0.2); m.hitT = g.t + 0.2;
     if (g.auth) g.hitMobs([[m.id, [v]]], b.id); else NET().send('mh', { m: g.mapId, L: [[m.id, [v]]], b: b.id });
   }
   // ---------- 被怪物碰到、喝藥、倒下 ----------
   function hurtCheck(b, dt) {
     var g = G(); b.potT -= dt;
-    if (b.dead) { if (g.t > b.revT) { b.dead = 0; b.hp = Math.round(b.hm * 0.5); var sp = g.map.spawnAt || [g.pl.x, g.pl.y]; put(b, sp[0], sp[1]); b.inv = 2; } return; }
-    if (b.inv > 0 || g.map.safe || (g.gm && g.gm.god)) return;
+    if (b.dead) return;   // 跟玩家一樣：倒下就躺著，換地圖（隊長走到下一張地圖）才會回來
+    if (b.inv > 0 || g.map.safe) return;
     Object.keys(g.mobs).forEach(function (k) { var m = g.mobs[k]; if (m.dead || b.inv > 0) return; var my = m.y + (m.yo || 0);
-      if (Math.abs(m.x - b.x) < m.w * 0.4 + 12 && b.y > my - m.h * 0.85 && b.y - 60 < my) { var d = Math.max(1, Math.round(MW.MOBS[m.type].atk * (0.85 + Math.random() * 0.3) - JOB[b.job].def * 0.5));
-        b.hp -= d; b.inv = 1.5; b.hitT = g.t; g.dmgText(b.x, b.y - 80, d, 'hurt', 0); if (!b.rope) { b.vy = -230; b.vx = (b.x > m.x ? 1 : -1) * 110; b.seg = null; b.knock = 1; b.act = null; } } });
-    if (b.hp <= 0) { b.hp = 0; b.dead = 1; b.revT = g.t + 8; b.act = null; g.sys(b.n + ' 倒下了，8 秒後回到地圖入口'); return; }
-    if (b.hp < b.hm * 0.45 && b.potT <= 0) { b.potT = 4; b.hp = Math.min(b.hm, b.hp + Math.round(b.hm * 0.5)); }   // 自動喝藥（電腦隊員的藥水不用錢）
+      if (Math.abs(m.x - b.x) < m.w * 0.4 + 12 && b.y > my - m.h * 0.85 && b.y - 60 < my) { var d = Math.max(1, Math.round(MW.MOBS[m.type].atk * (0.85 + Math.random() * 0.3) - JOB[b.job].def * (b.f || 1) * 0.5));
+        hit(b, d, m.x); } });
+    die(b);
+    if (b.hp < b.hm * 0.4 && b.potT <= 0 && (b.pots == null || b.pots > 0)) { b.potT = 6; b.pots = (b.pots == null ? 8 : b.pots) - 1; b.hp = Math.min(b.hm, b.hp + Math.round(b.hm * 0.35)); }   // 自動喝藥：每張地圖 8 瓶、6 秒一瓶、補 35%（跟玩家一樣會喝完）
+  }
+  function hit(b, d, mx) { var g = G(); b.hp -= d; b.inv = 1.5; b.hitT = g.t; g.dmgText(b.x, b.y - 80, d, 'hurt', 0); if (!b.rope) { b.vy = -230; b.vx = (b.x > mx ? 1 : -1) * 110; b.seg = null; b.knock = 1; b.act = null; } }
+  // 電腦隊員的等級跟著隊長（最低 Lv.21）：血量、攻擊、防禦照比例提高（不然在 Lv.35 以上的地方一下就被打倒）
+  function scale(b) { var g = G(), lv = Math.max(LV, (g.me && g.me.lv) || LV); if (b.lv === lv) return; var r = b.hm ? b.hp / b.hm : 1; b.lv = lv; b.f = lv / LV; b.hm = Math.round(JOB[b.job].hp * b.f); b.hp = Math.max(1, Math.round(b.hm * r)); }
+  function die(b) { if (b.hp > 0 || b.dead) return; b.hp = 0; b.dead = 1; b.act = null; b.rope = null; G().sys(b.n + ' 倒下了（到下一張地圖才會回來）'); }
+  // 怪物的技能／遠距離攻擊打中電腦隊員（mw-mobatk.js 呼叫）：跟玩家一樣扣血、擊退、會倒下
+  B.hurt = function (b, d, mx) { var g = G(); if (!b || b.dead || b.inv > 0 || g.map.safe) return false; hit(b, Math.max(1, Math.round(d - JOB[b.job].def * (b.f || 1) * 0.5)), mx); die(b); return true;
   }
   // ---------- 撿通行券 ----------
   function pick(b) {
@@ -168,10 +175,10 @@
       base.forEach(function (v, bp) { var sx = v[0], by = v[1]; if (top) add(bp, top._p, 'rope', sx, r.x, 30 + (r.y1 - r.y0) * 0.6, { r: r, ex: 'top' });
         [-1, 1].forEach(function (d) { var lb = below(r.x + d * 45, r.y0 - 2, null); if (lb && lb._p !== bp && lb.y < by - 10) add(bp, lb._p, 'rope', sx, r.x + d * 45, 40 + (r.y1 - r.y0) * 0.6, { r: r, ex: d }); });
         // 繩子中間旁邊的平台：爬到平台高度往旁邊跳下繩子（原著在繩子上任何高度都能按方向＋跳躍離開）
-        S.forEach(function (s) { if (s._p === bp || s.y <= r.y0 + 16 || s.y >= by - 10 || s.y >= r.y1 + 4) return; var d = s.x0 > r.x ? 1 : s.x1 < r.x ? -1 : 0, gx = d > 0 ? s.x0 - r.x : r.x - s.x1; if (!d || gx < 6 || gx > 70) return;
+        S.forEach(function (s) { if (s._p === bp || s.y <= r.y0 + 16 || s.y >= by - 10 || s.y >= r.y1 + 4) return; var d = s.x0 > r.x ? 1 : s.x1 < r.x ? -1 : 0, gx = d > 0 ? s.x0 - r.x : r.x - s.x1; if (!d || gx < 6 || gx > 32) return;   /* 從平台高度跳下繩子只飛得到約 45 像素 */
           add(bp, s._p, 'rope', sx, d > 0 ? s.x0 + 12 : s.x1 - 12, 45 + (by - s.y) * 0.6 + gx, { r: r, ex: d, ey: s.y - 14 }); });
         // 離繩子比較遠的平台：先爬高一點再往旁邊跳下繩子，在空中一路按方向落到平台上（原著跳下繩子是 1.3 倍走路速度、跳一半高）
-        S.forEach(function (s) { if (s._p === bp || s.y >= by - 10) return; var d = s.x0 > r.x ? 1 : s.x1 < r.x ? -1 : 0, gx = d > 0 ? s.x0 - r.x : r.x - s.x1; if (!d || gx <= 70 || gx > 320 || s.x1 - s.x0 < 40) return;
+        S.forEach(function (s) { if (s._p === bp || s.y >= by - 10) return; var d = s.x0 > r.x ? 1 : s.x1 < r.x ? -1 : 0, gx = d > 0 ? s.x0 - r.x : r.x - s.x1; if (!d || gx <= 32 || gx > 320 || s.x1 - s.x0 < 40) return;
           var D = gx + Math.min(30, (s.x1 - s.x0) / 2), t = D / WALK, t1 = (MAXFALL + 300) / GRAV, drop = t <= t1 ? -300 * t + GRAV / 2 * t * t : -300 * t1 + GRAV / 2 * t1 * t1 + MAXFALL * (t - t1), ey = s.y - drop - 3;
           if (ey < r.y0 + 16 || ey > r.y1 - 4) return; add(bp, s._p, 'rope', sx, d > 0 ? s.x0 + D - gx : s.x1 - (D - gx), 60 + (by - ey) * 0.6 + gx, { r: r, ex: d, ey: ey, far: 1 }); }); });
       if (top) { var dn = below(r.x, r.y1 - 2, top._p); if (dn) add(top._p, dn._p, 'down', r.x, r.x, 30 + (r.y1 - r.y0) * 0.5, { r: r }); } });
@@ -264,7 +271,7 @@
   function think(b, dt) {
     var g = G(), pq = Q().pq(), st = /^pq\d$/.test(g.mapId) && pq ? +g.mapId.slice(2) : 0, md = b.mode;
     if (md === 'wait') return {};
-    if (md === 'auto' && MW.LPQ && MW.LPQ.on()) { var lp = MW.LPQ.botThink(b, dt, { goTo: goTo, combos: combos, bots: bots, reachable: reachable }); if (lp) return lp;   // 玩具城組隊任務第 8 關站箱子
+    if (md === 'auto' && MW.LPQ && MW.LPQ.on()) { var lp = MW.LPQ.botThink(b, dt, { goTo: goTo, combos: combos, bots: bots, reachable: reachable, hunt: hunt }); if (lp) return lp;   // 玩具城組隊任務第 8 關站箱子
       var dl = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && MW.LPQ.botItem(d.item.id) && !d.pending && reachable(b, d.x, d.y) && (!d.owner || d.owner === b.id || g.t - d.t0 > 15); }).sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
       if (dl) return goTo(b, { x: dl.x, y: dl.y, tol: 14 }, dt) || {}; }
     if (md === 'spot') { var t0 = spotTarget(b.cmd); return t0 ? (goTo(b, t0, dt) || {}) : {}; }
@@ -307,13 +314,13 @@
     var g = G(); if (!g.me || !g.map) return;
     var p = Q().party; if (B.list.length && (!p || p.ldr !== me())) { B.list.forEach(function (b) { delete g.others[b.id]; }); NET().send('pt', { k: 'bx', L: B.list.map(function (b) { return b.id; }) }); B.list = []; B.myCtrl = null; return; }
     B.list.forEach(function (b) {
-      if (b.m !== g.mapId) { b.m = g.mapId; b.tgt = null; b.goal = null; b.cp = 0; b.pass = 0; b.need = 0; b.gave = 0; b.dead = 0; b.hp = Math.max(b.hp, Math.round(b.hm * 0.5)); put(b, g.pl.x - 40 - 25 * B.list.indexOf(b), g.pl.y); }
+      if (b.m !== g.mapId) { b.m = g.mapId; b.tgt = null; b.goal = null; b.cp = 0; b.pass = 0; b.need = 0; b.gave = 0; b.dead = 0; b.pots = 8; scale(b); b.hp = Math.max(b.hp, Math.round(b.hm * 0.5)); put(b, g.pl.x - 40 - 25 * B.list.indexOf(b), g.pl.y); }
       if (b.ctrl && b.ctrl !== me() && !NET().peers[b.ctrl]) { b.ctrl = null; delete B.inp[b.id]; }
       if (b.tgt && (b.tgt.dead || !g.mobs[b.tgt.id])) b.tgt = null;
       var I = b.ctrl ? (B.inp[b.id] || {}) : (b.dead ? {} : think(b, dt) || {});
       step(b, I, dt); hurtCheck(b, dt); if (!b.ctrl && !b.dead && b.mode !== 'wait' && !b.gave) pick(b);
       var o = g.others[b.id] || (g.others[b.id] = { id: b.id, bot: 1 });
-      o.m = g.mapId; o.x = o.tx = b.x; o.y = o.ty = b.y; o.f = b.face; o.a = b.anim; o.n = b.n; o.g = b.g; o.j = b.job; o.l = LV; o.hp = b.hp; o.hm = b.hm; o.w = JOB[b.job].wp; o.seen = g.t; o.c = b.cm ? 1 : 0; o.rp = b.rope && b.rope.kind !== 'ladder' ? 1 : 0; o.e = b.dead ? 'stunned' : (g.t - (b.hitT || -9) < 0.9 && b.inv > 0 ? 'hit' : '');
+      o.m = g.mapId; o.x = o.tx = b.x; o.y = o.ty = b.y; o.f = b.face; o.a = b.anim; o.n = b.n; o.g = b.g; o.j = b.job; o.l = b.lv || LV; o.hp = b.hp; o.hm = b.hm; o.w = JOB[b.job].wp; o.seen = g.t; o.c = b.cm ? 1 : 0; o.rp = b.rope && b.rope.kind !== 'ladder' ? 1 : 0; o.e = b.dead ? 'stunned' : (g.t - (b.hitT || -9) < 0.9 && b.inv > 0 ? 'hit' : '');
       o.lk = o.lk || MW.AV.fix(MW.AV.withEquip(b.look, { weapon: { id: JOB[b.job].wp } }), b.g); o.md = b.mode; o.ct = b.ctrl; o.cp = b.cp; o.ps = b.pass; o.ow = me();
       if (b.act) { o.act = b.act; o.actT = g.t - 0.5 + b.actT; }
     });

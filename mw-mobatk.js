@@ -107,6 +107,10 @@
     hitFx(o, a, P, m.x, me()); NET().send('mah', { m: g.mapId, mt: mobId(m), k: a.index, mx: Math.round(m.x) });
     var S = MW.SND, e = S && S.mob && S.mob[o.id]; if (e && e['CharDam' + a.n]) S.play(e['CharDam' + a.n]);
   }
+  // 電腦隊員也會被怪物的招式打中（跟玩家一樣扣血、會倒下；mw-bot.js 的 BOT.hurt）
+  function pow(L) { var a = L.a, o = L.o, p = a.magic ? (a.mad != null ? a.mad : o.mad) : (a.pad != null ? a.pad : o.pad); if (L.m.disT > G().t && !a.magic) p += L.m.disX || 0; return Math.max(1, p); }
+  function botsIn(test) { var B = MW.BOT; if (!B || !B.hurt || !B.list) return []; return B.list.filter(function (b) { return !b.dead && test(body(b.x, b.y), b); }); }
+  function hurtBot(L, b) { if (MW.BOT.hurt(b, pow(L), L.m.x)) hitFx(L.o, L.a, { x: b.x, y: b.y, face: b.face }, L.m.x, null); }
   function hitFx(o, a, P, mx, pid) {
     if (!a.hit) return; var knock = mx > P.x ? -1 : 1;
     if (a.attach) FX.push({ o: o, fr: a.hit, t0: G().t, pid: pid, flip: (P.face || P.f || 1) > 0 });
@@ -119,9 +123,11 @@
       if (!g.mobs[L.m.id] && !L.ball) return false;
       if (L.ball) { if (g.t >= L.e) return false; if (g.t < L.s) return true; if (L.hit) return true;
         var k = (g.t - L.s) / Math.max(0.001, L.e - L.s), bx = L.sx + (L.ex - L.sx) * k, by = L.sy + (L.ey - L.sy) * k, B = body(P.x, P.y);
-        if (canHurt(L.m) && bx >= B.l && bx < B.r && by >= B.t && by < B.b) { L.hit = 1; hurt(L); return false; } return true; }
+        if (canHurt(L.m) && bx >= B.l && bx < B.r && by >= B.t && by < B.b) { L.hit = 1; hurt(L); return false; }
+        var hb = !L.m.dead && botsIn(function (Q) { return bx >= Q.l && bx < Q.r && by >= Q.t && by < Q.b; })[0]; if (hb) { L.hit = 1; hurtBot(L, hb); return false; } return true; }
       if (g.t < L.at) return true;
       if (L.a.tremble && MW.V83FX && MW.V83FX.shake) MW.V83FX.shake(30);
+      if (L.tg == null && L.m && !L.m.dead && !g.map.safe) botsIn(function (Q) { return meet(L.rect, Q) && (L.a.type !== 0 || !L.a.jump); }).forEach(function (b) { hurtBot(L, b); });
       if (!canHurt(L.m)) return false;
       var hit = L.tg != null ? L.tg === me() : (meet(L.rect, body(P.x, P.y)) && (L.a.type !== 0 || !L.a.jump || !!P.seg));
       if (hit) hurt(L); return false; });

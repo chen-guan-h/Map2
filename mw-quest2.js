@@ -311,8 +311,21 @@
     }).then(function () { close(); MW.UI && MW.UI.st && MW.UI.st.win === 'quest' && MW.UI.render(); }, function (e) { close(); if (e !== END) console.error(e); });
   }
   QD.talk = talk;
+  // 召喚袋（原著 Consume 0210）：用了在身邊召喚怪物，每一隻各自擲機率；村莊等安全地圖不能用
+  (function hookSack() { var UI = MW.UI, N0 = NET(); if (!UI || !UI.useItem || !G() || !N0 || !N0.handlers.gm) return setTimeout(hookSack, 500); var u0 = UI.useItem;
+    var gm0 = N0.handlers.gm; N0.handlers.gm = function (d) { var self = this, args = arguments, D = d && d.op === 'spawn' && MW.MOBS[d.type]; if (D && window.MWA && !window.MWA.mobs[D.art]) { load(D.id).then(function () { if (window.MWA.mobs[D.art]) gm0.apply(self, args); }); return; } return gm0.apply(this, arguments); };   // 別人用召喚袋：怪物圖還沒載入就先載入再生怪
+    function load(id) { var A = window.MWA && window.MWA.mobs; if (!A || A['ms_' + id]) return Promise.resolve(); return new Promise(function (r) { var s = document.createElement('script'); s.src = 'mw-mob-' + id + '.js?v=29'; s.onload = s.onerror = function () { r(); }; document.head.appendChild(s); }); }
+    function key(id) { return Object.keys(MW.MOBS).filter(function (k) { return MW.MOBS[k].id === id; })[0]; }
+    UI.useItem = function (idx) { var g = G(), it = g.me.inv.use[idx], D = it && MW.ITEMS[it.id]; if (!D || !D.summon) return u0.apply(this, arguments);
+      if (g.pl.dead) return; if (g.map.safe || g.map.town || /^9220/.test(g.mapId)) { g.sys('這裡不能使用「' + D.n + '」。'); return; }
+      var L = D.summon.filter(function (x) { return Math.random() * 100 < x[1] && key(x[0]); }).map(function (x) { return key(x[0]); }); if (!L.length) L = [key(D.summon[0][0])].filter(Boolean);
+      it.q--; if (it.q <= 0) g.me.inv.use.splice(idx, 1); UI.slotDirty = 1; if (UI.st.win === 'inv') UI.render(); g.sys('使用了「' + D.n + '」，袋子裡的怪物跑出來了！'); g.snd && g.snd('pick');
+      var mid = g.mapId, x = g.pl.x, y = g.pl.y;
+      Promise.all(L.map(function (k) { return load(MW.MOBS[k].id); })).then(function () { var g2 = G(); if (g2.mapId !== mid) return;
+        L.forEach(function (k, i) { var px = x + (i - (L.length - 1) / 2) * 30; if (g2.auth) g2.spawnMob(k, px, y, 'gm'); else NET().send('gm', { op: 'spawn', m: mid, type: k, x: px, y: y, n: 1 }); }); }); };
+  })();
   // 任務資料檔（mw-q-*.js）沒載入成功的話（網路斷掉、檔案沒更新到），NPC 會沒有對話也沒有任務 → 自動重新下載一次；開發者模式會提示
-  var QFILES = { 'mw-q-maple.js?v=67': '1021', 'mw-q-vic1.js?v=67': '2000', 'mw-q-vic2.js?v=67': '2040', 'mw-q-oss.js?v=89': '3200' };
+  var QFILES = { 'mw-q-maple.js?v=67': '1021', 'mw-q-vic1.js?v=67': '2000', 'mw-q-vic2.js?v=67': '2040', 'mw-q-oss.js?v=90': '3200' };
   setTimeout(function chk(n) { n = n || 0; var miss = Object.keys(QFILES).filter(function (f) { return !QD.q[QFILES[f]]; }); if (!miss.length) return;
     var g = G(); if (g && g.sys && localStorage.getItem('mw_gm') === '1') g.sys('[診斷] 任務資料沒有載入：' + miss.map(function (f) { return f.split('?')[0]; }).join('、') + (n ? '（重新下載失敗）' : '（重新下載中）'));
     if (n >= 2) return; miss.forEach(function (f) { var s = document.createElement('script'); s.src = f + '&t=' + Date.now(); document.head.appendChild(s); }); setTimeout(function () { chk(n + 1); }, 8000); }, 6000);
