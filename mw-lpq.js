@@ -138,8 +138,10 @@
       Object.keys(g.drops).some(function (k) { var d = g.drops[k]; if (!d.item || d.item.id !== want || (d.pop || 0) < 1) return false; var dx = d.x - p.x, dy = d.y - p.y; if (dx < ev.lt[0] - 10 || dx > ev.rb[0] + 10 || dy < ev.lt[1] - 30 || dy > ev.rb[1] + 30) return false;
         if (d.rxT == null) d.rxT = g.t; if (g.t - d.rxT < 5) return false;   // 原著 ActivateItemReactor：落在箱子上 5 秒後才觸發
         delete g.drops[k]; NET().send('dr', { m: mid, rm: [k] }); if (isLdr()) hitR(mid, i, meId(), 1); else send({ k: 'lrh', m: mid, i: i, f: 1 }, party().ldr); return true; }); }); }
-  function drawR(c) { var g = G(), mid = g.mapId; if (!L || !rlist(mid).length) return; rload(); if (!RA) return;
+  var RPG = {};   // 箱子畫在哪一層（原著：離它最近的地面那層）
+  function drawR(c, l) { var g = G(), mid = g.mapId; if (!L || !rlist(mid).length || l === 'p') return; rload(); if (!RA) return;
     rlist(mid).forEach(function (r, i) { var A = RA.r[ART[r[0]]]; if (!A) return; var s = rstate(mid, i), p = rpos(mid, i), an = ANI[mid + ':' + i], f = null;
+      if (l != null) { var pk = mid + ':' + i; if (RPG[pk] == null) RPG[pk] = MW.MSMAP.pageNear ? MW.MSMAP.pageNear(p.x, p.y) : 7; if (RPG[pk] !== l) return; }
       if (an) { var H = (A[an.from] || {}).hit || [], ms = (g.t - an.t0) * 1000; for (var j = 0; j < H.length; j++) { if (ms < H[j][3]) { f = H[j]; break; } ms -= H[j][3]; } if (!f) delete ANI[mid + ':' + i]; }
       if (!f) f = A[Math.min(s, A.length - 1)] && A[Math.min(s, A.length - 1)].img; if (!f) return; var im = rimg(f[0]); if (!im || im.width <= 1) return;
       c.save(); c.translate(Math.round(p.x), Math.round(p.y)); if (p.f) c.scale(-1, 1); c.drawImage(im, -f[1], -f[2]); c.restore(); }); }
@@ -253,7 +255,7 @@
     var ld = MW.MSMAP.load; MW.MSMAP.load = function (id) { return ld.apply(this, arguments).then(function (r) { if (inEvent(id) || id === EXIT) patch(String(id)); return r; }); };
     var at = g.attack; g.attack = function (sk) { var r = at.apply(this, arguments); if (r && L && rlist(g.mapId).length) { var J = g.job(), S = sk && MW.SKILLS[sk], rg2 = S ? (S.range || J.range) : J.range; tryHit(rg2 > 150 ? 300 : 90); } return r; };
     var hc = g.hitChance; g.hitChance = function (D) { if (D && D.inv) return 0; return hc.apply(this, arguments); };   // 原著 invincible：打不倒的積木巨人王
-    var wd = MW.MSMAP.world; MW.MSMAP.world = function (c) { var r = wd.apply(this, arguments); try { drawR(c); } catch (e) { } return r; };
+    var wd = MW.MSMAP.world; MW.MSMAP.world = function (c, l) { var r = wd.apply(this, arguments); try { drawR(c, l); } catch (e) { } return r; };
     var up = g.update; g.update = function (dt) { var r = up.apply(this, arguments); if (L) { dropCheck(); if (g.mapId !== K._m) { K._m = g.mapId; if (inEvent(g.mapId) && !isLdr() && party()) send({ k: 'lrq' }, party().ldr); if (rlist(g.mapId).length) rload(); } } return r; };
     setTimeout(function () { var D = MW.MOBS.m9300013; if (D) D.inv = 1; }, 0);
     setInterval(function () { var S = MW.QD && MW.QD.scr; if (S && S[2040034] !== redSign) S[2040034] = redSign; }, 1000);   // 蓋掉天空之城、玩具城模組裡「還沒開放」的紅色告示牌

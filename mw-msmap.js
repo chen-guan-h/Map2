@@ -229,6 +229,9 @@
       c.globalAlpha = a0; });
   };
   // 物件、地形圖塊（世界座標，只畫畫面內）＋看得到的傳送點
+  // 原著：箱子（reactor）畫在離它最近的地面那一層（量到每段地面的中點）
+  MS.pageNear = function (x, y) { var G = MW.G, D = MS.data[G.map.ms], FL = D && (window.MW_FHL || {})[D.id]; if (!FL || !FL[0]) return 7; var best = 7, bd = 1e18;
+    D.fh.forEach(function (f, i) { if (Math.abs(f[2] - f[0]) < 8) return; var dx = (f[0] + f[2]) / 2 - x, dy = (f[1] + f[3]) / 2 - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = +FL[0][i]; } }); return best; };
   // l＝0～7：只畫那一層（原著一層一層畫，中間插入站在那層的角色、怪物）；l＝'p'：只畫傳送點；不給：全部
   MS.world = function (c, l) {
     var G = MW.G, R = MW.R, D = MS.data[G.map.ms]; if (!D) return; var t = G.t, x0 = G.cam.x - R.vw / 2 - 200, x1 = G.cam.x + R.vw / 2 + 200, y0 = G.cam.y - R.vh / 2 - 200, y1 = G.cam.y + R.vh / 2 + 200;

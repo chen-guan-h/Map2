@@ -294,6 +294,7 @@
     if (m.knock > 0) { m.knock -= dt; if (m.kv == null) m.kv = 130; m.x += m.kdir * m.kv * dt; m.kv = Math.max(0, m.kv - 400 * dt); if (m.knock <= 0) m.kv = null;   /* 原著：被打退從 130 像素/秒開始，每秒減速 400 */ m.x = Math.max(m.x0, Math.min(m.x1, m.x)); m.st = 'hit'; return; }
     var tgt = m.aggro && m.aggroT > G.t ? m.aggro : null, tx = null;
     if (tgt) { if (tgt === (NET.me || 'me')) tx = G.pl.x; else if (G.others[tgt]) tx = G.others[tgt].x; }
+    var NMV = (window.MW_MOBPUSH || {})[String(D.id)]; if (NMV && !NMV[1]) { m.st = 'stand'; return; }   // 原著：沒有走路／飛行動作的怪物（例如掛在網上的蜘蛛、假人）不會移動
     if (D.ai === 'hop') {
       if (m.hop) { m.hop.t += dt; m.x += m.dir * 70 * dt; m.x = Math.max(m.x0, Math.min(m.x1, m.x)); m.yo = -Math.sin(Math.min(1, m.hop.t / 0.5) * Math.PI) * 40; m.st = 'move'; if (m.hop.t > 0.5) { m.hop = null; m.yo = 0; m.st = 'stand'; m.stT = 1 + Math.random() * 2; } return; }
       if (m.stT <= 0) { if (tx != null) m.dir = tx > m.x ? 1 : -1; else if (Math.random() < 0.4) m.dir = -m.dir; m.hop = { t: 0 }; }

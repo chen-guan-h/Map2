@@ -59,9 +59,10 @@
     if (ph < R[k].begin + tm) return s.x + (x0 - s.x) * ((ph - R[k].begin) / tm);   // 出港
     return null; }
   var hook = setInterval(function () { var MS = MW.MSMAP; if (!MS || !MS.world) return; clearInterval(hook); var w0 = MS.world;
-    MS.world = function (c) { var g = G(), D = g && g.map && MS.data[g.map.ms];
+    MS.world = function (c, l) { var g = G(), D = g && g.map && MS.data[g.map.ms], after = l != null, r0;
+      if (after) { r0 = w0.apply(this, arguments); if (l !== (D && D.ship && D.ship.z || 0)) return r0; }   // 原著：船畫在它那一層（shipObj 的 z，沒寫＝0）的地圖物件之後
       if (D && D.ship) { var x = shipPos(D, +g.mapId), F = D.seq[D.ship.s], f = F && F[0];
         if (x != null && f) { var I = img(D.img[f[0]]); if (I.complete && I.naturalWidth) { c.save(); c.imageSmoothingEnabled = false;
           if (D.ship.f) { c.translate(Math.round(x), D.ship.y); c.scale(-1, 1); c.drawImage(I, -f[1], -f[2]); } else c.drawImage(I, Math.round(x - f[1]), Math.round(D.ship.y - f[2])); c.restore(); } } }
-      return w0.apply(this, arguments); }; }, 50);
+      return after ? r0 : w0.apply(this, arguments); }; }, 50);
 })();
