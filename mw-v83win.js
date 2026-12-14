@@ -128,17 +128,23 @@
     // ==================== 裝備 ====================
     function mkEq() { var o = win('eq', A.equip.bg);
       o.slotAt = function (lx, ly) { var cc = Math.floor((lx - 5) / 33), r = Math.floor((ly - 35) / 33); for (var k in EQ_CELL) if (EQ_CELL[k][0] === cc && EQ_CELL[k][1] === r) return k; return null; };
+      // 原著 PET HP／PET MP 格：把回復 HP／MP 的消耗道具拖進去，寵物就會在 HP／MP 低於「系統設定」的警告值時自動喝（雙擊取消）
+      var PCELL = { hp: [4, 6], mp: [4, 5] };
+      function petAt(lx, ly) { var cc = Math.floor((lx - 5) / 33), r = Math.floor((ly - 35) / 33); for (var k in PCELL) if (PCELL[k][0] === cc && PCELL[k][1] === r) return k; return null; }
+      function petPot(k) { var C = G.me.pet && G.me.pet[k]; return C && C.on && C.id && MW.ITEMS[C.id] ? C.id : null; }
       o.body = function (c) { var me = G.me;
         Object.keys(EQ_CELL).forEach(function (k) { var it = EQV(k), p = EQ_CELL[k], x = 5 + p[0] * 33, y = 35 + p[1] * 33; if (!it || (WM.carry && WM.carry.kind === 'eq' && WM.carry.slot === k)) return; var ic = icon(it); if (ic) c.drawImage(ic, x + Math.round((32 - ic.width) / 2), y + 32 - ic.height); });
+        Object.keys(PCELL).forEach(function (k) { var id = petPot(k); if (!id) return; var ic = icon({ id: id }), p = PCELL[k], x = 5 + p[0] * 33, y = 35 + p[1] * 33; if (ic) c.drawImage(ic, x + Math.round((32 - ic.width) / 2), y + 32 - ic.height); });
         // 原著：雙手武器沒有盾牌時盾牌格、穿套服時褲子格是紅的
         c.fillStyle = 'rgba(255,0,0,0.25)'; var two = me.eq.weapon && Math.floor(+String(me.eq.weapon.id).slice(1) / 100000) === 14;
         if (two && !me.eq.shield) c.fillRect(5 + 4 * 33, 35 + 3 * 33, 32, 32); if (me.eq.top && (MW.ITEMS[me.eq.top.id] || {}).set && !me.eq.bottom) c.fillRect(5 + 33, 35 + 4 * 33, 32, 32); };
       o.grab = function (lx, ly) { var k = o.slotAt(lx, ly), it = k && G.me.eq[k]; if (k && MW.CEQ && MW.CEQ.get(k)) return null; return it ? { kind: 'eq', slot: k, id: it.id, it: it, from: o } : null; };
-      o.dbl = function (lx, ly) { var k = o.slotAt(lx, ly); if (k && MW.CEQ && MW.CEQ.get(k)) { MW.CEQ.off(k); return; } if (k && G.me.eq[k]) { delete G.me.eq[k].pos; act('unequip', { 'data-s': k }); } };
-      o.drop = function (lx, ly, c) { if (c.kind !== 'item') return; var k = o.slotAt(lx, ly), D = MW.ITEMS[c.id];
+      o.dbl = function (lx, ly) { var pk = petAt(lx, ly); if (pk) { if (petPot(pk)) { G.me.pet[pk].on = 0; G.snd('click'); G.save(); } return; } var k = o.slotAt(lx, ly); if (k && MW.CEQ && MW.CEQ.get(k)) { MW.CEQ.off(k); return; } if (k && G.me.eq[k]) { delete G.me.eq[k].pos; act('unequip', { 'data-s': k }); } };
+      o.drop = function (lx, ly, c) { if (c.kind !== 'item') return; var k = o.slotAt(lx, ly), D = MW.ITEMS[c.id], pk = petAt(lx, ly);
+        if (pk) { if (c.tab === 'use' && D && D[pk] > 0 && G.me.pet) { G.me.pet[pk] = G.me.pet[pk] || {}; G.me.pet[pk].id = c.id; G.me.pet[pk].on = 1; G.snd('click'); G.save(); } return; }
         if (c.tab === 'use' && D.scroll) { if (k && G.me.eq[k]) { UI.st.scroll = c.i; act('doScroll', { 'data-w': 'eq', 'data-k': k }); } return; }
         if (c.tab === 'equip') equipAt(c.i); };
-      o.tip = function (lx, ly) { var k = o.slotAt(lx, ly), it = k && EQV(k); return it ? { item: it } : null; };
+      o.tip = function (lx, ly) { var pk = petAt(lx, ly), pid = pk && petPot(pk); if (pid) return { item: { id: pid } }; var k = o.slotAt(lx, ly), it = k && EQV(k); return it ? { item: it } : null; };
       return o; }
     // ==================== 能力 ====================
     function mkStat() { var o = win('stat', A.stat.bg); o.detail = false;

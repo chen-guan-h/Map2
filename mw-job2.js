@@ -52,7 +52,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   // ======================================================================
   var WT2 = { sword: '30', axe: '31', blunt: '32', dagger: '33', wand: '37', staff: '38', sword2: '40', axe2: '41', blunt2: '42', spear: '43', polearm: '44', bow: '45', xbow: '46', claw: '47', knuckle: '48', gun: '49', any: '30' };
   // 原著普通攻擊會從武器可用的動作隨機挑一個
-  var WATK = { axe: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], blunt: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], dagger: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], wand: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'],
+  var WATK = { axe: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], blunt: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], dagger: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], wand: ['swingO2'], staff: ['swingO2'],
     sword2: ['swingT1', 'swingT2', 'swingT3', 'stabO1', 'stabO2'], axe2: ['swingT1', 'swingT2', 'swingT3', 'stabO1', 'stabO2'], blunt2: ['swingT1', 'swingT2', 'swingT3', 'stabO1', 'stabO2'],
     spear: ['swingT2', 'swingP1', 'swingP2', 'stabT1', 'stabT2'], polearm: ['swingT2', 'swingP1', 'swingP2', 'stabT1', 'stabT2'], xbow: ['shoot2'], gun: ['shoot2'] };
   // 原著武器係數 [揮、刺]
@@ -132,7 +132,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   mag('2101005', 'fp', '毒霧術', { range: 320, poison: { prop: F('2101005', 'prop'), time: F('2101005', 'time') }, d: '噴出毒霧，有機率讓敵人中毒，持續受到傷害（毒屬性）' });
   mag('2201004', 'il', '冰凍術', { range: 320, freeze: F('2201004', 'time'), d: '射出冷光攻擊一名敵人並使其凍結（冰屬性）' });
   mag('2201005', 'il', '雷電術', { range: 170, aoe: '2201005', mobs: 6, d: '召喚雷電攻擊周圍最多 6 名敵人（雷屬性）' });
-  mag('2301005', 'cleric', '聖箭術', { range: 320, holy: 1, d: '射出聖光之箭攻擊一名敵人，對不死系怪物傷害加倍（聖屬性）' });
+  mag('2301005', 'cleric', '聖箭術', { range: 320, holy: 1, d: '射出聖光之箭攻擊一名敵人，聖屬性，對弱聖屬性的怪物（大多是不死系）傷害 1.5 倍' });
   def('2301002', 'cleric', '群體治癒', { t: 'heal', hpP: F('2301002', 'hp'), box: '2301002', anim: 'cast', d: '回復自己與範圍內隊員的 HP，並攻擊範圍內的不死系怪物' });
   def('2301003', 'cleric', '神之保護', { t: 'buff', inv: F('2301003', 'x'), anim: 'cast', d: '一段時間內受到的物理傷害降低' });
   def('2301004', 'cleric', '天使祝福', { t: 'buff', party: 1, acc: F('2301004', 'acc'), eva: F('2301004', 'eva'), pdd: F('2301004', 'pdd'), mdd: F('2301004', 'mdd'), anim: 'cast', d: '提升範圍內隊員的命中、迴避、防禦' });
@@ -203,15 +203,38 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   function mine(k) { return SK[k] && G.me && SK[k].job === G.me.j2; }
   function boosted() { var b = (me().buffs || []).filter(function (x) { var S2 = MW.SKILLS[x.id]; return x.until > G.t && S2 && S2.boost && (!S2.w || S2.w()); })[0]; return !!b; }
   // 職業：二轉名稱；用新武器時武器係數、主屬性照原著
+  // 原著武器公式（Voyage Client weaponDamage）：[主屬性, 係數, 副屬性, 副屬性2, 除數, 熟練度]
+  //   斧、鈍器、短杖、長杖 揮 4.4／刺 3.2（雙手 4.8／3.4）；槍 揮 3.0／刺 5.0；矛 揮 5.0／刺 3.0；盜賊拿短劍 LUK 3.6；
+  //   弓、弩、拳套、火槍在怪物貼身時改成近身揮擊：弓弩 (DEX×3.4＋STR)/150、拳套 (LUK＋STR＋DEX)/150、火槍 (DEX＋STR)/200，沒有熟練技能（9%）
+  function wform(w, sw, cl, m) {
+    var S = function (k) { return ['str', k, 'dex']; };
+    switch (w) {
+      case 'sword': return S(4.0); case 'sword2': return S(4.6);
+      case 'axe': case 'blunt': case 'wand': case 'staff': return S(sw ? 4.4 : 3.2);
+      case 'axe2': case 'blunt2': return S(sw ? 4.8 : 3.4);
+      case 'spear': return S(sw ? 3.0 : 5.0); case 'polearm': return S(sw ? 5.0 : 3.0);
+      case 'dagger': return m.job === 'shade' ? ['luk', 3.6, 'str', 'dex'] : S(4.0);
+      case 'knuckle': return S(4.8);
+      case 'bow': return cl ? ['dex', 3.4, 'str', null, 150, 0.09] : ['dex', 3.4, 'str'];
+      case 'xbow': return cl ? ['dex', 3.4, 'str', null, 150, 0.09] : ['dex', 3.6, 'str'];
+      case 'claw': return cl ? ['luk', 1, 'str', 'dex', 150, 0.09] : ['luk', 3.6, 'str', 'dex'];
+      case 'gun': return cl ? ['dex', 1, 'str', null, 200, 0.09] : ['dex', 3.6, 'str'];
+    }
+    return null;
+  }
+  var CLOSE = 0;
   var gj = G.job;
   G.job = function () {
     var J = gj.apply(this, arguments), m = G.me; if (!m) return J;
-    var B = m.j2 && MW.JOBS[m.j2], w = wt(), wk = WK[w]; if (!B && !wk && w !== 'dagger') return J;
+    var B = m.j2 && MW.JOBS[m.j2], w = wt(), F = wform(w, !(WACT && /^stab/.test(WACT)), CLOSE, m);
     var o = Object.assign({}, J); if (B) o.n = B.n;
-    if (wk) o.k = WACT && /^stab/.test(WACT) ? wk[1] : wk[0];
-    if (w === 'dagger') o.k = m.job === 'shade' ? 3.6 : 4.0;
-    if (w === 'gun') { o.main = 'dex'; o.sub = 'str'; o.sub2 = null; o.atk = 'shoot'; o.range = 300; }
+    if (F) { o.main = F[0]; o.k = F[1]; o.sub = F[2]; o.sub2 = F[3] || null; o.div = F[4] || 100; if (F[5] != null) o.mst = F[5]; }
+    else if (!w && m.job === 'brawler') { o.main = 'str'; o.sub = 'dex'; o.sub2 = null; o.k = m.j2 ? 4.2 : 3; o.watk0 = Math.min(Math.floor((2 * m.lv + 31) / 3), 31); }   // 原著：海盜空手
+    else if (!w) o.nw = 1;
+    if (m.job === 'arcane') { o.atk = 'slash'; o.range = 80; }   // 原著：法師的一般攻擊是用短杖／長杖揮擊
+    if (w === 'gun') { o.atk = 'shoot'; o.range = 300; }
     if (w === 'xbow') { o.atk = 'shoot'; o.range = 380; }
+    if (CLOSE) { o.close = 1; o.atk = 'slash'; o.range = 65; }
     var it = m.eq.weapon && MW.ITEMS[m.eq.weapon.id]; if (it && it.spd && WATK[w]) o.delay = 0.8 * (10 + it.spd) / 16;
     return o;
   };
@@ -251,11 +274,21 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   Object.keys(MW.SKILLS).forEach(function (k) { var S0 = MW.SKILLS[k]; if (!S0 || !OACT[S0.o] || S0.sid) return; var base = S0.anim;
     try { Object.defineProperty(S0, 'anim', { configurable: true, get: function () { var a = origAct(S0.o); return a ? 'raw:' + a : base; }, set: function (v) { base = v; } }); } catch (e) { } });
   // 一般攻擊、技能攻擊：選原著動作、速度、技能附加效果
+  var CPOSE = { bow: ['swingT1', 'swingT3'], xbow: ['swingT1', 'stabT1'], claw: ['stabO1', 'stabO2'], gun: ['swingT1', 'swingT2', 'swingT2'] };
+  var NOCLOSE = { 3100001: 1, 3200001: 1, 5201006: 1 };
+  function closeMob() { var P = G.pl; return Object.keys(G.mobs).some(function (k) { var m = G.mobs[k]; if (m.dead) return false; var dx = (m.x - P.x) * P.face, dy = Math.abs((m.y - m.h * 0.5) - (P.y - 35));
+    return dx > -10 && dx - (m.w || 40) / 2 < 65 && dy < 40 + m.h * 0.4; }); }
+  function willClose(skill) { if (CLOSE) return true; var w = wt(), S2 = skill && MW.SKILLS[skill], P = G.pl; return !!(CPOSE[w] && (!S2 || (S2.t === 'attack' && !S2.magic && !S2.aoe && !NOCLOSE[S2.o || S2.sid])) && !P.rope && !P.dead && closeMob()); }
+  function swing() { CLOSE = 1; try { return G.attack(null); } finally { CLOSE = 0; } }   // 原著：近身揮擊（也用在沒有箭矢／飛鏢／子彈時）
+  MW.J2.willClose = willClose; MW.J2.swing = swing;
   var atk0 = G.attack;
   G.attack = function (skill) {
     var m = G.me, P = G.pl, w = wt(), S2 = skill && MW.SKILLS[skill], l = S2 ? lvOf(skill) : 0;
     if (S2 && S2.sid && S2.w && !S2.w()) { G.sys('「' + S2.n + '」要用對應的武器'); return false; }
-    var raw = null; if (WATK[w] && (!S2 || /^(slash|stab|shoot|throw|punch)$/.test(S2.anim || ''))) raw = WATK[w][Math.floor(Math.random() * WATK[w].length)];
+    // 原著：弓、弩、拳套、火槍的一般攻擊與大部分射擊技能，怪物在前方 65 以內時改成近身揮擊（不用技能、不耗 MP）
+    if (!CLOSE && willClose(skill)) return swing();
+    var raw = null; if (CLOSE) raw = CPOSE[w][Math.floor(Math.random() * CPOSE[w].length)];
+    else if (WATK[w] && (!S2 || /^(slash|stab|shoot|throw|punch)$/.test(S2.anim || ''))) raw = WATK[w][Math.floor(Math.random() * WATK[w].length)];
     if (S2 && S2.anim && S2.anim.indexOf('raw:') === 0) raw = S2.anim.slice(4);
     WACT = raw;
     // 特殊範圍：雷電術（自己周圍）
@@ -289,7 +322,6 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
         if (S2.freeze) st.frz = S2.freeze(l);
         if (S2.stun && rnd(S2.stun.prop(l))) st.stn = S2.stun.time(l);
         if (S2.kb && rnd(S2.kb(l))) st.kb = 1;
-        if (S2.holy && MW.J2.undead[m.type]) h[1] = h[1].map(function (v) { return v * 2; });
         if (Object.keys(st).length) { st.sk = +S2.sid; h[2] = st; }   // sk：哪個技能造成的（原著狀態特效，mw-skfx.js）
         // 生命吸收：吸收傷害的 x%（最多自己最大 HP 的一半、不超過怪物剩餘 HP）
         if (S2.drain) { var tot = 0; h[1].forEach(function (v) { tot += Math.abs(v); }); var hp = Math.min(Math.round(tot * S2.drain(l) / 100), Math.round(G.hpMax() / 2), Math.max(0, m.hp)); if (hp > 0) { G.me.hp = Math.min(G.hpMax(), G.me.hp + hp); G.dmgText(G.pl.x, G.pl.y - 80, hp, 'heal', 0.2); } }
@@ -302,7 +334,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
       // 波及：爆裂箭、手榴彈（打到第一個目標後，周圍的怪也受到傷害）
       if (S2.splash && C.tgt[0]) { var t0 = C.tgt[0], bx = box(S2.splash, l), more = mobsIn(t0.x, t0.y - t0.h * 0.5, bx, 1).filter(function (m) { return C.tgt.indexOf(m) < 0; }).slice(0, Math.max(0, (S2.mobsT ? S2.mobsT(l) : 6) - 1));
         var r = G.atkRange(S2), pct = S2.dmg(l);
-        more.forEach(function (m) { var D = MW.MOBS[m.type], v = Math.max(1, Math.round((r[0] + Math.random() * (r[1] - r[0])) * pct / 100 - D.def * (0.5 + Math.random() * 0.1))); var st = {}; if (S2.stun && rnd(S2.stun.prop(l))) { st.stn = S2.stun.time(l); st.sk = +S2.sid; }
+        more.forEach(function (m) { var v = G.dmgLine(m, S2, l, r, pct, null).v; var st = {}; if (S2.stun && rnd(S2.stun.prop(l))) { st.stn = S2.stun.time(l); st.sk = +S2.sid; }
           list.push([m.id, [v]].concat(Object.keys(st).length ? [st] : [])); G.dmgText(m.x, m.y - m.h - 6, v, 'me', 0.05); G.fxAdd('hit', m.x, m.y - m.h * 0.5, G.pl.face, 0.05); }); }   // 原著：爆裂箭波及的怪晚 50ms
     }
     // 負責判定的人：套用狀態
@@ -321,7 +353,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   function aoeAttack(key, S2, l) {
     var m = G.me, P = G.pl; if (P.rope || P.dead) return false; S2.id = key; var mp = S2.mp(l); if (m.mp < mp) { G.sys('MP 不足'); return false; } m.mp -= mp;
     var T = mobsIn(P.x, P.y - 35, box(S2.aoe, l), 1).slice(0, S2.mobs), r = G.atkRange(S2), out = [];
-    T.forEach(function (mb, i) { var D = MW.MOBS[mb.type], v = Math.max(1, Math.round(r[0] + Math.random() * (r[1] - r[0]) - (D.mdef != null ? D.mdef : D.def) * (0.5 + Math.random() * 0.1))); if (Math.random() > G.hitChance(D)) v = 0; if (G.gm.oneHit) v = Math.max(v, mb.hp + 1);
+    T.forEach(function (mb, i) { var D = MW.MOBS[mb.type], v = G.dmgLine(mb, S2, l, r, 100, null).v; if (Math.random() > G.hitChance(D, true)) v = 0; if (G.gm.oneHit) v = Math.max(v, mb.hp + 1);
       out.push([mb.id, [v]]); G.dmgText(mb.x, mb.y - mb.h - 6, v, v ? 'me' : 'miss', 0.3); G.fxAdd('hit', mb.x, mb.y - mb.h * 0.5, P.face, 0.3); mb.hitT = G.t + 0.3; });
     P.act = { anim: S2.anim || 'cast', root: 1 }; P.actT = 0.8; P.actDur = 0.8; P.at = 0; P.lastHitT = G.t; G.snd('cast');
     G.fxAdd('bolt', P.x, P.y, P.face, 0, P.x); NET.send('fx', { m: G.mapId, k: 'bolt', a: 'cast', x: P.x, y: P.y, f: P.face, tx: P.x });

@@ -182,7 +182,7 @@
     if (!L.st[s]) { L.st[s] = 1; return c.ok('你好，歡迎來到#b第 8 階段#k。在這一關，請讓 5 名隊員站到那些箱子上，排出正確的組合來打開下一關。每個要算進組合的箱子上只能站 1 個人。'); }
     var B = onBox();
     if (B.n === 5) { var ok = L.combo.every(function (v, i) { return v === (B.on[i] ? 1 : 0); }) && B.on.every(function (v) { return v <= 1; });
-      if (ok) { clearStage(s); return; } if (!MW.BOT || !MW.BOT.settled || MW.BOT.settled()) L.tries = (L.tries || 0) + 1; wrong(s); return; }
+      if (ok) { clearStage(s); return; } if (!MW.BOT || !MW.BOT.settled || MW.BOT.settled()) { L.tries = (L.tries || 0) + 1; L.w8 = 1; } wrong(s); return; }
     return c.next('看來你們還沒找到那 5 個箱子。請想想別的組合。只能有 5 個人站在箱子上，而且如果移動了可能就不算答案，請記住這點。加油！');
   }
   function stage9(c) {
@@ -237,11 +237,24 @@
     rlist(mid).forEach(function (r, i) { var id = r[0]; if (id === '2201002' || id === '2201003' || rstate(mid, i) >= rlast(id)) return; var p = rpos(mid, i), dx = (p.x - b.x) * b.face, dy = Math.abs(p.y - b.y);
       if (dx > -25 && dx < Math.min(rng, 300) && dy < 55 && dx < bd) { bd = dx; best = i; } });
     if (best >= 0) hitR(mid, best, meId()); };
+  // 第 8 關：原著沒有提示；照使用者要求由一名電腦隊員在聊天回報進度、給隊長建議（不說出答案）
+  var SAID = {};
+  function botSay(b, t) { var g = G(), o = g.others[b.id]; if (o) { o.say = t; o.sayT = g.t; } g.chat.push({ t: b.n + '：' + t, cls: 'chat', ts: g.t }); if (g.chat.length > 60) g.chat.shift(); if (MW.UI) MW.UI.chatDirty = 1; NET().send('ch', { n: b.n, t: t }); }
+  function say8(b, key, t, gap) { var g = G(); if (SAID[key] != null && (gap == null || g.t - SAID[key] < gap)) return; SAID[key] = g.t; botSay(b, t); }
+  function talk8(b, n, need, autos) { var g = G(), t = L.tries || 0;
+    if (L.w8) { L.w8 = 0; if (n && t >= n) say8(b, 'all' + L.o8 + t, '依照大家現在站的位置，能排的 ' + n + ' 種組合都試過了，答案不在裡面。隊長，請換一個箱子站（或離開箱子），我們重新排。');
+      else say8(b, 'w' + L.o8 + t, '第 ' + t + ' 次不對。我們換下一種排法（這個站法共 ' + n + ' 種，還剩 ' + Math.max(0, n - t) + ' 種）。'); return; }
+    if (need > autos.length) { say8(b, 'need' + L.o8, '箱子上要剛好站 5 個人，我們電腦只有 ' + autos.length + ' 個。隊長，請你也站上一個箱子。', 30); return; }
+    if (n && t >= n) return;
+    var rdy = autos.slice(0, need).every(function (x) { return x.spotting && x.onSpot; });
+    if (rdy) say8(b, 'r' + L.o8 + t, '大家都站好了（第 ' + (t + 1) + ' 種排法）。隊長，請去跟 NPC 說話確認。'); }
   K.botThink = function (b, dt, T) { var g = G(); if (L && g.mapId !== '922010800') return botBox(b, dt, T); if (!L || g.mapId !== '922010800' || cleared(8)) return null;
     var A = areas(), occ = [], P = g.pl, hum = [{ x: P.x, y: P.y, air: !P.seg }].concat(Object.keys(g.others).map(function (k) { return g.others[k]; }).filter(function (o) { return !o.bot && o.m === g.mapId; }).map(function (o) { return { x: o.x, y: o.y, air: o.a === 'jump' || o.a === 'climb' }; }));
     A.forEach(function (a, i) { if (hum.some(function (h) { return !h.air && h.x >= a.x0 && h.x <= a.x1 && h.y >= a.y0 - 4 && h.y <= a.y1 + 4; })) occ.push(i); });
     var free = A.map(function (a, i) { return i; }).filter(function (i) { return occ.indexOf(i) < 0; }), need = Math.max(0, 5 - occ.length);
-    var autos = T.bots().filter(function (x) { return x.mode === 'auto' && !x.dead; }), k = autos.indexOf(b), C = T.combos(free, need), co = C[(L.tries || 0) % Math.max(1, C.length)] || [];
+    var autos = T.bots().filter(function (x) { return x.mode === 'auto' && !x.dead; }), k = autos.indexOf(b), C = T.combos(free, need);
+    if (k === 0) { var ok8 = occ.join(','); if (L.o8 !== ok8) { L.o8 = ok8; L.tries = 0; L.w8 = 0; } talk8(b, C.length, need, autos); }
+    var co = C[(L.tries || 0) % Math.max(1, C.length)] || [];
     if (k >= 0 && k < need && co[k] != null) { var a = A[co[k]], x = (a.x0 + a.x1) / 2, s = g.segs.filter(function (s) { return x >= s.x0 && x <= s.x1 && s.y >= a.y0 - 6 && s.y <= a.y1 + 6; })[0];
       var mv = T.goTo(b, { x: x, y: s ? s.y : a.y1, tol: Math.max(4, (a.x1 - a.x0) / 2 - 8) }, dt); b.spotting = 1; b.onSpot = mv ? 0 : g.t; return mv || {}; }
     b.spotting = 0; var sp = g.map.spawnAt || [100, 100]; return T.goTo(b, { x: sp[0] + 40 + k * 26, y: sp[1], tol: 20 }, dt) || {}; };

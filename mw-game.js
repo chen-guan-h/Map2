@@ -68,11 +68,34 @@
     // 原著用戶端的魔法傷害：(3.3×(魔力×熟練度～魔力 之間的亂數)＋(0.058×魔力)²＋INT/2)×技能魔攻%；魔力＝INT＋裝備魔攻（上限 1999）＋增益；熟練度＝(技能熟練度×5＋10)×0.9%
     if (skill && skill.magic) { var lvM = G.skillLv(skill.id) || 1, INT = G.total('int'), mag = Math.min(1999, Math.min(1999, G.total('matk') + INT) + G.buff('matk')), sa = skill.mad ? skill.mad(lvM) : 10, km = ((skill.mst ? skill.mst(lvM) : 0) * 5 + 10) * 0.009;
       var mf = function (x) { return (3.3 * x + Math.pow(0.058 * mag, 2) + INT * 0.5) * sa / 100; }; return [mf(mag * km), mf(mag)]; }
-    if (skill && skill.lucky) { var lk = G.total('luk'); return [Math.max(1, lk * 2.5 * watk / 100), Math.max(1, lk * 5 * watk / 100)]; }   // 雙飛斬：LUK×5（最小 2.5）
+    if (skill && skill.lucky) { var lk = G.total('luk'); return [Math.max(1, lk * 2.5 * watk / 100), Math.max(1, lk * 5 * watk / 100)]; }   // 雙飛斬：LUK×5（熟練度 0.5）
     if (J.sub2) sub += G.total(J.sub2);
-    var k = J.k || 4, mastery = 0.1 + G.passive('mastery') / 100;   // 原著：最大＝(主屬性×武器係數＋副屬性)×攻擊力/100；最小＝(主屬性×0.9×熟練度×係數＋副屬性)×攻擊力/100
-    return [Math.max(1, (main * 0.9 * mastery * k + sub) * watk / 100), Math.max(1, (main * k + sub) * watk / 100)];
+    // 原著用戶端（參考 Voyage Client）：主屬性在 主屬性×熟練度～主屬性 之間擲骰，(擲出值×武器係數＋副屬性)×攻擊力/除數（一般 100；弓弩拳套近身揮擊 150、槍近身 200）
+    //   熟練度＝(熟練技能值×5＋10)×0.9%；武器沒有對應的熟練技能（例如弓近身揮擊）就是 9%
+    if (J.nw) return [1, 1];   // 原著：沒拿武器（海盜以外）傷害 1
+    var k = J.k || 4, div = J.div || 100, ms = J.mst != null ? J.mst : (0.1 + G.passive('mastery') / 100) * 0.9; if (J.watk0) watk = J.watk0;
+    return [Math.max(1, (main * ms * k + sub) * watk / div), Math.max(1, (main * k + sub) * watk / div)];
   };
+  // 原著一下的傷害（Voyage Client physicalHit／magicHit）：擲骰 → 物理：怪物每高 1 級少 1% → 減怪物防禦 50～60%＝基礎 → ×技能% → 爆擊加「(爆擊傷害−100)% × 基礎」
+  //   魔法：擲骰（已含技能魔攻%）→ 屬性（弱 ×1.5、強 ×0.5、無效 ×0）→ 減魔防 50～60%；魔法與固定傷害不會爆擊
+  G.dmgLine = function (m, S, lv, r, pct, crit) {
+    var D = MW.MOBS[m.type], magic = !!(S && S.magic), d = r[0] + Math.random() * (r[1] - r[0]), c = false;
+    if (magic) {
+      var el = S && MW.SKELEM[S.o || S.sid], ea = el && MW.MOBELEM[D.id], dg = ea ? +((new RegExp(el + '(\\d)').exec(ea) || [])[1] || 0) : 0;
+      if (dg === 1) d = 0; else if (dg === 2) d *= 0.5; else if (dg === 3) d = Math.min(199999, d * 1.5);
+      d = d * pct / 100 - (D.mdef != null ? D.mdef : D.def) * (0.5 + Math.random() * 0.1);
+      if (dg === 1) d = 1;
+    } else {
+      var over = Math.max(0, (D.lv || 0) - G.me.lv); if (over) d = d * (100 - over) / 100;
+      var base = Math.trunc(d - (D.def + (m.disY && m.disT > G.t ? m.disY : 0)) * (0.5 + Math.random() * 0.1));
+      d = base * pct / 100;
+      if (crit && crit[0] > 0 && crit[1] > 100 && Math.random() * 100 < crit[0]) { c = true; d += (crit[1] - 100) * base / 100; }
+    }
+    return { v: Math.min(199999, Math.max(1, Math.trunc(d))), c: c };
+  };
+  // 原著屬性：技能 Skill.wz elemAttr、怪物 Mob.wz info/elemAttr（1 無效、2 抗性、3 弱點）
+  MW.SKELEM = { 2101004: 'F', 2101005: 'S', 2201004: 'I', 2201005: 'L', 2301005: 'H' };
+  MW.MOBELEM = {"130100":"F3","210100":"L3","1110100":"S1","1110101":"F3","1110130":"S1","1120100":"L3","2130100":"F3","2230101":"H3","2230103":"H2F3","2230104":"S1","2230131":"H3","3000000":"H2L2I3","3110100":"I2F3","3210100":"F2I3","3210200":"F2I3","3210201":"L2I3","3210202":"I2F3","3210450":"I2F2","3230100":"S2","3230101":"H3F3","3230200":"H2","4130102":"H3","4130104":"H3","4230100":"I2F3","4230101":"H3","4230102":"H3","4230105":"F3","4230109":"L2I2F3","4230111":"I2F2","4230122":"F3","4230125":"H3","4230126":"H3","5120000":"I2F2L2H2","5120001":"F2I3","5120002":"L2I3","5120003":"I2F3","5130102":"H3","5150001":"H3","5200001":"I2F3","5200002":"F2I3","5300000":"I2F3","5300001":"H3","5300100":"H3","5400000":"I2F3","6130100":"F2I3","6230400":"L2I2H3","6230500":"L2I1H3","6230600":"I2F3","6230602":"H3","6300100":"I3F2","6400100":"I3F2","7130000":"S1H3","7130010":"H3F3","7130100":"S1","7130101":"S1F2L2","7130103":"H3I2S1","7130300":"H3I2L2","7140000":"I2F3","7160000":"I2F3","8130100":"S1H3","8140200":"H3F3","8140300":"H3","8141000":"F2L3","8141100":"F2L3","8142000":"H3I2F3","8143000":"H3F3I1","8150000":"S1H3","8160000":"L2","8170000":"H3I2","9000001":"S2","9000100":"F2I3","9000201":"H3","9000300":"I2F3","9100005":"H2F3","9100006":"H2F3","9300012":"I2F2L2H2S2","9300014":"I2L2F2H2","9300039":"I2F2L2H2S2","9300040":"F2I3","9300041":"F2I3","9300042":"I2F3","9300043":"L2I3","9300044":"S1H3","9300046":"H2","9300047":"I2F2L2H2","9300048":"F3","9300049":"F3","9300051":"F2I3","9300052":"L2I3","9300053":"I2F3"};
   G.critRate = function () { return G.passive('critP') + G.passive('crit') + G.buff('crit'); };   // 原著一轉只有弓箭手的強力一擊有爆擊
   // 原著用戶端：職業類別 0 初心者 1 劍士 2 法師 3 弓箭手 4 盜賊 5 海盜
   G.cls = function () { return { beginner: 0, sword: 1, arcane: 2, ranger: 3, shade: 4, brawler: 5 }[G.me.job] || 0; };
@@ -202,12 +225,11 @@
       if (m.dead) return false; var dx = (m.x - P.x) * P.face, dy = Math.abs((m.y - m.h * 0.5) - (P.y - 35));
       return dx > -20 && dx < range && dy < 70 + m.h * 0.4;
     }).sort(function (a, b) { return Math.abs(a.x - P.x) - Math.abs(b.x - P.x); }).slice(0, maxMobs);
-    var r = G.atkRange(S), crit = G.critRate(), out = [];
+    var r = G.atkRange(S), crit = range > 150 && !(S && S.magic) && !J.close ? [G.critRate(), G.passive('critD') || 0] : null, out = [];   // 原著：只有射擊（強力一擊、強力投擲）會爆擊
     cand.forEach(function (m) {
       var D = MW.MOBS[m.type], ds = [];
       for (var h = 0; h < hits; h++) {
-        var v = (r[0] + Math.random() * (r[1] - r[0])) * pct / 100, c = range > 150 && Math.random() * 100 < crit; if (c) v *= (G.passive('critD') || 150) / 100;
-        v = Math.max(1, Math.round(v - ((S && S.magic && D.mdef != null ? D.mdef : D.def) + (m.disY && m.disT > G.t ? m.disY : 0)) * (0.5 + Math.random() * 0.1)));   /* 原著：減掉怪物防禦的 50～60%（魔法看 MDDamage） */ if (S && S.fix) v = S.fix(lv); if (Math.random() > G.hitChance(D, !!(S && S.magic))) v = 0;   // 原著：固定傷害技能、命中率
+        var L1 = G.dmgLine(m, S, lv, r, pct, crit), v = L1.v, c = L1.c; if (S && S.fix) { v = S.fix(lv); c = false; } if (Math.random() > G.hitChance(D, !!(S && S.magic))) { v = 0; c = false; }   // 原著：固定傷害技能、命中率
         if (G.gm.oneHit) v = Math.max(v, m.hp + 1);
         ds.push(c ? -v : v);
       }
@@ -466,7 +488,7 @@
     }
     // 自動吃藥
     G.potT = (G.potT || 0) - dt;
-    if (G.potT <= 0) { G.potT = 0.5; [['hp', G.hpMax()], ['mp', G.mpMax()]].forEach(function (x) { var c = C[x[0]]; if (c && c.on && c.id && me[x[0]] / x[1] * 100 < c.th && MW.UI && MW.UI.useItemId) MW.UI.useItemId(c.id, true); }); }
+    if (G.potT <= 0) { G.potT = 0.5; [['hp', G.hpMax()], ['mp', G.mpMax()]].forEach(function (x) { var c = C[x[0]], al = MW.SYSOPT && MW.SYSOPT[x[0] + 'Alert'], th = al > 0 ? al * 100 : c && c.th; if (c && c.on && c.id && me[x[0]] / x[1] * 100 < th && MW.UI && MW.UI.useItemId) MW.UI.useItemId(c.id, true); }); }
   }
   // ---------- 表情 ----------
   G.setExpr = function (k) { if (!MW.AV || !MW.AV.EXPR[k]) return; G.myExpr = k; G.myExprT = G.t + 5; };   // 原著表情持續約 5 秒

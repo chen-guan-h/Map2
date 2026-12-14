@@ -32,8 +32,9 @@
     var a0 = G.attack; G.attack = function (skill) {
       var me = G.me, w = me.eq.weapon, W = w && MW.ITEMS[w.id], k = W && KIND[W.wt], S = skill ? MW.SKILLS[skill] : null;
       if (!k || (S && S.magic) || G.pl.rope || G.pl.dead) return a0.apply(this, arguments);
+      if (MW.J2 && MW.J2.willClose && MW.J2.willClose(skill)) return a0.apply(this, arguments);   // 原著：近身揮擊不用箭矢／飛鏢／子彈
       var need = S ? BC[S.o || skill] || 1 : 1; if ((k === 'bow' || k === 'xbow') && soulArrow()) return a0.apply(this, arguments);
-      var i = ammoIdx(k, need); if (i < 0) { G.sys('沒有可以使用的' + AMMO_N[k] + '。'); G.snd('fail'); return false; }
+      var i = ammoIdx(k, need); if (i < 0) { if (S) G.sys('沒有可以使用的' + AMMO_N[k] + '。'); return MW.J2 && MW.J2.swing ? MW.J2.swing() : false; }   // 原著：沒東西可射就改成揮擊（用技能時才提示）
       var it = me.inv.use[i], D = MW.ITEMS[it.id]; G._ammoPad = D.ammo.pad;
       var ok; try { ok = a0.apply(this, arguments); } finally { G._ammoPad = 0; }
       if (ok) { it.q -= need; if (it.q <= 0) me.inv.use.splice(i, 1); if (MW.UI.st.win === 'inv') MW.UI.slotDirty = 1; }
