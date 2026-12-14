@@ -107,15 +107,16 @@
     (function () { var xs = [], ys = []; D.fh.forEach(function (f) { xs.push(f[0], f[2]); ys.push(f[1], f[3]); }); (D.wall || []).forEach(function (w) { xs.push(w[0]); ys.push(w[1], w[2]); });
       if (!xs.length) { M.vb = [0, 0, D.w, D.h]; return; } var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
       M.vb = (x0 === 20 && y0 === 600) ? [x0 + 10, y0 - 135, x1 - 10, y1 + 110] : [0, 0, D.w, D.h]; })();
-    D.fh.forEach(function (f) { var x0 = Math.min(f[0], f[2]), x1 = Math.max(f[0], f[2]); if (x1 - x0 < 1) return;
+    var FL = (window.MW_FHL || {})[D.id] || ['', ''];   // 原著：每段地面、每條繩梯所在的層（mw-fhl.js）
+    D.fh.forEach(function (f, fi) { var x0 = Math.min(f[0], f[2]), x1 = Math.max(f[0], f[2]), ly = FL[0] ? +FL[0][fi] : 7; if (x1 - x0 < 1) return;
       var dy = Math.abs(f[3] - f[1]), n = Math.max(1, Math.ceil(dy / 2)), w = (x1 - x0) / n;
-      for (var i = 0; i < n; i++) { var a = x0 + i * w, b = x0 + (i + 1) * w; segs.push([Math.round(a), Math.round(b), Math.round(sy(f, (a + b) / 2))]); } });
+      for (var i = 0; i < n; i++) { var a = x0 + i * w, b = x0 + (i + 1) * w; segs.push([Math.round(a), Math.round(b), Math.round(sy(f, (a + b) / 2)), ly]); } });
     function below(s) { var cx = (s[0] + s[1]) / 2; return segs.some(function (t) { return t !== s && cx >= t[0] && cx <= t[1] && t[2] > s[2] + 4; }); }
     M.ground = []; M.plat = []; segs.forEach(function (s) { (below(s) ? M.plat : M.ground).push(s); });
-    M.ropes = D.rope.map(function (r) { return [r[0], r[1], r[2], r[3] === 'ladder' ? 'ladder' : 'rope']; });
+    M.ropes = D.rope.map(function (r, ri) { return [r[0], r[1], r[2], r[3] === 'ladder' ? 'ladder' : 'rope', FL[1] ? +FL[1][ri] : 7]; });
     M.spawnAt = [D.spawn[0], D.spawn[1]];
     if (D.bgm) M.bgm = 'bgm-' + D.bgm.split('/').pop().toLowerCase() + '.mp3';
-    var I = D.info || {}; M.town = I.town ? 1 : 0; M.safe = M.town;
+    var I = D.info || {}; M.town = I.town ? 1 : 0; M.safe = M.town; M.fl = +I.fieldLimit || 0;   // 原著 fieldLimit：0x1 不能跳、0x2 不能用移動技能、0x10 不能換頻道／用回村卷軸、0x20000 不能下跳、0x80000 死亡不扣經驗
     M.ret = I.returnMap && I.returnMap !== 999999999 && MW.MAPS[String(I.returnMap)] ? String(I.returnMap) : (M.town ? id : null);
     var L = D.life; M.sp = {};
     L.portals.forEach(function (p) { if (!M.sp[p[0]]) M.sp[p[0]] = [p[4], p[5]]; });
@@ -152,8 +153,8 @@
       if (id === 'town' || id === 'field1') return /^pq/.test(G.mapId || '') ? '103000000' : (G.me && G.me.lv >= 10 && (!G.mapId || id === 'field1' || !MW.MAPS[G.mapId]) ? '104000000' : '10000');   // 新角色從原著蘑菇村開始；舊存檔在晨光村的角色到維多利亞港
       return AL[id] || id; }
     G.enterMap = function (id, portal) { mkDrops(); if (G.me) MW.MIGRATE_ITEMS(G.me); if (/^__sc:/.test(String(id))) { MW.PSCR_RUN && MW.PSCR_RUN(String(id).slice(5), portal); return; } id = real(id); var M = MW.MAPS[id]; if (!M) return; if (M.ms && !(MS.data[M.ms] && MS.data[M.ms]._ok)) { /* 原著沒有載入提示：畫面黑著等（mw-portal.js） */ MS.load(M.ms).then(function () { if (MS.data[M.ms]) go(id, portal); }); return; } return go(id, portal); };
-    // 原著：死亡後回到該地圖的 returnMap
-    G.revive = function () { var me = G.me, M = G.map; me.hp = Math.round(G.hpMax() * 0.5); me.mp = Math.round(G.mpMax() * 0.5); G.pl.dead = false; G.pl.inv = 2; G.enterMap((M && M.ret) || (/^pq/.test(G.mapId) ? '103000000' : G.mapId)); };
+    // 原著：死亡後回到該地圖的 returnMap，HP 回到 50（MP 不變）、所有增益效果消失；用了護身符則 HP、MP 各補 30%
+    G.revive = function () { var me = G.me, M = G.map; me.hp = G.charm ? Math.min(G.hpMax(), me.hp + Math.ceil(G.hpMax() * 0.3)) : Math.min(G.hpMax(), 50); if (G.charm) me.mp = Math.min(G.mpMax(), me.mp + Math.ceil(G.mpMax() * 0.3)); G.charm = 0; me.buffs = []; G.pl.dead = false; G.pl.inv = 2; G.enterMap((M && M.ret) || (/^pq/.test(G.mapId) ? '103000000' : G.mapId)); };
   }, 50);
   // 原著：怪物在整條相連的平台上走動（不是只在一小塊踏板上）；相連且高低差小的踏板合併成活動範圍
   var hook3 = setInterval(function () { var G = MW.G; if (!G || !G.spawnMob) return; clearInterval(hook3); var s0 = G.spawnMob;
@@ -228,12 +229,14 @@
       c.globalAlpha = a0; });
   };
   // 物件、地形圖塊（世界座標，只畫畫面內）＋看得到的傳送點
-  MS.world = function (c) {
+  // l＝0～7：只畫那一層（原著一層一層畫，中間插入站在那層的角色、怪物）；l＝'p'：只畫傳送點；不給：全部
+  MS.world = function (c, l) {
     var G = MW.G, R = MW.R, D = MS.data[G.map.ms]; if (!D) return; var t = G.t, x0 = G.cam.x - R.vw / 2 - 200, x1 = G.cam.x + R.vw / 2 + 200, y0 = G.cam.y - R.vh / 2 - 200, y1 = G.cam.y + R.vh / 2 + 200;
     c.imageSmoothingEnabled = false;
-    for (var i = 0; i < D.dr.length; i++) { var d = D.dr[i]; if (d[0] + d[4] < x0 || d[0] - d[4] > x1 || d[1] + d[5] < y0 || d[1] - d[5] > y1) continue;
+    if (l !== 'p') for (var i = 0; i < D.dr.length; i++) { var d = D.dr[i]; if (l != null && d[6] !== l) continue; if (d[0] + d[4] < x0 || d[0] - d[4] > x1 || d[1] + d[5] < y0 || d[1] - d[5] > y1) continue;
       if (d[7]) { var t0 = MS.env[D.id + '/' + d[7]]; if (t0 != null) drawS(c, D, D.seq[d[3]], t, d[0], d[1], d[2], envFrame(D.seq[d[3]], (t - t0) * 1000, d[8] || 0)); continue; }   // 原著：有名字的物件平常隱藏，叫出來後先播一次開頭，再從 repeat 那格循環
       drawS(c, D, D.seq[d[3]], t, d[0], d[1], d[2]); }
+    if (l != null && l !== 'p') { c.imageSmoothingEnabled = true; return; }
     var PV = (G.map.portals || []).filter(function (p) { return !p.hid; }).concat((G.map.scp || []).filter(function (p) { return !p.hid; }));
     if (!(MW.R.portal && MW.R.portal(c, PV)))
     PV.forEach(function (p) { var tt = G.t * 3; c.save(); c.translate(p.x, p.y - 34); for (var k = 0; k < 3; k++) { c.strokeStyle = 'rgba(' + [120, 200, 255][k % 3] + ',220,255,' + (0.8 - k * 0.2) + ')'; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 0, 16 + k * 5 + Math.sin(tt + k) * 2, 30 + k * 4, 0, 0, Math.PI * 2); c.stroke(); } c.restore(); });

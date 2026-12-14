@@ -76,8 +76,13 @@
     MW.DOLL.draw(c, { g: L.g, anim: 'stand', t: t, look: L, ex: bt < 0.18 ? 'blink' : '', blinkT: bt }); c.restore();
   }
   R.npcPortrait = function (cv, id) { var D = MW.NPCS[id]; if (!D || !D.look || !MW.DOLL.ready) return false; var x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); npcDoll(x, D, cv.width / 2, cv.height - 6, 0, 1.4); return true; };
-  function drawNpcs(c) {
-    (G.map.npcs || []).forEach(function (n, i) { var D = MW.NPCS[n[0]];
+  // ---------- 原著分層：角色、怪物、NPC 畫在自己踩的地面（抓著的繩梯）所在的那一層 ----------
+  function pageAt(x, y, o) { if (o && o._pgx != null && Math.abs(o._pgx - x) < 4 && Math.abs(o._pgy - y) < 2) return o._pg;
+    var best = null, bd = 4; for (var i = 0; i < G.segs.length; i++) { var q = G.segs[i]; if (x < q.x0 - 1 || x > q.x1 + 1) continue; var d = Math.abs(q.y - y); if (d < bd) { bd = d; best = q; } }
+    var pg = best && best.l != null ? best.l : (o && o._pg != null ? o._pg : 7); if (o) { o._pg = pg; o._pgx = x; o._pgy = y; } return pg; }   // 在空中：維持原本那層
+  function ropePage(x, y) { for (var i = 0; i < G.ropes.length; i++) { var r = G.ropes[i]; if (Math.abs(r.x - x) < 6 && y >= r.y0 - 6 && y <= r.y1 + 30) return r.pg != null ? r.pg : 7; } return null; }
+  function drawNpcs(c, l) {
+    (G.map.npcs || []).forEach(function (n, i) { var D = MW.NPCS[n[0]]; if (l != null) { var NP = G.map._npg || (G.map._npg = {}); if (NP[i] == null) NP[i] = pageAt(n[1], n[2], null); if (NP[i] !== l) return; }
       if (D.look) { npcDoll(c, D, n[1], n[2], G.t + i * 1.37); nameTag(c, D.n, n[1], n[2] + 6, '#ffe27a'); return; }
       var art = A.npcs[D.art], I = G.img.npc && G.img.npc[D.art]; if (!I) return;
       var f = Math.floor(G.t * art.fps) % art.n, s = art.scale || CS; if (n[3]) { c.save(); c.translate(n[1], 0); c.scale(-1, 1); c.drawImage(I, f * art.w, 0, art.w, art.h, -art.foot[0] * s, n[2] - art.foot[1] * s, art.w * s, art.h * s); c.restore(); } else c.drawImage(I, f * art.w, 0, art.w, art.h, n[1] - art.foot[0] * s, n[2] - art.foot[1] * s, art.w * s, art.h * s);   // n[3]＝原著朝向（翻轉）
@@ -92,10 +97,12 @@
   function MOBT(D) { var T = window.MW_MOBT; return T && D && T[String(D.id)]; }
   function mobDur(TT, an) { var q = TT && TT[an], t = 0; if (!q) return 300; q.forEach(function (f) { t += f[0]; }); return t; }
   // 倒下的怪物要等原著倒下動畫播完才移除（毫秒）
+  G.mobHitMs = function (m) { var D = m && MW.MOBS[m.type], TT = MOBT(D); return TT && TT.hit ? mobDur(TT, 'hit') : 250; };   // 被打退的時間＝被打動作的長度（原著）
   G.mobDieMs = function (m) { var D = m && MW.MOBS[m.type], TT = MOBT(D); return TT && TT.die ? mobDur(TT, 'die') : 700; };
-  function drawMobs(c) {
+  function drawMobs(c, l) {
     Object.keys(G.mobs).forEach(function (k) {
       var m = G.mobs[k], D = MW.MOBS[m.type], art = A.mobs[D.art], I = G.img.mob && G.img.mob[D.art]; if (!I) return;
+      if (l != null && (D.fly ? 8 : pageAt(m.x, m.y, m)) !== l) return;   // 原著：會飛的怪物畫在所有層上面
       // 原著：每一格照 Mob.wz 的 delay（沒寫是 100ms）與透明度 a0→a1；被打（hit1）播一次、倒下（die1）播完就消失（不另外淡出）
       var TT = MOBT(D), hitMs = mobDur(TT, 'hit'), an = m.dead ? 'die' : (I.hit && (G.t - (m.hitT || -9)) * 1000 < hitMs ? 'hit' : m.st === 'move' ? 'move' : 'stand'); if (!I[an]) an = 'stand';
       if (m.an !== an) { m.an = an; m.anT = an === 'hit' ? m.hitT : an === 'die' ? (m.deadT || (m.deadT = G.t)) : G.t; }
@@ -229,14 +236,21 @@
     if (!G.map || !R.cx) return; var c = R.cx; camera(dt);
     c.setTransform(R.scale, 0, 0, R.scale, 0, 0); c.imageSmoothingEnabled = false; var MSM = G.map.ms && MW.MSMAP; if (MSM) MSM.back(c, 0); else drawBack(c);
     c.translate(Math.round(-G.cam.x + R.vw / 2), Math.round(-G.cam.y + R.vh / 2));
-    if (MSM) MSM.world(c); else drawTerrain(c); c.imageSmoothingEnabled = true; drawNpcs(c); drawDrops(c); drawMobs(c);
     var me = G.me, P = G.pl, NET = MW.NET;
-    Object.keys(G.others).forEach(function (k) { var o = G.others[k]; if (o.m !== G.mapId) return; o.t = (o.t || 0) + dt; if (o.p && o.px != null) drawPet(c, o.p[0], o.px, o.py, o.p[3], o.p[4], G.t, o.p[5], o.cs && o.cs.peq);
+    function drawOthers(l) {
+    Object.keys(G.others).forEach(function (k) { var o = G.others[k]; if (o.m !== G.mapId) return; if (l != null && (ropePage(o.x, o.y) != null && /ladder|rope/.test(o.a || '') ? ropePage(o.x, o.y) : pageAt(o.x, o.y, o)) !== l) return; o.t = (o.t || 0) + dt; if (o.p && o.px != null) drawPet(c, o.p[0], o.px, o.py, o.p[3], o.p[4], G.t, o.p[5], o.cs && o.cs.peq);
       var anim = o.act && G.t - o.actT < (o.actDur || 0.8) ? o.act : (o.a || 'stand'); if (anim !== o.la) { o.t = 0; o.la = anim; }   // 原著：別人的攻擊動作照他的攻擊速度
       drawChar(c, { x: o.x, y: o.y, face: o.f || 1, g: o.g || 'm', anim: anim, t: o.t, name: o.n || '玩家', weapon: o.w, climbMove: o.c, say: o.say, sayT: o.sayT, look: o.lk, ex: o.e, rope: o.rp, blinkT: G.t, cs: o.cs, nm: o.n, sf: anim === o.act ? (o.actDur || 0.8) / 0.8 : 1, alpha: o.hidden ? 0.5 : 1 }); });   // 隱身術：半透明（原著）
+    }
+    function drawMe(l) { if (l != null) { var pg = P.rope ? (P.rope.pg != null ? P.rope.pg : 7) : P.seg ? (P.seg.l != null ? P.seg.l : 7) : (P._pg != null ? P._pg : 7); P._pg = pg; if (pg !== l) return; }
     if (me.pet) drawPet(c, me.pet.type, G.pet.x, G.pet.y, G.pet.face, G.pet.anim, G.pet.t, me.pet.name, me.cash && me.cash.peq);
     if (P.anim !== P.la) { P.at = 0; P.la = P.anim; }
     drawChar(c, { x: P.x, y: P.y, face: P.face, g: me.g, anim: P.anim, t: P.at, name: me.name, weapon: me.eq.weapon ? me.eq.weapon.id : null, alpha: (G.buff('dark') ? 0.5 : 1) * (P.inv > 0 ? (Math.floor(G.t * 12) % 2 ? 0.45 : 1) : 1), climbMove: P.climbMove, me: 1, say: G.mySay, sayT: G.mySayT, look: MW.AV.withEquip(me.look, me.eq), ex: G.exprNow(), sf: P.act ? (P.actDur || 0.8) / 0.8 : 1, rope: P.rope && P.rope.kind !== 'ladder', blinkT: G.t, cs: G.csOut ? G.csOut() : me.cash, nm: me.name });
+    }
+    if (MSM && window.MW_FHL && window.MW_FHL[G.map.ms]) {   // 原著順序：第 0～7 層各自畫「地圖物件／地形 → 怪物 → NPC、其他玩家、寵物、自己」，之後會飛的怪物、掉落物、傳送點
+      for (var ly = 0; ly < 8; ly++) { MSM.world(c, ly); c.imageSmoothingEnabled = true; drawMobs(c, ly); drawNpcs(c, ly); drawOthers(ly); drawMe(ly); }
+      drawMobs(c, 8); drawDrops(c); MSM.world(c, 'p'); c.imageSmoothingEnabled = true;
+    } else { if (MSM) MSM.world(c); else drawTerrain(c); c.imageSmoothingEnabled = true; drawNpcs(c); drawDrops(c); drawMobs(c); drawOthers(); drawMe(); }
     if (MSM) { c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); MSM.back(c, 1); c.restore(); }   // 原著前景
     if (MW.MOBATK) MW.MOBATK.fx(c);   // 怪物攻擊球、打中效果
     drawFx(c); drawDmg(c);

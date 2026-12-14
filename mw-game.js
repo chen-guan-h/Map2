@@ -10,7 +10,7 @@
     rates: { exp: 1, drop: 20, meso: 1, ts: 0 }, gm: { god: 0, oneHit: 0, speed: 0, show: 0 }, img: {}, ready: false, chat: [], sfx: 1, auth: false, authT: 0
   };
   var VIEW_H = 480, TILE = 48;
-  var WALK = 125, JUMP = 555, GRAV = 2000, MAXFALL = 670, CLIMB = 110;
+  var WALK = 125, JUMP = 555, GRAV = 2000, MAXFALL = 670, CLIMB = 100;   // 原著爬繩梯每秒 100
   // ---------- 圖片 ----------
   function loadImg(url) { return new Promise(function (res) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = url; }); }
   G.loadAll = function () {
@@ -65,25 +65,34 @@
   G.job = function () { return MW.JOBS[G.me.job] || MW.JOBS.beginner; };
   G.atkRange = function (skill) {
     var J = G.job(), me = G.me, main = G.total(J.main), sub = G.total(J.sub), watk = G.total('watk');
-    // 原著 v83：魔法＝((魔攻²/1000＋魔攻)/30＋INT/200)×技能魔攻；最小值的魔攻×熟練度×0.9
-    if (skill && skill.magic) { var lvM = G.skillLv(skill.id) || 1, mag = G.total('matk') + G.total('int'), sa = skill.mad ? skill.mad(lvM) : 10, mst = (skill.mst ? skill.mst(lvM) : 0) / 100 + 0.1;
-      return [((mag * mag / 1000 + mag * mst * 0.9) / 30 + G.total('int') / 200) * sa, ((mag * mag / 1000 + mag) / 30 + G.total('int') / 200) * sa]; }
+    // 原著用戶端的魔法傷害：(3.3×(魔力×熟練度～魔力 之間的亂數)＋(0.058×魔力)²＋INT/2)×技能魔攻%；魔力＝INT＋裝備魔攻（上限 1999）＋增益；熟練度＝(技能熟練度×5＋10)×0.9%
+    if (skill && skill.magic) { var lvM = G.skillLv(skill.id) || 1, INT = G.total('int'), mag = Math.min(1999, Math.min(1999, G.total('matk') + INT) + G.buff('matk')), sa = skill.mad ? skill.mad(lvM) : 10, km = ((skill.mst ? skill.mst(lvM) : 0) * 5 + 10) * 0.009;
+      var mf = function (x) { return (3.3 * x + Math.pow(0.058 * mag, 2) + INT * 0.5) * sa / 100; }; return [mf(mag * km), mf(mag)]; }
     if (skill && skill.lucky) { var lk = G.total('luk'); return [Math.max(1, lk * 2.5 * watk / 100), Math.max(1, lk * 5 * watk / 100)]; }   // 雙飛斬：LUK×5（最小 2.5）
     if (J.sub2) sub += G.total(J.sub2);
     var k = J.k || 4, mastery = 0.1 + G.passive('mastery') / 100;   // 原著：最大＝(主屬性×武器係數＋副屬性)×攻擊力/100；最小＝(主屬性×0.9×熟練度×係數＋副屬性)×攻擊力/100
     return [Math.max(1, (main * 0.9 * mastery * k + sub) * watk / 100), Math.max(1, (main * k + sub) * watk / 100)];
   };
   G.critRate = function () { return G.passive('critP') + G.passive('crit') + G.buff('crit'); };   // 原著一轉只有弓箭手的強力一擊有爆擊
-  G.acc = function () { return G.total('dex') * 0.8 + G.total('luk') * 0.5 + G.passive('acc') + G.buff('acc'); };   // 原著命中
-  G.hitChance = function (D) { var A = MW.MOBACC && MW.MOBACC[D.id], eva = A ? A[1] : 0; if (!eva) return 1; var dl = Math.max(0, D.lv - G.me.lv), acc = G.job().magic ? G.total('int') / 10 + G.total('luk') / 10 : G.acc(); return Math.max(0, Math.min(1, acc / ((1.84 + 0.07 * dl) * eva) - 1)); };
-  G.speedK = function () { return 1 + (G.buff('speed') + G.total('speed') + G.gm.speed) / 100; };
-  G.jumpK = function () { return 1 + (G.buff('jump') + G.total('jump')) / 100; };
+  // 原著用戶端：職業類別 0 初心者 1 劍士 2 法師 3 弓箭手 4 盜賊 5 海盜
+  G.cls = function () { return { beginner: 0, sword: 1, arcane: 2, ranger: 3, shade: 4, brawler: 5 }[G.me.job] || 0; };
+  // 命中：DEX×0.8＋LUK×0.5（弓箭手、盜賊、海盜 DEX×0.6＋LUK×0.3；打手 DEX×0.9＋LUK×0.3）＋裝備＋被動＋增益
+  G.acc = function () { var c = G.cls(), dex = G.total('dex'), luk = G.total('luk'), b = Math.floor(G.me.j2 === 'infighter' ? dex * 0.9 + luk * 0.3 : c >= 3 ? dex * 0.6 + luk * 0.3 : dex * 0.8 + luk * 0.5); return b + G.total('acc') + G.passive('acc') + G.buff('acc'); };
+  // 迴避：LUK/2＋DEX/4（打手 DEX×1.5、槍手 DEX/8）＋裝備＋增益
+  G.avoid = function () { var dex = G.total('dex'), luk = G.total('luk'), j2 = G.me.j2; return Math.trunc(luk / 2) + (j2 === 'infighter' ? Math.floor(dex * 1.5) : Math.trunc(dex / (j2 === 'gunslinger' ? 8 : 4))) + G.total('eva') + G.passive('eva') + G.buff('eva'); };
+  // 打中或打空（原著用戶端，每一下各擲一次，回傳 1 打中、0 打空）：物理＝命中×100/(255＋10×怪物比你高的等級)×(0.7～1.3) 小於怪物迴避就打空；
+  //   魔法＝(INT/10＋LUK/10)×5×100/(255＋10×等級差)×(0.5～1.2) 小於怪物迴避就打空
+  G.hitChance = function (D, magic) { var A = MW.MOBACC && MW.MOBACC[D.id], eva = Math.min(999, A ? A[1] || 0 : 0); if (!eva) return 1; var over = Math.max(0, (D.lv || 0) - G.me.lv), den = over * 10 + 255;
+    if (magic == null ? G.job().magic : magic) { var ma = (Math.floor(G.total('int') / 10) + Math.floor(G.total('luk') / 10)) * 5 * 100 / den; return ma * (0.5 + Math.random() * 0.7) < eva ? 0 : 1; }
+    return Math.min(999, G.acc()) * 100 / den * (0.7 + Math.random() * 0.6) < eva ? 0 : 1; };
+  G.speedK = function () { return Math.min(1.4, Math.max(0.8, 1 + (G.buff('speed') + G.total('speed')) / 100)) + (G.gm.speed || 0) / 100; };   // 原著：移動速度 80～140%
+  G.jumpK = function () { return Math.min(1.23, Math.max(0.8, 1 + (G.buff('jump') + G.total('jump')) / 100)); };   // 原著：跳躍力 80～123%
   // ---------- 地圖 ----------
   G.enterMap = function (id, portal) {
     var M = MW.MAPS[id]; if (!M) return;
     G.mapId = id; G.map = M; G.me.map = id; G.mobs = {}; G.drops = {}; G.fx = []; G.dmg = []; G.proj = []; G.auth = false; G.authT = 0; G.lastMs = 0; G.spawnT = {}; G.bossT = G.t + 30;
-    G.segs = []; (M.ground || []).forEach(function (s) { G.segs.push({ x0: s[0], x1: s[1], y: s[2], solid: 1 }); }); (M.plat || []).forEach(function (s) { G.segs.push({ x0: s[0], x1: s[1], y: s[2], solid: 0 }); });
-    G.ropes = (M.ropes || []).map(function (r) { return { x: r[0], y0: r[1], y1: r[2], kind: r[3] }; });
+    G.segs = []; (M.ground || []).forEach(function (s) { G.segs.push({ x0: s[0], x1: s[1], y: s[2], solid: 1, l: s[3] }); }); (M.plat || []).forEach(function (s) { G.segs.push({ x0: s[0], x1: s[1], y: s[2], solid: 0, l: s[3] }); });
+    G.ropes = (M.ropes || []).map(function (r) { return { x: r[0], y0: r[1], y1: r[2], kind: r[3], pg: r[4] }; });
     var P = G.pl; var sp = M.spawnAt;
     if (portal) { var po = (M.portals || []).filter(function (p) { return p.id === portal; })[0]; if (po) sp = [po.x, po.y]; }
     P.x = sp[0]; P.y = sp[1] - 2; P.vx = 0; P.vy = 0; P.seg = null; P.rope = null; P.dead = false;
@@ -137,9 +146,9 @@
       if (P.act) P.vx = 0; else {   /* 原著：地上攻擊、施法時站住（空中攻擊落地也立刻停下） */ var tv = P.prone ? 0 : dir * WALK * sk, ac = (tv === 0 ? 800 : 1400) * dt; P.vx += Math.max(-ac, Math.min(ac, tv - P.vx)); }   // 原著：走路加速 1400、放開煞車 800
       if (dir) P.sit = false;
       // 原著：按住跳躍鍵會一直跳（每次落地再跳）；下跳要每次重新按
-      if (I.j && (!P.jHeld || !I.d) && !(P.act && P.act.root) && !P.knock) {
+      if (I.j && (!P.jHeld || !I.d) && !(P.act && P.act.root) && !P.knock && !(G.map.fl & 1 && !I.d)) {
         var first = !P.jHeld; P.jHeld = 1; P.sit = false;
-        if (I.d) { if (first && !P.seg.solid) { P.dropIgnore = P.seg; P.dropT = 0.45; P.seg = null; P.y -= 1; P.vy = -JUMP * 0.35355339; P.vx = 0; G.snd('jump'); } }   // 下跳：先小跳一下再穿過地面
+        if (I.d) { if (first && !P.seg.solid && !(G.map.fl & 0x20000)) { P.dropIgnore = P.seg; P.dropT = 0.45; P.seg = null; P.y -= 1; P.vy = -JUMP * 0.35355339; P.vx = 0; G.snd('jump'); } }   // 下跳：先小跳一下再穿過地面
         else { var J = WALK * sk; if (dir * P.vx < J * 0.8) P.vx += dir * J * 0.8; if (dir * P.vx > J) P.vx = dir * J;   // 原著：起跳時按方向，加上 0.8 倍走路速度（最多到走路速度）
           P.vy = -JUMP * G.jumpK(); P.seg = null; P.y -= 1; G.snd('jump'); }
       }
@@ -198,7 +207,7 @@
       var D = MW.MOBS[m.type], ds = [];
       for (var h = 0; h < hits; h++) {
         var v = (r[0] + Math.random() * (r[1] - r[0])) * pct / 100, c = range > 150 && Math.random() * 100 < crit; if (c) v *= (G.passive('critD') || 150) / 100;
-        v = Math.max(1, Math.round(v - ((S && S.magic && D.mdef != null ? D.mdef : D.def) + (m.disY && m.disT > G.t ? m.disY : 0)) * 0.6));   /* 魔法攻擊看怪物的魔法防禦（原著 MDDamage） */ if (S && S.fix) v = S.fix(lv); if (Math.random() > G.hitChance(D)) v = 0;   // 原著：固定傷害技能、命中率
+        v = Math.max(1, Math.round(v - ((S && S.magic && D.mdef != null ? D.mdef : D.def) + (m.disY && m.disT > G.t ? m.disY : 0)) * (0.5 + Math.random() * 0.1)));   /* 原著：減掉怪物防禦的 50～60%（魔法看 MDDamage） */ if (S && S.fix) v = S.fix(lv); if (Math.random() > G.hitChance(D, !!(S && S.magic))) v = 0;   // 原著：固定傷害技能、命中率
         if (G.gm.oneHit) v = Math.max(v, m.hp + 1);
         ds.push(c ? -v : v);
       }
@@ -257,7 +266,7 @@
       var gap = G.lineGap(q.sid), out = [];
       q.L.forEach(function (o) { var m = o.m; if (!G.mobs[m.id] || m.dead) return;
         o.h[1].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), v < 0 ? 'crit' : v === 0 ? 'miss' : 'me', i * gap); });
-        m.hitT = G.t; out.push(o.h); });
+        if (G.pushOK(m, o.h[1])) m.hitT = G.t; out.push(o.h); });
       if (out.length) G.ctxRun(q.ctx, function () { out.forEach(function (h) { var m = G.mobs[h[0]]; if (m) G.fxAdd('hit', m.x, m.y - m.h * 0.5, q.face, 0); }); G.hitMobs(out, NET.me || 'me'); });
       return false; });
   }
@@ -282,7 +291,7 @@
     var D = MW.MOBS[m.type]; if (m.dead) return;
     if (m.atk) { m.st = 'stand'; m.knock = 0; return; }   // 原著：出招時站著不動（mw-mobatk.js）
     m.stT -= dt;
-    if (m.knock > 0) { m.knock -= dt; m.x += m.kdir * 90 * dt; m.x = Math.max(m.x0, Math.min(m.x1, m.x)); m.st = 'hit'; return; }
+    if (m.knock > 0) { m.knock -= dt; if (m.kv == null) m.kv = 130; m.x += m.kdir * m.kv * dt; m.kv = Math.max(0, m.kv - 400 * dt); if (m.knock <= 0) m.kv = null;   /* 原著：被打退從 130 像素/秒開始，每秒減速 400 */ m.x = Math.max(m.x0, Math.min(m.x1, m.x)); m.st = 'hit'; return; }
     var tgt = m.aggro && m.aggroT > G.t ? m.aggro : null, tx = null;
     if (tgt) { if (tgt === (NET.me || 'me')) tx = G.pl.x; else if (G.others[tgt]) tx = G.others[tgt].x; }
     if (D.ai === 'hop') {
@@ -292,7 +301,7 @@
     }
     if (tx != null) { m.dir = tx > m.x ? 1 : -1; m.st = Math.abs(tx - m.x) > 10 ? 'move' : 'stand'; }
     else if (m.stT <= 0) { m.st = m.st === 'move' ? 'stand' : 'move'; m.stT = 1.5 + Math.random() * 3; if (Math.random() < 0.5) m.dir = -m.dir; }
-    if (m.st === 'move') { m.x += m.dir * D.speed * (D.boss ? 1 : 1) * dt; if (m.x < m.x0) { m.x = m.x0; m.dir = 1; } if (m.x > m.x1) { m.x = m.x1; m.dir = -1; } }
+    if (m.st === 'move') { m.x += m.dir * 125 * Math.max(10, Math.min(140, D.speed)) / 100 * dt;   /* 原著用戶端：怪物走路＝角色走路速度 125 × (100＋speed)%（限 10～140%） */ if (m.x < m.x0) { m.x = m.x0; m.dir = 1; } if (m.x > m.x1) { m.x = m.x1; m.dir = -1; } }
   }
   function authUpdate(dt) {
     // 生怪：每個生怪點保持一隻，死後依怪物的重生秒數再生
@@ -307,12 +316,14 @@
     // 同步給同地圖的人（約每秒 8 次）
     if (G.t - G.lastMs > 0.125) { G.lastMs = G.t; NET.send('ms', { m: G.mapId, L: Object.keys(G.mobs).filter(function (k) { return !G.mobs[k].dead; }).map(function (k) { var m = G.mobs[k]; return [m.id, m.type, Math.round(m.x), Math.round(m.y), m.dir, m.st, m.hp, m.yo ? Math.round(m.yo) : 0, m.x0, m.x1, m.sp]; }) }); }
   }
+  // 原著：一下傷害達到怪物的 pushed（Mob.wz，沒寫＝1）才會播被打動作並被打退；不能移動的怪物不會被推（mw-fhl.js 的 MW_MOBPUSH）
+  G.pushOK = function (m, L) { var P = (window.MW_MOBPUSH || {})[String(MW.MOBS[m.type].id)], mx = 0; (L || []).forEach(function (v) { mx = Math.max(mx, Math.abs(v)); }); return mx > 0 && mx >= (P ? P[0] : 1) ? (P && !P[1] ? 1 : 2) : 0; };
   // 攻擊判定（負責的人執行）：扣血、死亡、掉寶、分經驗
   G.hitMobs = function (list, from) {
-    if (!G.auth) { NET.send('mh', { m: G.mapId, L: list }); list.forEach(function (h) { var m = G.mobs[h[0]]; if (m) m.hitT = G.t; }); return; }
+    if (!G.auth) { NET.send('mh', { m: G.mapId, L: list }); list.forEach(function (h) { var m = G.mobs[h[0]]; if (m && G.pushOK(m, h[1])) m.hitT = G.t; }); return; }
     list.forEach(function (h) {
       var m = G.mobs[h[0]]; if (!m || m.dead) return; var tot = 0; h[1].forEach(function (v) { tot += Math.abs(v); });
-      m.hp -= tot; m.dmgBy[from] = (m.dmgBy[from] || 0) + tot; m.aggro = from; m.aggroT = G.t + 8; m.knock = MW.MOBS[m.type].boss ? 0 : 0.25; m.hitT = G.t;
+      m.hp -= tot; m.dmgBy[from] = (m.dmgBy[from] || 0) + tot; m.aggro = from; m.aggroT = G.t + 8; var pk = G.pushOK(m, h[1]); if (pk) { m.hitT = G.t; if (pk === 2) { m.knock = G.mobHitMs ? G.mobHitMs(m) / 1000 : 0.25; m.kv = 130; } }
       var ax = from === (NET.me || 'me') ? G.pl.x : (G.others[from] ? G.others[from].x : m.x); m.kdir = m.x > ax ? 1 : -1;
       if (from !== (NET.me || 'me') && !G.others[from]) h[1].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), 'other', i * 0.12); });
       if (m.hp <= 0) G.killMob(m);
@@ -368,26 +379,58 @@
     var P = G.pl; if (P.inv > 0 || P.dead || G.map.safe) return;
     Object.keys(G.mobs).forEach(function (k) {
       var m = G.mobs[k]; if (m.dead || P.inv > 0) return; var my = m.y + (m.yo || 0);
-      if (G.buff('dark')) return; if (Math.abs(m.x - P.x) < m.w * 0.4 + 12 && P.y > my - m.h * 0.85 && P.y - 60 < my) G.hurt(Math.max(1, MW.MOBS[m.type].atk + (m.disT > G.t ? m.disX : 0)), m.x);
+      if (G.buff('dark')) return;
+      // 原著：怪物的身體框左右各縮 25、上縮 30、下縮 10（不超過中線）才算碰到；角色身體 44×65（趴下 46×31）
+      var W = m.w || 40, H = m.h || 40, l = Math.round(m.x - W / 2), r = Math.round(m.x + W / 2), t = Math.round(my - H), bt = Math.round(my), cx = Math.trunc((l + r) / 2), cy = Math.trunc((t + bt) / 2);
+      var B = { l: Math.min(l + 25, cx - 1), r: Math.max(r - 25, cx + 1), t: Math.min(t + 30, cy - 1), b: Math.max(bt - 10, cy + 1) }, pr = P.prone, pb = pr ? { l: P.face > 0 ? P.x : P.x - 46, r: P.face > 0 ? P.x + 46 : P.x, t: P.y - 31, b: P.y } : { l: P.x - 22, r: P.x + 22, t: P.y - 65, b: P.y };
+      if (Math.max(B.l, pb.l) < Math.min(B.r, pb.r) && Math.max(B.t, pb.t) < Math.min(B.b, pb.b)) G.hurt(Math.max(1, MW.MOBS[m.type].atk + (m.disT > G.t ? m.disX : 0)), m.x, 0, m);
     });
   }
-  G.hurt = function (atk, fromX, magic) {
+  // 原著用戶端的受傷公式（怪物等級、命中，你的迴避、防禦、能力值、職業；Base.wz 的 StandardPDD 標準防禦）
+  var STDPDD = [[0,7,7,7,7,17,17,17,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19,19],[0,0,0,0,0,0,0,0,0,0,54,54,57,57,57,83,83,83,83,83,106,106,109,109,109,129,129,129,129,129,154,154,154,154,154,179,179,179,179,179,203,203,203,203,203,203,203,208,208,208,261,261,261,261,261,267,267,267,267,267,305,305,305,305,305,308,308,308,308,308,359,359,359,359,359,356,356,356,356,356,382,382,382,382,382,388,388,388,388,388,440,440,440,440,440,446,446,446,446,446,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494,494],[0,0,0,0,0,0,0,0,25,25,31,31,31,40,40,49,49,49,54,54,56,56,56,56,56,60,60,60,64,64,75,75,75,91,91,98,98,98,98,98,99,99,99,99,99,99,99,99,107,107,131,131,131,131,131,134,134,134,142,142,159,159,159,159,159,162,162,162,170,170,184,184,184,184,184,190,190,190,198,198,212,212,212,212,212,218,218,218,226,226,240,240,240,240,240,246,246,246,254,254,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266,266],[0,0,0,0,0,0,0,0,0,0,32,32,32,32,32,49,49,49,49,49,65,65,65,65,65,80,80,80,80,80,95,95,95,95,95,110,110,110,110,110,125,125,125,125,125,125,125,125,125,125,145,145,145,145,145,148,148,148,148,148,177,177,177,177,177,180,180,180,180,180,206,206,206,206,206,212,212,212,212,212,238,238,238,238,238,244,244,244,244,244,270,270,270,270,270,276,276,276,276,276,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298,298],[0,0,0,0,0,0,0,0,0,0,42,42,42,42,42,60,60,60,60,60,76,76,85,85,85,100,100,100,100,100,115,115,116,116,116,131,131,132,132,132,147,147,147,147,147,147,147,147,147,147,184,184,184,184,184,187,187,187,187,187,220,220,220,220,220,223,223,223,223,223,257,257,257,257,257,263,263,263,263,263,291,291,291,291,291,297,297,297,297,297,325,325,325,325,325,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331,331],[0,0,0,0,0,0,0,0,0,0,24,24,24,24,24,43,43,43,43,43,56,56,56,56,56,69,69,69,69,69,82,82,82,82,82,95,95,95,95,95,108,108,108,108,108,108,108,108,108,108,146,146,146,146,146,149,149,149,149,149,178,178,178,178,178,181,181,181,181,181,207,207,207,207,207,213,213,213,213,213,239,239,239,239,239,245,245,245,245,245,271,271,271,271,271,271,271,271,271,271,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309,309]];
+  G.dmgTaken = function (power, magic, m) {
+    var D = m ? MW.MOBS[m.type] : null, A = D && MW.MOBACC && MW.MOBACC[D.id], cls = G.cls(), lv = G.me.lv, mobLv = D ? D.lv || 0 : lv, T = G.total;
+    var rand = function (a, b) { return a + Math.random() * (b - a); }, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+    var acc = clamp(A ? A[0] || 0 : 0, 0, 999), avoid = clamp(G.avoid(), 0, 999); if (mobLv > lv) avoid = Math.max(0, avoid - Math.trunc((mobLv - lv) / 2));
+    if (magic) { if (A && acc <= rand(avoid * 0.1, avoid)) return 0;
+      var mad = clamp(power, 0, 1999), mdd = clamp(T('mdef') + G.buff('mdd'), 0, 1999), dm = rand(mad * 0.75, mad * 0.8) * mad * 0.01 - (T('dex') / 6 + T('str') / 7 + T('luk') / 5 + mdd) * (cls === 2 ? 0.3 : 0.25);
+      return Math.trunc(clamp(dm, 1, 199999)); }
+    if (A && acc > 0) { var ch = avoid / (acc * 4.5) * 100; if (Math.random() * 100 < (cls === 4 ? clamp(ch, 5, 95) : clamp(ch, 2, 80))) return 0; }
+    var pad = clamp(power, 0, 1999), pdd = clamp(T('def') + G.buff('pdd'), 0, 1999), std = (STDPDD[cls] || STDPDD[0])[clamp(lv, 0, 200)] || 0;
+    var k = Math.trunc(cls === 1 ? (T('luk') + T('dex')) * 0.25 + T('int') / 9 + T('str') * 2 / 7 : T('luk') * 0.25 + T('int') / 9 + T('dex') * 2 / 7 + T('str') * 0.4);
+    var d = rand(pad * 0.8, pad * 0.85) * pad * 0.01 - (k * 0.00125 + 0.28) * pdd;
+    if (pdd >= std) d -= (pdd - std) * (k / 900 + lv / 1300 + 0.28) * 0.7;
+    else if (mobLv <= lv) d -= (pdd - std) * (lv / 550 + k * 0.00125 + 0.28) * 13 / (lv - mobLv + 13);
+    else d -= (pdd - std) * (lv / 550 + k * 0.00125 + 0.28) * 1.3;
+    return Math.trunc(clamp(d, 1, 199999)); };
+  G.hurt = function (atk, fromX, magic, mob) {
     var P = G.pl, me = G.me; if (G.gm.god) return;
-    var d = Math.max(1, Math.round(atk * (0.85 + Math.random() * 0.3) - (magic ? G.total('mdef') + G.buff('mdd') : G.total('def') + G.buff('pdd')) * 0.5));   // 魔法攻擊看魔法防禦
+    var d = G.dmgTaken(atk, magic, mob);
+    if (d <= 0) { P.inv = 1.5; P.lastHitT = G.t; G.dmgText(P.x, P.y - 80, 0, 'hurt', 0); NET.send('hu', { m: G.mapId, v: 0 }); return; }   // 原著：MISS 不擊退、不閃爍，一樣 1.5 秒內不會再被打
     var guard = G.buff('guard'); if (guard && me.mp > 0) { var toMp = Math.min(me.mp, Math.round(d * guard / 100)); me.mp -= toMp; d -= toMp; }
-    me.hp -= d; P.inv = 1.8; P.hurtT = G.t; P.lastHitT = G.t; G.dmgText(P.x, P.y - 80, d, 'hurt', 0); G.snd('hurt'); NET.send('hu', { m: G.mapId, v: d });   /* 原著：別人也看得到你被打的紫色數字 */
-    if (!P.rope) { P.vy = -230; P.vx = (P.x > fromX ? 1 : -1) * 110; P.seg = null; P.knock = 1; P.act = null; P.prone = false; }
+    me.hp -= d; P.inv = 1.5; P.hurtT = G.t; P.lastHitT = G.t; G.dmgText(P.x, P.y - 80, d, 'hurt', 0); G.snd('hurt'); NET.send('hu', { m: G.mapId, v: d });   /* 原著：別人也看得到你被打的紫色數字 */
+    // 原著擊退：往遠離怪物的方向加 270、往上加 270（跟原本的速度疊加，各方向最多 270；爬繩梯往上時不會被打下來）
+    var imp = function (v, k) { return k > 0 ? (v < k ? Math.min(v + k, k) : v) : (v > k ? Math.max(v + k, k) : v); };
+    if (!(P.rope && P.vy < 0)) { var kd = P.x === fromX ? (P.face > 0 ? -1 : 1) : (P.x > fromX ? 1 : -1); if (P.seg) P.y = Math.floor(P.y - 1); P.vx = imp(P.vx || 0, kd * 270); P.vy = imp(P.vy || 0, -270); P.seg = null; P.rope = null; P.knock = 1; P.act = null; P.prone = false; }
     if (me.hp <= 0) { me.hp = 0; P.dead = true; P.act = null; G.die(); }
   };
-  G.die = function () { var me = G.me, loss = G.map.safe ? 0 : Math.floor(MW.expNeed(me.lv) * 0.1); me.exp = Math.max(0, me.exp - loss); G.sys('你倒下了……' + (loss ? '（損失經驗值 ' + loss + '）' : '')); G.snd('tomb'); G.save();
+  // 原著死亡扣經驗（伺服器 playerDead）：有護身符（5130000、4031283、4140903）就用掉一個不扣；初心者不扣；地圖 fieldLimit 0x80000 不扣；村莊扣 1%；其他 LUK 未滿 50 扣 10%、50 以上扣 5%（不會扣到負的）
+  G.die = function () { var me = G.me, need = MW.expNeed(me.lv), loss = 0, ch = ['c5130000', 'o4031283', 'o4140903'].map(function (k) { return Object.keys(me.inv).map(function (t) { return (me.inv[t] || []).find(function (x) { return x.id === k; }); }).filter(Boolean)[0]; }).filter(Boolean)[0];
+    if (ch) { G.charm = 1; ch.q = (ch.q || 1) - 1; Object.keys(me.inv).forEach(function (t) { me.inv[t] = (me.inv[t] || []).filter(function (x) { return x !== ch || x.q > 0; }); }); G.sys('使用了護身符，經驗值沒有減少。'); }
+    else if (me.job !== 'beginner' && !(G.map.fl & 0x80000)) loss = Math.min(me.exp, Math.floor(G.map.town ? need / 100 : (me.luk || 0) < 50 ? need / 10 : need / 20));
+    me.exp = Math.max(0, me.exp - loss); G.sys('你倒下了……' + (loss ? '（損失經驗值 ' + loss + '）' : '')); G.snd('tomb'); G.save();
     G.later(G.t + 2.2, function () { if (G.pl.dead && MW.UI && MW.UI.dead) MW.UI.dead(); }); };   // 原著：墓碑落下、約 2.2 秒後才問要不要回村
   G.revive = function () { var me = G.me; me.hp = Math.round(G.hpMax() * 0.5); me.mp = Math.round(G.mpMax() * 0.5); G.pl.dead = false; G.pl.inv = 2; G.enterMap('town'); };
   // 自然回復
   function regen(dt) {
     var me = G.me, P = G.pl; G.regT = (G.regT || 0) + dt; G.recT = (G.recT || 0) + dt; if (G.recT >= 5) { G.recT = 0; if (!P.dead && G.buff('hpRec')) me.hp = Math.min(G.hpMax(), me.hp + G.buff('hpRec')); }
     var en = G.passive('endure'); if (P.rope && en && !P.dead) { G.endT = (G.endT || 0) + dt; if (G.endT >= en) { G.endT = 0; me.hp = Math.min(G.hpMax(), me.hp + 10 + G.passive('hpRegen')); me.mp = Math.min(G.mpMax(), me.mp + Math.round(3 + me.lv * 0.3)); } }
-    if (G.regT < 10) return; G.regT = 0; if (P.dead) return;
-    var sit = P.sit ? 2 : 1; me.hp = Math.min(G.hpMax(), me.hp + Math.round((10 + G.passive('hpRegen')) * sit)); me.mp = Math.min(G.mpMax(), me.mp + Math.round((3 + me.lv * 0.3 + G.passive('mpRegen') + G.passive('mpRec') * me.lv / 10) * sit));
+    // 原著自然回復（用戶端每 10 秒）：HP 只在站著或坐著不動時計時（走動、攻擊就重新算），每次 10，顯示藍色數字；MP 一直計時，每次 3（法師 3＋INT/10），最多 100
+    G.regT = 0; if (P.dead) { G.hpRT = G.mpRT = 0; return; }
+    var still = P.seg && !P.act && P.x === G.regX && P.y === G.regY && (P.anim === 'stand' || P.anim === 'sit' || P.sit || !P.anim); G.regX = P.x; G.regY = P.y;
+    G.hpRT = still ? (G.hpRT || 0) + dt : 0; G.mpRT = (G.mpRT || 0) + dt;
+    if (G.hpRT >= 10) { G.hpRT = 0; var hv = Math.min(10 + G.passive('hpRegen'), G.hpMax() - me.hp); if (hv > 0) { me.hp += hv; G.dmgText(P.x, P.y - 80, hv, 'heal', 0); } }
+    if (G.mpRT >= 10) { G.mpRT = 0; var mv = Math.min(100, (G.cls() === 2 ? 3 + Math.floor(G.total('int') / 10) : 3) + Math.round(G.passive('mpRegen') + G.passive('mpRec') * me.lv / 10)); me.mp = Math.min(G.mpMax(), me.mp + mv); }
   }
   // ---------- 寵物：跟著主人走、自動範圍撿取、自動吃藥 ----------
   G.pet = { x: 0, y: 0, vx: 0, vy: 0, seg: null, face: 1, anim: 'stand', t: 0, tgt: null, stuck: 0 };
@@ -465,7 +508,7 @@
     NET.on('xp', function (d) { G.gainExp(d.e, true, d.mob); });
     NET.on('ch', function (d) { G.chat.push({ t: (d.sys ? '' : d.n + '：') + d.t, cls: d.sys ? 'sys' : 'chat', ts: G.t }); MW.UI && (MW.UI.chatDirty = 1); var o = Object.keys(G.others).map(function (k) { return G.others[k]; }).filter(function (o) { return o.n === d.n; })[0]; if (o && !d.sys) { o.say = d.t; o.sayT = G.t; } });
     NET.on('fx', function (d, from) { if (d.m !== G.mapId) return; G.fxFrom = from; try { G.fxAdd(d.k, d.x, d.y, d.f, d.l || 0, d.tx, d.o); } finally { G.fxFrom = null; } var o = G.others[from]; if (o) { o.act = d.a; o.actT = G.t; o.actDur = d.sp || 0.8; }
-      (d.h || []).forEach(function (h) { G.later(G.t + Math.max(0, h[2] || 0), function () { var m = G.mobs[h[0]]; if (!m || m.dead) return; m.hitT = G.t;
+      (d.h || []).forEach(function (h) { G.later(G.t + Math.max(0, h[2] || 0), function () { var m = G.mobs[h[0]]; if (!m || m.dead) return; if (G.pushOK(m, h[1])) m.hitT = G.t;
         (h[1] || []).forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), v < 0 ? 'crit' : v === 0 ? 'miss' : 'other', i * (d.g || 0.12)); });
         if (MW.MSFX && MW.MSFX.hitFx) MW.MSFX.hitFx(d.s, m.x, m.y - m.h * 0.5, d.f); if (MW.SND_HIT) MW.SND_HIT(m, d.s); }); }); });
     NET.on('lv', function (d, from) { var o = G.others[from]; if (o && d.m === G.mapId) G.fxAdd('levelup', o.x, o.y, 1, 0); if (o) G.sys((o.n || '玩家') + ' 升到 Lv.' + d.lv + '！'); });

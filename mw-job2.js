@@ -302,7 +302,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
       // 波及：爆裂箭、手榴彈（打到第一個目標後，周圍的怪也受到傷害）
       if (S2.splash && C.tgt[0]) { var t0 = C.tgt[0], bx = box(S2.splash, l), more = mobsIn(t0.x, t0.y - t0.h * 0.5, bx, 1).filter(function (m) { return C.tgt.indexOf(m) < 0; }).slice(0, Math.max(0, (S2.mobsT ? S2.mobsT(l) : 6) - 1));
         var r = G.atkRange(S2), pct = S2.dmg(l);
-        more.forEach(function (m) { var D = MW.MOBS[m.type], v = Math.max(1, Math.round((r[0] + Math.random() * (r[1] - r[0])) * pct / 100 - D.def * 0.6)); var st = {}; if (S2.stun && rnd(S2.stun.prop(l))) { st.stn = S2.stun.time(l); st.sk = +S2.sid; }
+        more.forEach(function (m) { var D = MW.MOBS[m.type], v = Math.max(1, Math.round((r[0] + Math.random() * (r[1] - r[0])) * pct / 100 - D.def * (0.5 + Math.random() * 0.1))); var st = {}; if (S2.stun && rnd(S2.stun.prop(l))) { st.stn = S2.stun.time(l); st.sk = +S2.sid; }
           list.push([m.id, [v]].concat(Object.keys(st).length ? [st] : [])); G.dmgText(m.x, m.y - m.h - 6, v, 'me', 0.05); G.fxAdd('hit', m.x, m.y - m.h * 0.5, G.pl.face, 0.05); }); }   // 原著：爆裂箭波及的怪晚 50ms
     }
     // 負責判定的人：套用狀態
@@ -321,7 +321,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   function aoeAttack(key, S2, l) {
     var m = G.me, P = G.pl; if (P.rope || P.dead) return false; S2.id = key; var mp = S2.mp(l); if (m.mp < mp) { G.sys('MP 不足'); return false; } m.mp -= mp;
     var T = mobsIn(P.x, P.y - 35, box(S2.aoe, l), 1).slice(0, S2.mobs), r = G.atkRange(S2), out = [];
-    T.forEach(function (mb, i) { var D = MW.MOBS[mb.type], v = Math.max(1, Math.round(r[0] + Math.random() * (r[1] - r[0]) - (D.mdef != null ? D.mdef : D.def) * 0.6)); if (Math.random() > G.hitChance(D)) v = 0; if (G.gm.oneHit) v = Math.max(v, mb.hp + 1);
+    T.forEach(function (mb, i) { var D = MW.MOBS[mb.type], v = Math.max(1, Math.round(r[0] + Math.random() * (r[1] - r[0]) - (D.mdef != null ? D.mdef : D.def) * (0.5 + Math.random() * 0.1))); if (Math.random() > G.hitChance(D)) v = 0; if (G.gm.oneHit) v = Math.max(v, mb.hp + 1);
       out.push([mb.id, [v]]); G.dmgText(mb.x, mb.y - mb.h - 6, v, v ? 'me' : 'miss', 0.3); G.fxAdd('hit', mb.x, mb.y - mb.h * 0.5, P.face, 0.3); mb.hitT = G.t + 0.3; });
     P.act = { anim: S2.anim || 'cast', root: 1 }; P.actT = 0.8; P.actDur = 0.8; P.at = 0; P.lastHitT = G.t; G.snd('cast');
     G.fxAdd('bolt', P.x, P.y, P.face, 0, P.x); NET.send('fx', { m: G.mapId, k: 'bolt', a: 'cast', x: P.x, y: P.y, f: P.face, tx: P.x });
@@ -396,7 +396,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
     T.forEach(function (mb) { out.push([mb.id, [amt]]); G.dmgText(mb.x, mb.y - mb.h - 6, amt, 'me', 0.3); });
     if (out.length) G.hitMobs(out, NET.me || 'me'); }
   // 瞬間移動：往前（或上、下）找可以站的地面
-  function teleport(range) { var P = G.pl, I = G.input(), cand = null;
+  function teleport(range) { var P = G.pl, I = G.input(), cand = null; if (G.map.fl & 2) { G.sys('這裡無法使用這個技能。'); return false; }   // 原著 fieldLimit 0x2：不能用移動技能
     if (I.u || I.d) { var dir = I.u ? -1 : 1; G.segs.forEach(function (s) { if (P.x < s.x0 || P.x > s.x1) return; var dy = (s.y - P.y) * dir; if (dy > 8 && dy <= range && (!cand || Math.abs(s.y - P.y) < Math.abs(cand.y - P.y))) cand = { x: P.x, y: s.y, s: s }; }); }
     else { var tx = P.x + P.face * range;
       G.segs.forEach(function (s) { var x = Math.max(s.x0 + 2, Math.min(s.x1 - 2, tx)); if ((x - P.x) * P.face < 20) return; var d = Math.abs(s.y - P.y) + Math.abs(x - tx) * 0.5; if (Math.abs(s.y - P.y) > 90) return; if (!cand || d < cand.d) cand = { x: x, y: s.y, s: s, d: d }; }); }
@@ -481,11 +481,8 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   // 任務完成：原著 QuestClear
   var an0 = G.announce; G.announce = function (t) { if (/^任務完成/.test(String(t)) && FX2.ready()) FX2.mine('questClear'); return an0.apply(this, arguments); };
   // ======================================================================
-  // 10. 魔法命中率（原著 v83）：命中＝INT/10＋LUK/10；x＝命中 ÷ ((迴避＋1) × (1＋0.0415 × 等級差))；機率＝−2.5795x²＋5.2343x−1.6749（x ≥ 1.0146 必中）
+  // 10. 魔法命中率：原著用戶端的算法（mw-game.js G.hitChance）
   // ======================================================================
-  var hc0 = G.hitChance;
-  G.hitChance = function (D) { if (!G.job().magic) return hc0.apply(this, arguments);
-    var A = MW.MOBACC && MW.MOBACC[D.id], eva = A ? A[1] : 0, acc = Math.floor(G.total('int') / 10) + Math.floor(G.total('luk') / 10), dl = Math.max(0, D.lv - G.me.lv);
-    var x = acc / ((eva + 1) * (1 + 0.0415 * dl)); if (x >= 1.0146) return 1; return Math.max(0, Math.min(1, -2.5795 * x * x + 5.2343 * x - 1.6749)); };
+  // （已改為原著用戶端的算法，寫在 mw-game.js 的 G.hitChance）
   document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-j2]'); if (!b) return; e.preventDefault(); MW.J2.advance(b.getAttribute('data-j2')); }, true);
 })();
