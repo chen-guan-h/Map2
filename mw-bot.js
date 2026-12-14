@@ -134,7 +134,7 @@
   }
   function hit(b, d, mx) { var g = G(); b.hp -= d; b.inv = 1.5; b.hitT = g.t; g.dmgText(b.x, b.y - 80, d, 'hurt', 0); if (!b.rope) { b.vy = -230; b.vx = (b.x > mx ? 1 : -1) * 110; b.seg = null; b.knock = 1; b.act = null; } }
   // 電腦隊員的等級：在組隊任務裡＝那個組隊任務的最低等級（血量、攻擊、防禦照 Lv.21 的比例提高），其他地方 Lv.21
-  function pqLv(id) { return /^pq\d$/.test(id || '') ? 21 : /^9220(10[1-9]|11[01])\d{2}$/.test(id || '') ? 35 : 0; }   /* 922010000＝出口（旅程的終點）不算 */   // 組隊任務的最低等級：第一次同行 21、次元的裂縫 35
+  function pqLv(id) { return /^pq\d$/.test(id || '') ? 21 : /^9220(10[1-9]|11[01])\d{2}$/.test(id || '') ? 35 : (+id >= 920010000 && +id <= 920011300 && +id !== 920011200) ? 51 : 0; }   /* 922010000＝出口（旅程的終點）不算 */   // 組隊任務的最低等級：第一次同行 21、次元的裂縫 35、女神之塔 51
   function scale(b) { var g = G(), lv = pqLv(g.mapId) || LV; if (b.lv === lv) return; var r = b.hm ? b.hp / b.hm : 1; b.lv = lv; b.f = lv / LV; b.hm = Math.round(JOB[b.job].hp * b.f); b.hp = Math.max(1, Math.round(b.hm * r)); }
   // 原著：倒下變成墓碑，按「確定」後回到這張地圖的回城地圖復活（HP 50）；組隊任務裡倒下等於離開組隊任務。電腦隊員約 3 秒後「按確定」，到那張地圖才會再出現（HP 50）
   function retOf(g) { var M = g.map; return (M && M.ret) || (/^pq/.test(g.mapId) ? '103000000' : g.mapId); }
@@ -218,7 +218,7 @@
     if (!t.rope && (!b.edge || b.edgeFrom !== from || g.t > (b.replan || 0))) { var pl = plan(b, from, b.x, to); b.edge = pl && pl.e; b.edgeFrom = from; b.replan = g.t + 1.5; if (!b.edge) return false; }
     var E = b.edge, dx = E.sx - b.x;
     if (Math.abs(dx) > 4) { I[dx > 0 ? 'r' : 'l'] = 1; return I; }
-    if (E.t === 'walk') I[E.d > 0 ? 'r' : 'l'] = 1; else if (E.t === 'drop') { I.d = 1; I.j = 1; } else if (E.t === 'jump') { I.j = 1; b.vx = Math.max(-WALK, Math.min(WALK, (E.lx - b.x) / 0.42)); if (Math.abs(E.lx - b.x) > 2) I[E.lx > b.x ? 'r' : 'l'] = 1; }   /* 起跳的速度剛好落在目標上 */
+    if (E.t === 'walk') I[E.d > 0 ? 'r' : 'l'] = 1; else if (E.t === 'drop') { if (Math.abs(b.vx) > 15) return I; I.d = 1; I.j = 1; }   /* 先停住再往下跳（走路的慣性會讓人飄過窄平台） */ else if (E.t === 'jump') { I.j = 1; b.vx = Math.max(-WALK, Math.min(WALK, (E.lx - b.x) / 0.42)); if (Math.abs(E.lx - b.x) > 2) I[E.lx > b.x ? 'r' : 'l'] = 1; }   /* 起跳的速度剛好落在目標上 */
     else if (E.t === 'gap') { I.j = 1; I[E.d > 0 ? 'r' : 'l'] = 1; b.vx = E.d * WALK; }   /* 邊走邊跳（同玩家按著方向鍵跳） */
     else if (E.t === 'rope') { I.u = 1; if (Math.abs(E.r.x - b.x) <= 6) { b.x = E.r.x; b.vx = 0; if (b.seg.y - E.r.y1 > 6) I.j = 1; }   /* 站到繩子正下方：停住再往上跳（不然走路的慣性會讓人飄離繩子抓不到） */ else { I.j = 1; I[E.r.x > b.x ? 'r' : 'l'] = 1; } } else if (E.t === 'down') { b.x = E.r.x; I.d = 1; }
     else if (E.t === 'portal') { b.x = E.dx; b.y = E.dy; b.seg = g.segAt(E.dx, E.dy, 3); b.vx = b.vy = 0; b.edge = null; }   // 原著：站在傳送點上按上，移到同地圖另一個傳送點
