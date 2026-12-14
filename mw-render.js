@@ -8,7 +8,7 @@
   MW.BODY_S = 0.37; MW.BODY_W = 1.3;   // 紙娃娃身體比例（加上 2D 大頭，全身約 70 世界像素、2.5 頭身，接近原著）   // Sunny Land 16 像素圖塊放大 3 倍
   R.init = function (cv) { R.cv = cv; R.cx = cv.getContext('2d'); R.resize(); window.addEventListener('resize', R.resize); };
   R.resize = function () {
-    var dpr = Math.min(2, window.devicePixelRatio || 1), w = window.innerWidth, h = window.innerHeight;
+    var dpr = Math.min(3, window.devicePixelRatio || 1), w = window.innerWidth, h = window.innerHeight;   // iPhone 是 3 倍：畫布照實際像素畫，不讓瀏覽器再放大（放大會變糊）
     R.cv.width = Math.round(w * dpr); R.cv.height = Math.round(h * dpr); R.cv.style.width = w + 'px'; R.cv.style.height = h + 'px';
     R.scale = h > w ? R.cv.width / 600 : R.cv.height / 600;   // 原著 800×600：橫向時畫面高固定 600 世界像素
     R.vh = R.cv.height / R.scale; R.vw = R.cv.width / R.scale; R.dpr = dpr;

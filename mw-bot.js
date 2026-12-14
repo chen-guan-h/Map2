@@ -135,7 +135,7 @@
   function hit(b, d, mx) { var g = G(); b.hp -= d; b.inv = 1.5; b.hitT = g.t; g.dmgText(b.x, b.y - 80, d, 'hurt', 0); if (!b.rope) { b.vy = -230; b.vx = (b.x > mx ? 1 : -1) * 110; b.seg = null; b.knock = 1; b.act = null; } }
   // 電腦隊員的等級：在組隊任務裡＝那個組隊任務的最低等級（血量、攻擊、防禦照 Lv.21 的比例提高），其他地方 Lv.21
   function pqLv(id) { return /^pq\d$/.test(id || '') ? 21 : /^9220(10[1-9]|11[01])\d{2}$/.test(id || '') ? 35 : (+id >= 920010000 && +id <= 920011300 && +id !== 920011200) ? 51 : 0; }   /* 922010000＝出口（旅程的終點）不算 */   // 組隊任務的最低等級：第一次同行 21、次元的裂縫 35、女神之塔 51
-  function scale(b) { var g = G(), lv = pqLv(g.mapId) || LV; if (b.lv === lv) return; var r = b.hm ? b.hp / b.hm : 1; b.lv = lv; b.f = lv / LV; b.hm = Math.round(JOB[b.job].hp * b.f); b.hp = Math.max(1, Math.round(b.hm * r)); }
+  function scale(b) { var g = G(), lv = pqLv(g.mapId) || Math.max(1, (g.me && g.me.lv) || LV); if (b.lv === lv) return; var r = b.hm ? b.hp / b.hm : 1; b.lv = lv; b.f = lv / LV; b.hm = Math.round(JOB[b.job].hp * b.f); b.hp = Math.max(1, Math.round(b.hm * r)); }
   // 原著：倒下變成墓碑，按「確定」後回到這張地圖的回城地圖復活（HP 50）；組隊任務裡倒下等於離開組隊任務。電腦隊員約 3 秒後「按確定」，到那張地圖才會再出現（HP 50）
   function retOf(g) { var M = g.map; return (M && M.ret) || (/^pq/.test(g.mapId) ? '103000000' : g.mapId); }
   function die(b) { if (b.hp > 0 || b.dead) return; var g = G(); b.hp = 0; b.dead = 1; b.deadT = g.t; b.deadRet = retOf(g); b.act = null; b.rope = null; g.sys(b.n + ' 倒下了'); }
@@ -385,7 +385,7 @@
         else { b.m = null; var oa = g.others[b.id] || (g.others[b.id] = { id: b.id, bot: 1, x: b.x, y: b.y, tx: b.x, ty: b.y, f: 1, n: b.n, g: b.g, j: b.job, l: b.lv || LV, hp: b.hp, hm: b.hm, w: JOB[b.job].wp }); oa.m = b.away; oa.a = 'stand'; oa.e = null; oa.seen = g.t; return; } }   // 在別張地圖（回城地圖）等隊長過去
       if (b.m !== g.mapId) { b.m = g.mapId; b.tgt = null; b.goal = null; b.cp = 0; b.pass = 0; b.need = 0; b.gave = 0; scale(b); b.hp = Math.max(b.hp, Math.round(b.hm * 0.5)); put(b, g.pl.x - 40 - 25 * B.list.indexOf(b), g.pl.y); }
       if (b.ctrl && b.ctrl !== me() && !NET().peers[b.ctrl]) { b.ctrl = null; delete B.inp[b.id]; }
-      if (b.tgt && (b.tgt.dead || !g.mobs[b.tgt.id])) b.tgt = null;
+      if (b.tgt && (b.tgt.dead || !g.mobs[b.tgt.id])) b.tgt = null; if (!b.dead && !b.away) scale(b);   // 組隊任務以外：等級跟著隊長
       var I = b.ctrl ? (B.inp[b.id] || {}) : (b.dead ? {} : think(b, dt) || {});
       step(b, I, dt); hurtCheck(b, dt); if (!b.ctrl && !b.dead && b.mode !== 'wait' && !b.gave) pick(b);
       var o = g.others[b.id] || (g.others[b.id] = { id: b.id, bot: 1 });
@@ -467,7 +467,25 @@
     var pk0 = N.handlers.pk; N.on('pk', function (d, from) { if (!d.b) { pk0(d, from); return; } if (d.m !== g.mapId || !g.auth) return; var dr = g.drops[d.id]; if (!dr) return; delete g.drops[d.id]; N.send('dr', { m: g.mapId, rm: [d.id], by: d.b }); N.send('pg', { d: dr, b: d.b }, from); });
     var pg0 = N.handlers.pg; N.on('pg', function (d, from) { if (d.b) { var b = find(d.b); if (b) got(b, d.d); return; } pg0(d, from); });
     // 經驗：電腦隊員的傷害不算（真人照自己的傷害比例分；只有電腦隊員打的怪不給經驗，掉落物誰都能撿）
-    var km = g.killMob; g.killMob = function (m) { Object.keys(m.dmgBy || {}).forEach(function (k) { if (/^bot:/.test(k)) delete m.dmgBy[k]; }); return km.apply(this, arguments); };
+    // 經驗（原著 HeavenMS distributeExperience）：隊伍成員造成的傷害合起來算隊伍的經驗，分給同地圖、等級在範圍內的隊員（怪物等級 ±5、出手隊員等級 ±5）：
+    //   每人 0.8×自己等級/範圍內隊員等級總和，傷害最高的隊員再加 0.2；2 人以上每人加 5%×人數 的隊伍加成；電腦隊員算隊員（分到的經驗不給任何人）
+    //   任務的擊倒數只算有出手的人（原著 dispatchRaiseQuestMobCount）；掉落物歸屬不算電腦隊員
+    var km = g.killMob; g.killMob = function (m) { var dmg = m.dmgBy || {}, P = Q().party, D = MW.MOBS[m.type], mine = me(), inP = function (id) { return P && (id === mine || P.mem.some(function (x) { return x[0] === id; })); };
+      var pids = Object.keys(dmg).filter(inP), tot = 0; Object.keys(dmg).forEach(function (k) { tot += dmg[k]; });
+      if (!P || !pids.length || !tot || !D) { Object.keys(dmg).forEach(function (k) { if (/^bot:/.test(k)) delete dmg[k]; }); return km.apply(this, arguments); }
+      var pd = 0, mvp = null, mx = 0, hit = {}; pids.forEach(function (k) { pd += dmg[k]; hit[k] = 1; if (dmg[k] > mx) { mx = dmg[k]; mvp = k; } });
+      var lvOf = function (id) { return id === mine ? g.me.lv : ((g.others[id] || {}).l || 1); }, iv = [[D.lv - 5, D.lv + 5]]; pids.forEach(function (k) { iv.push([lvOf(k) - 5, lvOf(k) + 5]); });
+      var mem = P.mem.map(function (x) { return x[0]; }).filter(function (id) { if (id === mine) return !g.pl.dead; var o = g.others[id]; return o && o.m === g.mapId && o.e !== 'stunned'; })
+        .filter(function (id) { var l = lvOf(id); return iv.some(function (r) { return l >= r[0] && l <= r[1]; }); });
+      var totL = 0; mem.forEach(function (id) { totL += lvOf(id); }); var bonus = mem.length > 1 ? 0.05 * mem.length : 0, pExp = D.exp * pd / tot;
+      // 原本的流程（掉落、隊伍外的人的經驗）照跑：電腦隊員的傷害併成一筆不存在的人（掉落物沒有歸屬），隊員的經驗先不給
+      var bd = 0; Object.keys(dmg).forEach(function (k) { if (/^bot:/.test(k)) { bd += dmg[k]; delete dmg[k]; } }); if (bd) dmg['party:bots'] = bd;
+      var ge = g.gainExp, N0 = NET(), ns = N0.send, r;
+      g.gainExp = function (e, f) { if (f) return; return ge.apply(this, arguments); }; N0.send = function (t, d, to) { if (t === 'xp' && (hit[to] || to === 'party:bots')) return; return ns.apply(this, arguments); };
+      try { r = km.apply(this, arguments); } finally { g.gainExp = ge; N0.send = ns; }
+      mem.forEach(function (id) { if (/^bot:/.test(id)) return; var e = (0.8 * lvOf(id) / totL + (id === mvp ? 0.2 : 0)) * pExp; e = Math.max(1, Math.round(e * (1 + bonus)));
+        if (id === mine) g.gainExp(e, true, hit[id] ? m.type : null); else ns.call(N0, 'xp', { e: e, mob: hit[id] ? m.type : null }, id); });
+      return r; };
     // 主迴圈：控制電腦隊員時，方向鍵送給電腦隊員，自己的角色不動
     var up0 = g.update; g.update = function (dt) {
       var cid = B.myCtrl, keep = null;
