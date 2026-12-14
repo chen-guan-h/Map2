@@ -7,10 +7,10 @@
 //   ‧飛翔：持續時間內身上播原著的翅膀（special），結束時播 finish
 // ==========================================================================
 (function () {
-  var MW = window.MW, VER = 87;
-  var MOBFX = {}, FX0 = {}, SPEC = {}, FIN = {}, IM = {}, MORPH = null, mload = 0;
+  var MW = window.MW, VER = 99;
+  var MOBFX = {}, FX0 = {}, SPEC = {}, FIN = {}, IM = {}, MORPHS = {}, mload = {};
   function F() { return window.MW_FX; }
-  function img(k) { var i = IM[k]; if (!i) { var u = (k.charAt(0) === '#' ? MORPH && MORPH.img[k.slice(1)] : F() && F().img[k]); if (!u) return null; i = IM[k] = new Image(); i.src = u; } return i.complete && i.naturalWidth ? i : null; }
+  function img(k) { var i = IM[k]; if (!i) { var u = (k.charAt(0) === '#' ? (function () { var p = k.slice(1).split('|'), M = MORPHS[p[0]]; return M && M.img[p[1]]; })() : F() && F().img[k]); if (!u) return null; i = IM[k] = new Image(); i.src = u; } return i.complete && i.naturalWidth ? i : null; }
   function dur(s) { var t = 0; s.forEach(function (f) { t += f[3]; }); return t; }
   function at(s, ms, loop) { var T = dur(s); if (!T) return null; if (loop) ms = ms % T; else if (ms >= T) return null; for (var i = 0; i < s.length; i++) { if (ms < s[i][3]) return [s[i], ms / s[i][3]]; ms -= s[i][3]; } return [s[s.length - 1], 1]; }
   function drawF(c, fp, x, y, flip, pre) { if (!fp) return; var f = fp[0], im = img((pre || '') + f[0]); if (!im) return; c.save(); c.translate(Math.round(x), Math.round(y)); if (flip) c.scale(-1, 1);
@@ -24,7 +24,7 @@
       if (x.mob) MOBFX[sid] = seq(x.mob); if (x.effect0) FX0[sid] = seq(x.effect0); if (x.special) SPEC[sid] = seq(x.special); if (x.finish) FIN[sid] = seq(x.finish); });
     return r;
   };
-  window.MW_MORPH_ADD = function (o) { MORPH = o; };
+  window.MW_MORPH_ADD = function (o) { MORPHS[o.id || 1002] = o; };   // 1002 橡木偽裝；1～3 道具變身（mw-ms-morphi.js）
   var K = MW.SKFX = { mobfx: MOBFX, spec: SPEC };
   // 原著狀態染色（Voyage 量出的顏色）：毒霧術綠、冰凍術冰藍
   var TINT = { 2101005: '#5b8f3b', 2201004: '#a9ddfe' }, FREEZE = { 2201004: 1 };
@@ -49,14 +49,15 @@
   // ---------- 角色：橡木偽裝、飛翔 ----------
   var MORPHK = 'k5101007', WINGK = 'k5201005';
   function sbOf(me) { var g = G(); if (!me || !g.buff) return null; var o = null;
-    (me.buffs || []).forEach(function (b) { if (b.until <= g.t) return; if (b.id === MORPHK) (o = o || {}).mo = 1002; if (b.id === WINGK) (o = o || {}).wg = 1; }); return o; }
+    (me.buffs || []).forEach(function (b) { if (b.until <= g.t) return; if (b.id === MORPHK) (o = o || {}).mo = 1002; if (b.id === WINGK) (o = o || {}).wg = 1; });
+    (me.pbuffs || []).forEach(function (x) { if (x.f === 'morph' && x.until > g.t) (o = o || {}).mo = x.v; }); return o; }   // 道具變身（mw-opqitems.js）
   K.sb = function () { return sbOf(G().me); };
   var MACT = { stand: 'stand', alert: 'stand', walk: 'walk', jump: 'jump', prone: 'prone', proneStab: 'prone', sit: 'sit', climb: 'ladder', rope: 'rope', ladder: 'ladder' };
-  function drawMorph(c, o) {
-    if (!MORPH) { if (!mload) { mload = 1; var s = document.createElement('script'); s.src = 'mw-ms-morph.js?v=' + VER; document.head.appendChild(s); } return false; }
+  function drawMorph(c, o, id) {
+    var MORPH = MORPHS[id]; if (!MORPH) { var fn = id === 1002 ? 'mw-ms-morph.js' : 'mw-ms-morphi.js'; if (!mload[fn]) { mload[fn] = 1; var s = document.createElement('script'); s.src = fn + '?v=' + VER; document.head.appendChild(s); } return false; }
     var a = MACT[o.anim] || 'stand'; if (o.anim === 'climb' && o.rope) a = 'rope'; var A = MORPH.act[a] || MORPH.act.stand; if (!A) return false;
-    var fp = (a === 'ladder' || a === 'rope') && !o.climbMove ? [A[0], 0] : at(A, (o.t || 0) * 1000, true); if (!fp || !img('#' + fp[0][0])) return false;
-    c.save(); c.globalAlpha = 1; c.scale(-1, 1); var f = fp[0]; c.drawImage(img('#' + f[0]), -f[1], -f[2]); c.restore(); return true;
+    var fp = (a === 'ladder' || a === 'rope') && !o.climbMove ? [A[0], 0] : at(A, (o.t || 0) * 1000, true); if (!fp || !img('#' + id + '|' + fp[0][0])) return false;
+    c.save(); c.globalAlpha = 1; c.scale(-1, 1); var f = fp[0]; c.drawImage(img('#' + id + '|' + f[0]), -f[1], -f[2]); c.restore(); return true;
   }
   var wingT = {};
   function drawWing(c, o, who) { var S = SPEC["5201005"]; if (!S) return; var fp = at(S, (G().t - (wingT[who] || 0)) * 1000, true); if (!fp) return; c.save(); c.scale(-1, 1); drawF(c, fp, 0, 0, false); c.restore(); }
@@ -76,7 +77,7 @@
     var hs = N.handlers.st; N.on('st', function (d, from) { var r = hs.apply(this, arguments); var o = g.others[from]; if (o) { if (d.sb && d.sb.wg && !(o.sb && o.sb.wg)) wingT[from] = g.t; if (!(d.sb && d.sb.wg) && o.sb && o.sb.wg) finish(o.x, o.y, o.f || 1); o.sb = d.sb || null; } return r; });
     // 畫角色：變身時畫木桶；飛翔時加翅膀（角色腳底、已翻轉好的座標）
     var cur = null, d0 = DL.draw;
-    DL.draw = function (c, o) { var sb = cur, r = null; if (!(sb && sb.mo && drawMorph(c, o))) r = d0.apply(this, arguments); if (sb && sb.wg) drawWing(c, o, sb.who); return r; };
+    DL.draw = function (c, o) { var sb = cur, r = null; if (!(sb && sb.mo && drawMorph(c, o, sb.mo))) r = d0.apply(this, arguments); if (sb && sb.wg) drawWing(c, o, sb.who); return r; };
     var mySb = null, myWing = false;
     var rd = R.draw; R.draw = function () {
       var me = g.me; mySb = sbOf(me); if (mySb && mySb.wg && !myWing) wingT.me = g.t; if (myWing && !(mySb && mySb.wg) && g.pl) finish(g.pl.x, g.pl.y, g.pl.face); myWing = !!(mySb && mySb.wg);

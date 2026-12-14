@@ -312,12 +312,15 @@
     var P = g.pl, hum = [0, 0, 0]; A.forEach(function (a, i) { if (P.seg && P.x >= a.x0 && P.x <= a.x1 && P.y >= a.y0 - 4 && P.y <= a.y1 + 4) hum[i]++; Object.keys(g.others).forEach(function (k) { var o = g.others[k]; if (!o.bot && o.m === mid && o.x >= a.x0 && o.x <= a.x1 && o.y >= a.y0 - 4 && o.y <= a.y1 + 4) hum[i]++; }); });
     var need = 3 - hum[0] - hum[1] - hum[2]; if (need < 0) need = 0;
     var C = []; for (var x = 0; x <= 3; x++) for (var y = 0; y <= 3 - x; y++) { var z = 3 - x - y; if (x >= hum[0] && y >= hum[1] && z >= hum[2]) C.push([x - hum[0], y - hum[1], z - hum[2]]); }
-    var co = C[(L.p.s4t || 0) % Math.max(1, C.length)] || [0, 0, 0], slots = []; co.forEach(function (n, i) { for (var k = 0; k < n; k++) slots.push(i); });
     var autos = T.bots().filter(function (x) { return x.mode === 'auto' && !x.dead; }), k2 = autos.indexOf(b);
+    if (k2 === 0 && MW.BOT.talkCombo) { var P0 = { tries: L.p.s4t || 0, cbK: L.cbK, cbSeen: L.cbSeen }; MW.BOT.talkCombo(b, P0, hum.join(','), C.length, need, autos.length, autos.slice(0, need).every(function (x) { return x.spotting && x.onSpot; }));
+      L.cbK = P0.cbK; L.cbSeen = P0.cbSeen; if (P0.tries !== (L.p.s4t || 0)) setP('s4t', P0.tries); }   // 一名電腦隊員回報排法進度、給建議（照使用者要求）
+    var co = C[(L.p.s4t || 0) % Math.max(1, C.length)] || [0, 0, 0], slots = []; co.forEach(function (n, i) { for (var k = 0; k < n; k++) slots.push(i); });
     if (k2 >= 0 && k2 < slots.length) { var a2 = A[slots[k2]], xx = (a2.x0 + a2.x1) / 2 + (k2 - 1) * 6, s = g.segs.filter(function (s) { return xx >= s.x0 && xx <= s.x1 && s.y >= a2.y0 - 6 && s.y <= a2.y1 + 6; })[0];
       var mv = T.goTo(b, { x: xx, y: s ? s.y : a2.y1, tol: Math.max(4, (a2.x1 - a2.x0) / 2 - 10) }, dt); b.spotting = 1; b.onSpot = mv ? 0 : g.t; return mv || {}; }
     b.spotting = 0; return null; }
-  K.botThink = function (b, dt, T) { if (!L) return null; var r = botSeal(b, dt, T); if (r) return r; return botBox(b, dt, T); };
+  K.botThink = function (b, dt, T) { if (!L) return null;
+    var au = T.bots().filter(function (x) { return x.mode === 'auto' && !x.dead; }); if (au[0] === b && MW.BOT.say && G().mapId === '920010000' && L.p.cloud < 20 && L.p.cloud) MW.BOT.say(b, 'cloud' + L.p.cloud, '雲朵已經放了 ' + Math.min(20, L.p.cloud) + '／20 個。'); var r = botSeal(b, dt, T); if (r) return r; return botBox(b, dt, T); };
   K.botHit = function (b, rng) { var g = G(), mid = g.mapId; if (!L || !isLdr() || !rlist(mid).length) return; var best = -1, bd = 1e9;
     rlist(mid).forEach(function (r, i) { if (r[0] === '2008007' || !hitable(mid, i)) return; var B = rbox(mid, i); if (!B) return; var dx = (B.cx - b.x) * b.face, dy = Math.abs(rpos(mid, i).y - b.y);
       if (dx > -B.w / 2 && dx < Math.min(rng, 300) + B.w / 2 && dy < 60 && dx < bd) { bd = dx; best = i; } });

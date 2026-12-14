@@ -275,10 +275,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
     try { Object.defineProperty(S0, 'anim', { configurable: true, get: function () { var a = origAct(S0.o); return a ? 'raw:' + a : base; }, set: function (v) { base = v; } }); } catch (e) { } });
   // 一般攻擊、技能攻擊：選原著動作、速度、技能附加效果
   var CPOSE = { bow: ['swingT1', 'swingT3'], xbow: ['swingT1', 'stabT1'], claw: ['stabO1', 'stabO2'], gun: ['swingT1', 'swingT2', 'swingT2'] };
-  var NOCLOSE = { 3100001: 1, 3200001: 1, 5201006: 1 };
-  function closeMob() { var P = G.pl; return Object.keys(G.mobs).some(function (k) { var m = G.mobs[k]; if (m.dead) return false; var dx = (m.x - P.x) * P.face, dy = Math.abs((m.y - m.h * 0.5) - (P.y - 35));
-    return dx > -10 && dx - (m.w || 40) / 2 < 65 && dy < 40 + m.h * 0.4; }); }
-  function willClose(skill) { if (CLOSE) return true; var w = wt(), S2 = skill && MW.SKILLS[skill], P = G.pl; return !!(CPOSE[w] && (!S2 || (S2.t === 'attack' && !S2.magic && !S2.aoe && !NOCLOSE[S2.o || S2.sid])) && !P.rope && !P.dead && closeMob()); }
+  function willClose() { return !!CLOSE; }   // 照使用者要求取消「怪物貼身改近身揮擊」；只保留沒有箭矢／飛鏢／子彈時改揮擊
   function swing() { CLOSE = 1; try { return G.attack(null); } finally { CLOSE = 0; } }   // 原著：近身揮擊（也用在沒有箭矢／飛鏢／子彈時）
   MW.J2.willClose = willClose; MW.J2.swing = swing;
   var atk0 = G.attack;
@@ -286,7 +283,6 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
     var m = G.me, P = G.pl, w = wt(), S2 = skill && MW.SKILLS[skill], l = S2 ? lvOf(skill) : 0;
     if (S2 && S2.sid && S2.w && !S2.w()) { G.sys('「' + S2.n + '」要用對應的武器'); return false; }
     // 原著：弓、弩、拳套、火槍的一般攻擊與大部分射擊技能，怪物在前方 65 以內時改成近身揮擊（不用技能、不耗 MP）
-    if (!CLOSE && willClose(skill)) return swing();
     var raw = null; if (CLOSE) raw = CPOSE[w][Math.floor(Math.random() * CPOSE[w].length)];
     else if (WATK[w] && (!S2 || /^(slash|stab|shoot|throw|punch)$/.test(S2.anim || ''))) raw = WATK[w][Math.floor(Math.random() * WATK[w].length)];
     if (S2 && S2.anim && S2.anim.indexOf('raw:') === 0) raw = S2.anim.slice(4);

@@ -252,18 +252,76 @@
     if (b.stuck > 3) { b.stuck = 0; giveUpEdge(b); }   // 卡住：換一條路（不瞬移）
     var r = route(b, t, dt); if (r === false) return {}; return r || nav(b, t, dt); }   // 找不到路：原地等（目標改變時再找）
   // 打怪：找最近的怪（優先同一層），走到射程內面向它攻擊
-  function hunt(b, dt, cx, cr) {
-    var J = JOB[b.job], sk = b.skip || (b.skip = {}), L = mobsHere().filter(function (m) { return (cx == null || Math.abs(m.x - cx) < cr) && !(sk[m.id] > G().t) && (m === b.tgt || reachable(b, m.x, m.y) || Math.abs(m.x - b.x) < J.rng * 0.7 && Math.abs(m.y - b.y) < 50); }); if (!L.length) return null;
+  function hunt(b, dt, cx, cr, cy) {
+    var J = JOB[b.job], sk = b.skip || (b.skip = {}), L = mobsHere().filter(function (m) { return (cx == null || Math.abs(m.x - cx) < cr) && (cy == null || Math.abs(m.y - cy) < 160) && !(sk[m.id] > G().t) && (m === b.tgt || reachable(b, m.x, m.y) || Math.abs(m.x - b.x) < J.rng * 0.7 && Math.abs(m.y - b.y) < 50); }); if (!L.length) return null;
     var taken = function (m) { return bots().some(function (x) { return x !== b && x.tgt === m; }) ? 500 : 0; };   // 分散打不同的怪
     var bp = b.seg && platOf(b.seg), same = function (m) { var s = G().segAt(m.x, m.y, 6); return bp && s && s._p === bp ? 0 : 600; };   // 同一個平台上的怪優先（不用一直爬上爬下）
-    var m = b.tgt && L.indexOf(b.tgt) >= 0 ? b.tgt : L.sort(function (a, c) { return (same(a) + Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3 + taken(a)) - (same(c) + Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3 + taken(c)); })[0];
+    var foc = B.focus && !B.focus.dead && L.indexOf(B.focus) >= 0 ? B.focus : null, pri = function (m) { return prio(m) + (foc ? 0 : taken(m)); };
+    var keep = b.tgt && L.indexOf(b.tgt) >= 0 && (b.tgtPT || 0) > G().t;   // 每 2 秒重新判斷一次優先目標
+    var m = foc || (keep ? b.tgt : L.sort(function (a, c) { return (same(a) + Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3 + pri(a)) - (same(c) + Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3 + pri(c)); })[0]);
+    if (!keep) b.tgtPT = G().t + 2;
     if (m !== b.tgt) { b.tgt = m; b.stuck = 0; }
     var dx = m.x - b.x, dy = Math.abs(m.y - b.y), want = Math.min(J.rng * 0.7, 200);
     if (dy < 50 && Math.abs(dx) < want) { b.stuck = 0; b.tgtT = G().t; if (Math.abs(dx) > 4) b.face = dx > 0 ? 1 : -1; return { atk: 1 }; }
     if (b.tgtT == null || b.tgt !== b.tgtW) { b.tgtW = b.tgt; b.tgtT = G().t; } if (G().t - b.tgtT > 30) { sk[m.id] = G().t + 15; b.tgt = null; b.edge = null; return {}; }   // 30 秒還打不到：這隻先不打，換別隻
     var r = goTo(b, { x: m.x - (dx > 0 ? 1 : -1) * want * 0.6, y: m.y, tol: want * 0.4 }, dt); return r || {};
   }
+  // ---------- 電腦隊員的團隊合作 ----------
+  // 優先目標：隊長正在打的怪、靠近隊長的怪、隊長任務要的怪（要擊倒的、會掉任務道具的）
+  var QM = { t: -9, set: {} };
+  function questMobs() { var g = G(), QD = MW.QD; if (g.t - QM.t < 3 || !QD || !QD.q || !g.me.q2) return QM.set; QM.t = g.t; var S = {};
+    Object.keys(g.me.q2).forEach(function (id) { if (QD.state(id) !== 1) return; (QD.mobProg(id) || []).forEach(function (m) { if (m[1] < m[2]) S['id' + m[0]] = 1; });
+      ((QD.q[id] || {}).it1 || []).forEach(function (p) { var k = QD.itemKey(p[0]); if (p[1] > 0 && k && QD.count(p[0]) < p[1]) S['it' + k] = 1; }); });
+    var out = {}; Object.keys(MW.MOBS).forEach(function (t) { var D = MW.MOBS[t], T = MW.DROPS[t]; if (S['id' + D.id] || (T && T.items.some(function (d) { return S['it' + d[0]]; }))) out[t] = 1; }); QM.set = out; return out; }
+  function prio(m) { var g = G(), P = g.pl, v = 0; if (m.aggro === me() && m.aggroT > g.t) v -= 900; if (Math.abs(m.x - P.x) < 260 && Math.abs(m.y - P.y) < 90) v -= 500; if (questMobs()[m.type]) v -= 300; return v; }
+  // 隊員（隊長、其他真人、電腦隊員）
+  function members() { var g = G(), P = g.pl, L = [{ k: 'me', x: P.x, y: P.y, hp: g.me.hp, hm: g.hpMax(), dead: P.dead }];
+    Object.keys(g.others).forEach(function (id) { var o = g.others[id]; if (o.m !== g.mapId || o.bot || !Q().party || !Q().party.mem.some(function (x) { return x[0] === id; })) return; L.push({ k: id, x: o.x, y: o.y, hp: o.hp, hm: o.hm, hu: 1 }); });
+    bots().forEach(function (x) { if (!x.dead && x.m === g.mapId) L.push({ k: x.id, x: x.x, y: x.y, hp: x.hp, hm: x.hm, b: x }); }); return L; }
+  function nearXY(b, m, rx, ry) { return Math.abs(m.x - b.x) < rx && Math.abs(m.y - b.y) < ry; }
+  // 輔助技能（原著二轉：Lv.30 以上的電腦隊員；一轉沒有替隊員施放的輔助技能）：法師＝牧師（群體治癒、天使祝福）、劍士＝槍騎兵（神聖之火、極限防禦）、盜賊＝刺客（輕功）
+  var SUP = { arcane: ['k2301002', 'k2301004'], sword: ['k1301007', 'k1301006'], shade: ['k4101004'] }, SUPK = { arcane: 'cleric', sword: 'spear', shade: 'assassin' };
+  function supLv(b, k) { var S = MW.SKILLS[k]; return S ? Math.max(1, Math.min(S.max || 20, Math.ceil((b.lv - 29) * 1.5))) : 0; }
+  function castFx(b, k) { var g = G(); b.act = 'cast'; b.actT = 0.6; b.hitT = g.t; if (MW.J2 && MW.J2.load) MW.J2.load(SUPK[b.job]); var X = MW.MSFX; if (!(X && X.add && X.add(k, 'buff', b.x, b.y, b.face))) g.fxAdd('buff', b.x, b.y, 1, 0); }
+  function support(b) { var g = G(), L = SUP[b.job]; if (!L || (b.lv || LV) < 30 || b.dead || b.rope || b.ctrl || (b.supT || 0) > g.t || !MW.SKILLS[L[0]]) return null;
+    var M = members().filter(function (x) { return !x.dead && nearXY(b, x, 260, 130); });
+    for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = supLv(b, k); if (!S) continue;
+      if (S.t === 'heal') { var hurt = M.filter(function (x) { return x.hm && x.hp / x.hm < 0.6; }); if (!hurt.length) continue;
+        var INT = 4 + 5 * (b.lv - 8), mag = INT + 40, amt = Math.max(1, Math.round((INT * 1.2 + 4) * mag / 1000 * S.hpP(l) / 100 * 1.5));   // 原著群體治癒（同玩家的算法；電腦隊員 INT 照等級配點）
+        M.forEach(function (x) { if (x.k === 'me') { if (NET().handlers.j2h) NET().handlers.j2h({ hp: amt, n: b.n }); } else if (x.hu) NET().send('j2h', { hp: amt, n: b.n }, x.k); else if (x.b) { x.b.hp = Math.min(x.b.hm, x.b.hp + amt); g.dmgText(x.b.x, x.b.y - 80, amt, 'heal', 0); } });
+        castFx(b, k); b.supT = g.t + 1.5; return {}; }
+      // 隊伍增益：隊長身上沒有或快結束（剩 10 秒）就補
+      var mine = (g.me.buffs || []).filter(function (x) { return x.id === k && x.until > g.t + 10; }).length, meIn = M.some(function (x) { return x.k === 'me'; });
+      if (!meIn || mine) continue; var bf = b.bf || (b.bf = {}); if ((bf[k] || 0) > g.t) continue;
+      M.forEach(function (x) { if (x.k === 'me') { if (NET().handlers.j2b) NET().handlers.j2b({ id: k, l: l, n: b.n }); } else if (x.hu) NET().send('j2b', { id: k, l: l, n: b.n }, x.k); });
+      bf[k] = g.t + 5; castFx(b, k); b.supT = g.t + 1.2; return {}; }
+    return null; }
+  // 團隊合作：頭目出現就集中攻擊；隊長或隊員血量危險就集中保護；自己血量低就先退到隊長旁邊；一般地圖跟在隊長身邊、幫忙打隊長在打的怪
+  function team(b, dt, md, st) { var g = G(), P = g.pl, au = bots().filter(function (x) { return x.mode === 'auto' && !x.dead && !x.ctrl; }), lead = au[0] === b;
+    var boss = mobsHere().filter(function (m) { return MW.MOBS[m.type].boss; })[0]; B.focus = boss || null;
+    if (boss && lead) B.say(b, 'boss' + boss.id, '頭目出現了！大家集中攻擊「' + MW.MOBS[boss.type].n + '」！', 60);
+    if (!P.dead && g.me.hp / g.hpMax() < 0.35) { if (lead) B.say(b, 'pdanger', '隊長血量危險！大家過來保護隊長，先打隊長身邊的怪！', 20);
+      var h0 = hunt(b, dt, P.x, 300, P.y); if (h0) return h0; return goTo(b, { x: P.x, y: P.y, tol: 50 }, dt) || {}; }
+    var weak = members().filter(function (x) { return x.b && x.b !== b && x.hp / x.hm < 0.3; })[0];
+    if (weak && md !== 'wait') { var h1 = hunt(b, dt, weak.x, 220, weak.y); if (h1) return h1; }   // 隊員快倒下：先清掉他身邊的怪
+    if (b.hp / b.hm < 0.3) { var mm = mobsHere().filter(function (m) { return nearXY(b, m, 140, 70); })[0];
+      if (mm) { B.say(b, 'low' + b.id, '我快撐不住了，先退後喝藥！', 15); var away = mm.x > b.x ? -1 : 1, tx = Math.abs(P.x - mm.x) > 150 ? P.x : b.x + away * 200; return goTo(b, { x: tx, y: Math.abs(P.x - mm.x) > 150 ? P.y : b.y, tol: 30 }, dt) || (away > 0 ? { r: 1 } : { l: 1 }); } }
+    if (md === 'auto' && !st && !(MW.LPQ && MW.LPQ.on())) { var h2 = hunt(b, dt, P.x, 450, P.y); if (h2) return h2;   // 一般地圖：在隊長附近幫忙打怪
+      var k = bots().indexOf(b), fx = P.x - P.face * (50 + 28 * k); if (Math.abs(b.x - fx) > 60 || Math.abs(b.y - P.y) > 60) return goTo(b, { x: fx, y: P.y, tol: 30 }, dt) || {}; return {}; }
+    return null; }
   // 第 2～4 關站位：電腦隊員依序試組合，隊長檢查密碼失敗就換下一組（3 個以上的自主電腦隊員一定試得出來）
+  // 組隊任務：原著沒有提示；照使用者要求由一名電腦隊員在聊天回報進度、給隊長建議（不說出答案）。key 相同的話只說一次（gap 秒後可再說）
+  var SAID = {};
+  B.say = function (b, key, t, gap) { var g = G(); if (SAID[key] != null && (gap == null || g.t - SAID[key] < gap)) return; SAID[key] = g.t; var o = g.others[b.id]; if (o) { o.say = t; o.sayT = g.t; }
+    g.chat.push({ t: b.n + '：' + t, cls: 'chat', ts: g.t }); if (g.chat.length > 60) g.chat.shift(); if (MW.UI) MW.UI.chatDirty = 1; NET().send('ch', { n: b.n, t: t }); };
+  // 站位密碼關：排法回報（n＝這個站法共幾種、need＝電腦要站幾個位置、ok＝電腦都站好了、key＝目前真人站法）
+  B.talkCombo = function (b, P, key, n, need, autos, ok) { var t = P.tries || 0;
+    if (P.cbK !== key) { P.cbK = key; P.tries = t = 0; P.cbSeen = 0; }
+    if (t > (P.cbSeen || 0)) { P.cbSeen = t; if (n && t >= n) B.say(b, 'all' + key + t, '依照大家現在站的位置，能排的 ' + n + ' 種組合都試過了，答案不在裡面。隊長，請換一個位置站（或離開），我們重新排。');
+      else B.say(b, 'w' + key + t, '第 ' + t + ' 次不對。我們換下一種排法（這個站法共 ' + n + ' 種，還剩 ' + Math.max(0, n - t) + ' 種）。'); return; }
+    if (need > autos) { B.say(b, 'need' + key, '人數不夠站滿，我們電腦只有 ' + autos + ' 個。隊長，請你也站上去一個位置。', 30); return; }
+    if (n && t >= n) return;
+    if (ok) B.say(b, 'r' + key + t, '大家都站好了（第 ' + (t + 1) + ' 種排法）。隊長，請去跟 NPC 確認。'); };
   function combos(L, k) { if (!k) return [[]]; var o = []; (function rec(s, cur) { if (cur.length === k) { o.push(cur.slice()); return; } for (var i = s; i < L.length; i++) { cur.push(L[i]); rec(i + 1, cur); cur.pop(); } })(0, []); return o; }
   function inRect(o, a) { return o.x >= a.x0 && o.x <= a.x1 && o.y >= a.y0 && o.y <= a.y1 && (a.rope ? o.a === 'climb' || o.rope : o.a !== 'jump'); }
   function spotTarget(i) {
@@ -275,6 +333,7 @@
   function think(b, dt) {
     var g = G(), pq = Q().pq(), st = /^pq\d$/.test(g.mapId) && pq ? +g.mapId.slice(2) : 0, md = b.mode;
     if (md === 'wait') return {};
+    var sv = support(b); if (sv) return sv;   // 有輔助技能的電腦隊員：補血、隊伍增益
     if (md === 'auto' && MW.LPQ && MW.LPQ.on()) { var lp = MW.LPQ.botThink(b, dt, { goTo: goTo, combos: combos, bots: bots, reachable: reachable, hunt: hunt }); if (lp) return lp;   // 玩具城組隊任務第 8 關站箱子
       var dl = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && MW.LPQ.botItem(d.item.id) && !d.pending && !d.pd && reachable(b, d.x, d.y) && (!d.owner || d.owner === b.id || g.t - d.t0 > 15); }).sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
       if (dl) return goTo(b, { x: dl.x, y: dl.y, tol: 14 }, dt) || {}; }
@@ -304,9 +363,12 @@
       var occ = A.map(function (a, i) { return hum.some(function (h) { return inRect(h, a); }) ? i : -1; }).filter(function (i) { return i >= 0; });
       var free = A.map(function (a, i) { return i; }).filter(function (i) { return occ.indexOf(i) < 0; }), need = Math.max(0, 3 - occ.length);   // 真人站了幾個位置，電腦就少站幾個（讓位給玩家）
       var autos = bots().filter(function (x) { return x.mode === 'auto' && !x.dead; }), k = autos.indexOf(b), C = combos(free, need), co = C[(pq.tries || 0) % Math.max(1, C.length)] || [];
+      if (k === 0) B.talkCombo(b, pq, st + ':' + occ.join(','), C.length, need, autos.length, autos.slice(0, need).every(function (x) { return x.spotting && x.onSpot; }));
+      co = C[(pq.tries || 0) % Math.max(1, C.length)] || [];
       if (k >= 0 && k < need) { var t = spotTarget(co[k]); if (!t) return {}; var mv = goTo(b, t, dt); b.spotting = 1; b.onSpot = mv ? 0 : g.t; return mv || {}; }
       b.spotting = 0; var sp = g.map.spawnAt || [100, 100]; return goTo(b, { x: sp[0] + 60 + k * 30, y: sp[1], tol: 20 }, dt) || {};   // 多出來的電腦隊員站到入口旁，不要擋到密碼區
     }
+    var tm = team(b, dt, md, st); if (tm) return tm;   // 保護隊長、頭目集中攻擊、低血量後退；一般地圖跟在隊長身邊幫忙打怪
     var hI = hunt(b, dt); if (hI) return hI;
     // 沒有怪：在附近走走
     if (!b.wan || g.t > b.wanT) { b.wan = b.x + (Math.random() - 0.5) * 300; b.wanT = g.t + 3 + Math.random() * 3; }
