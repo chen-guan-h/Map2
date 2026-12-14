@@ -441,7 +441,7 @@
   function petUpdate(dt) {
     var me = G.me, C = me.pet, Q = G.pet, P = G.pl; Q.t += dt; if (!C || P.dead) return;
     G.petLootT = (G.petLootT || 0) - dt;
-    if (C.loot && G.petLootT <= 0) { G.petLootT = 0.25; var best = null, bd = 1e9; Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; if (!G.canPick(d)) return; if (!(Math.abs(d.x - P.x) < PET_REACH && d.y > Q.y - 50 && d.y < Q.y + 10)) return; var dist = Math.abs(d.x - Q.x); if (dist < bd) { bd = dist; best = d; } }); Q.tgt = best ? best.id : null; }
+    if (C.loot && G.petLootT <= 0) { G.petLootT = 0.25; var best = null, bd = 1e9; Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; if (!G.canPick(d) || d.pd) return; if (!(Math.abs(d.x - P.x) < PET_REACH && d.y > Q.y - 50 && d.y < Q.y + 10)) return; var dist = Math.abs(d.x - Q.x); if (dist < bd) { bd = dist; best = d; } }); Q.tgt = best ? best.id : null; }
     // 原著：主人爬繩子／梯子時，寵物也掛在同一條繩子上，跟在主人下面
     if (P.rope) { Q.tgt = null; Q.x = P.rope.x; Q.y = Math.min(P.rope.y1, P.y + 32); Q.vx = Q.vy = 0; Q.seg = null; Q.onRope = 1; Q.anim = 'hang'; Q.stuck = 0; }
     else {

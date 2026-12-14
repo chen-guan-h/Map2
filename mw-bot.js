@@ -144,7 +144,7 @@
   }
   // ---------- 撿通行券 ----------
   function pick(b) {
-    var g = G(); Object.keys(g.drops).forEach(function (k) { var d = g.drops[k]; if (!d.item || (d.item.id !== 'o4001007' && d.item.id !== 'o4001008' && !(MW.LPQ && MW.LPQ.on() && MW.LPQ.botItem(d.item.id))) || d.pending || (d.pop || 0) < 0.6) return;
+    var g = G(); Object.keys(g.drops).forEach(function (k) { var d = g.drops[k]; if (!d.item || (d.item.id !== 'o4001007' && d.item.id !== 'o4001008' && !(MW.LPQ && MW.LPQ.on() && MW.LPQ.botItem(d.item.id))) || d.pending || d.pd || (d.pop || 0) < 0.6) return;
       if (Math.abs(d.x - b.x) > 40 || Math.abs(d.y - b.y) > 40) return; if (d.owner && d.owner !== b.id && g.t - d.t0 < 15 && (g.others[d.owner] || d.owner === me())) return;
       if (g.auth) { delete g.drops[k]; NET().send('dr', { m: g.mapId, rm: [k], by: b.id }); got(b, d); } else { d.pending = g.t; NET().send('pk', { m: g.mapId, id: k, b: b.id }); setTimeout(function () { if (g.drops[k]) g.drops[k].pending = 0; }, 1500); } });
   }
@@ -276,7 +276,7 @@
     var g = G(), pq = Q().pq(), st = /^pq\d$/.test(g.mapId) && pq ? +g.mapId.slice(2) : 0, md = b.mode;
     if (md === 'wait') return {};
     if (md === 'auto' && MW.LPQ && MW.LPQ.on()) { var lp = MW.LPQ.botThink(b, dt, { goTo: goTo, combos: combos, bots: bots, reachable: reachable, hunt: hunt }); if (lp) return lp;   // 玩具城組隊任務第 8 關站箱子
-      var dl = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && MW.LPQ.botItem(d.item.id) && !d.pending && reachable(b, d.x, d.y) && (!d.owner || d.owner === b.id || g.t - d.t0 > 15); }).sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
+      var dl = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && MW.LPQ.botItem(d.item.id) && !d.pending && !d.pd && reachable(b, d.x, d.y) && (!d.owner || d.owner === b.id || g.t - d.t0 > 15); }).sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
       if (dl) return goTo(b, { x: dl.x, y: dl.y, tol: 14 }, dt) || {}; }
     if (md === 'spot') { var t0 = spotTarget(b.cmd); return t0 ? (goTo(b, t0, dt) || {}) : {}; }
     if (md === 'gather') { var w0 = b.who === me() ? g.pl : g.others[b.who]; if (!w0 || (w0.m && w0.m !== g.mapId)) return {}; return goTo(b, { x: w0.x + (B.list.indexOf(b) % 2 ? 1 : -1) * (30 + 18 * B.list.indexOf(b)), y: w0.y, tol: 14 }, dt) || {}; }

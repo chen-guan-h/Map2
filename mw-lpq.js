@@ -212,7 +212,7 @@
   K.botItem = function (id) { return id === PASS || id === KEY || id === PASS7; };
   // 打箱子：沒有通行證可撿時，走到還沒破的箱子旁邊打（電腦隊員都在隊長的畫面上，由隊長記錄箱子狀態）
   function botBox(b, dt, T) { var g = G(), mid = g.mapId; if (!L || !isLdr() || !rlist(mid).length) return null;
-    var item = Object.keys(g.drops).some(function (k) { var d = g.drops[k]; return d.item && K.botItem(d.item.id) && T.reachable(b, d.x, d.y); });
+    var item = Object.keys(g.drops).some(function (k) { var d = g.drops[k]; return d.item && !d.pd && K.botItem(d.item.id) && T.reachable(b, d.x, d.y); });
     if (item) return null;   // 地上有卡片：大家先撿（撿完再打箱子／打怪）
     var open = rlist(mid).map(function (r, i) { return i; }).filter(function (i) { var id = rlist(mid)[i][0]; return id !== '2201002' && id !== '2201003' && rstate(mid, i) < rlast(id); });
     // 陷阱房的箱子打完、卡片撿完：3 秒後全隊回到第 2 階段（出口在很高的地方，電腦隊員帶大家出來打一般箱子）

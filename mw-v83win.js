@@ -416,8 +416,8 @@
         d.btns.forEach(function (b) { drawBtn(c, d, b); }); c.restore(); };
       WM.dlg = d; }
     function dropMeso() { var me = G.me; if (me.meso < 10) return; dialog('要丟多少楓幣？（被別人撿走時可能會少一些）', { def: 10 }, function (ok, v) { if (!ok || !(v >= 10)) return; v = Math.min(v, 50000, me.meso); me.meso -= v; toField({ meso: v }); }); }
-    function toField(x) { var P = G.pl, id = 'U' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), dr = { id: id, x: P.x, y: P.y, owner: null, t0: G.t, meso: x.meso, item: x.item, pop: 0 };
-      G.drops[id] = dr; if (MW.NET && MW.NET.send) MW.NET.send('dr', { m: G.mapId, add: [{ id: id, x: dr.x, y: dr.y, owner: null, meso: dr.meso, item: dr.item }] }); G.snd('pick'); }
+    function toField(x) { var P = G.pl, id = 'U' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), dr = { id: id, x: P.x, y: P.y, owner: null, t0: G.t, meso: x.meso, item: x.item, pop: 0, pd: 1 };
+      G.drops[id] = dr; if (MW.NET && MW.NET.send) MW.NET.send('dr', { m: G.mapId, add: [{ id: id, x: dr.x, y: dr.y, owner: null, meso: dr.meso, item: dr.item, pd: 1 }] }); G.snd('pick'); }   // pd：玩家自己丟的（原著寵物不撿）
     function dropItem(c) { var L = G.me.inv[c.tab], it = L[c.i]; if (!it || it !== c.it) return; var D = MW.ITEMS[it.id], q = it.q || 1;
       function go(n) { if (n <= 0) return; n = Math.min(n, it.q || 1); var out = { id: it.id }; Object.keys(it).forEach(function (k) { out[k] = it[k]; }); out.q = n; delete out.pos;
         if ((it.q || 1) > n) it.q -= n; else L.splice(L.indexOf(it), 1); UI.slotDirty = 1; if (D.untrade || D.quest) { G.sys('「' + D.n + '」丟掉就消失了。'); return; } toField({ item: out }); }
