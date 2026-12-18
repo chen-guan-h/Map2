@@ -56,6 +56,14 @@
     if (tab.length >= 48) { G.sys('背包「' + MW.TABS.filter(function (t) { return t[0] === D.type; })[0][1] + '」已滿'); return false; }
     tab.push(it); return true;
   };
+  // 背包放得下嗎：L＝[[道具（編號或 key）, 數量], ...]；裝備一件一格，其他每種最多算一格（照背包 96 格）
+  G.roomFor = function (L) { var need = {}; L.forEach(function (x) { var k = typeof x[0] === 'number' ? (MW.QD && MW.QD.itemKey(x[0])) : x[0], D = k && MW.ITEMS[k]; if (!D) return; var t = D.type || 'etc'; need[t] = (need[t] || 0) + (D.type === 'equip' ? (x[1] || 1) : 1); });
+    return Object.keys(need).every(function (t) { return 96 - ((G.me.inv[t] || G.me.inv.etc).length) >= need[t]; }); };
+  // 組隊任務獎勵（照使用者要求）：從禮物池抽 5 樣不同的；背包放不下就不給，請玩家整理後再找 NPC
+  G.pqReward = function (c, pool) { var L = pool.filter(function (x) { return MW.QD && MW.QD.itemKey(x[0]); }).slice().sort(function () { return Math.random() - 0.5; }), seen = {}, pick = [];
+    L.forEach(function (x) { if (pick.length < 5 && !seen[x[0]]) { seen[x[0]] = 1; pick.push(x); } });
+    if (!G.roomFor(pick)) { c.ok('背包空間不夠放 5 樣獎勵。請把背包整理出空位後，再來跟我說話。'); return false; }
+    pick.forEach(function (x) { c.gain(x[0], x[1]); }); return true; };
   G.itemName = function (it) { var D = MW.ITEMS[it.id]; return D ? D.n + (it.ok ? ' (+' + it.ok + ')' : '') : it.id; };
   // ---------- 角色數值 ----------
   G.total = function (k) { var me = G.me, v = me[k] || 0; Object.keys(me.eq).forEach(function (s) { var it = me.eq[s]; if (it && it.s && it.s[k]) v += it.s[k]; }); return v; };
@@ -327,11 +335,15 @@
     if (m.st === 'move') { m.x += m.dir * 125 * Math.max(10, Math.min(140, D.speed)) / 100 * dt;   /* 原著用戶端：怪物走路＝角色走路速度 125 × (100＋speed)%（限 10～140%） */ if (m.x < m.x0) { m.x = m.x0; m.dir = 1; } if (m.x > m.x1) { m.x = m.x1; m.dir = -1; } }
   }
   function authUpdate(dt) {
-    // 生怪：每個生怪點保持一隻，死後依怪物的重生秒數再生
-    var M = G.map; (M.spawns || []).forEach(function (s, i) {
-      var alive = Object.keys(G.mobs).some(function (k) { return G.mobs[k].sp === i && !G.mobs[k].dead; });
-      if (!alive) { if (G.spawnT[i] == null) G.spawnT[i] = G.t + (MW.MOBS[s[0]].resp || 7); if (G.t >= G.spawnT[i]) { G.spawnT[i] = null; G.spawnMob(s[0], s[1] + (Math.random() - 0.5) * 60, s[2], i); } }
-    });
+    // 生怪（原著 HeavenMS MapleMap.respawn）：整張地圖每 10 秒補一次，位置就在生怪點上（不偏移）；
+    //   要補到 ceil((0.70＋0.05×min(6, 地圖上人數))×生怪點數) 隻，隨機挑空的生怪點；地圖資料有 mobTime 的（例如頭目）死後要等 mobTime 秒；進地圖時怪物已經在
+    var M = G.map, SP = M.spawns || [];
+    if (!SP.length) G.respMap = null; else if (G.respMap !== G.mapId) { G.respMap = G.mapId; G.spNext = []; G.spAlive = []; G.respT = G.t + 10; SP.forEach(function (s, i) { G.spawnMob(s[0], s[1], s[2], i); G.spAlive[i] = 1; }); }
+    if (SP.length) { var al = {}; Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; if (!m.dead && typeof m.sp === 'number') al[m.sp] = 1; });
+      SP.forEach(function (s, i) { if (G.spAlive[i] && !al[i]) G.spNext[i] = G.t + (/_t\d+$/.test(s[0]) ? (MW.MOBS[s[0]].resp || 0) : 0); G.spAlive[i] = al[i] ? 1 : 0; });
+      if (G.t >= G.respT) { G.respT = G.t + 10; var np = 1 + Object.keys(G.others).filter(function (k) { return G.others[k].m === G.mapId; }).length, want = Math.ceil((0.7 + 0.05 * Math.min(6, np)) * SP.length) - Object.keys(al).length;
+        var ord = SP.map(function (s, i) { return i; }).sort(function () { return Math.random() - 0.5; });
+        for (var oi = 0; oi < ord.length && want > 0; oi++) { var i = ord[oi], s = SP[i]; if (al[i] || (G.spNext[i] || 0) > G.t) continue; G.spawnMob(s[0], s[1], s[2], i); G.spAlive[i] = 1; want--; } } }
     if (M.boss && G.t >= G.bossT) { G.bossT = G.t + M.boss[3]; if (!Object.keys(G.mobs).some(function (k) { return G.mobs[k].type === M.boss[0] && !G.mobs[k].dead; })) { G.spawnMob(M.boss[0], M.boss[1], M.boss[2], 'boss'); G.announce('⚠ ' + MW.MOBS[M.boss[0]].n + ' 出現了！'); NET.send('ch', { n: '系統', t: '⚠ ' + MW.MOBS[M.boss[0]].n + ' 出現在「' + M.n + '」！', sys: 1 }); } }
     Object.keys(G.mobs).forEach(function (k) { mobAI(G.mobs[k], dt); });
     // 掉落物過期

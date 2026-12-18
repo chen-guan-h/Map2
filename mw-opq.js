@@ -256,7 +256,7 @@
     if (m === '920011100') return c.yesNo('那麼，準備好要出去了嗎？').then(function (y) { if (y) c.warp(CLEARM, '#0'); });
     if (m === CLEARM) return c.next('謝謝你們不只修好了雕像，還把我──蜜涅瓦──從封印中救了出來。願女神的祝福一直陪伴著你們……為了表達感謝，請收下這份紀念品，紀念你們的勇氣。').then(function () {
       if (!L) { c.warp(RECRUIT, '#0'); return; }
-      var R = REW.filter(function (x) { return MW.QD.itemKey(x[0]); }), x = R[Math.floor(Math.random() * R.length)]; if (x) c.gain(x[0], x[1]); G().announce('組隊任務完成：女神之塔'); clean(); L = null; G().save(); c.warp(RECRUIT, '#0'); });
+      if (!G().pqReward(c, REW)) return; G().announce('組隊任務完成：女神之塔'); clean(); L = null; G().save(); c.warp(RECRUIT, '#0'); });
     return c.ok('無對話'); }
   // ---------- 傳送點（原著 party3_*） ----------
   function pidx(mid, name) { var D = MW.MSMAP.data[mid], P = D && D.life && D.life.portals || []; for (var i = 0; i < P.length; i++) if (P[i][0] === name) return i; return -1; }

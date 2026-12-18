@@ -194,7 +194,7 @@
   function bonusNpc(c) { return c.yesNo('要離開獎勵關嗎？').then(function (y) { if (!y) return c.ok('明智的選擇。誰不想要#b獎勵關#k裡免費的楓幣呢？'); c.warp(LAST, 'st00'); }); }
   function arturo(c) { if (!L) return c.next('要回到#m221024500#的話，請往這邊走。').then(function () { c.warp(RECRUIT); });
     return c.next('恭喜你們封住了次元的裂縫！為了感謝你們的努力，我有一份禮物要送給你。請收下這個獎勵。').then(function () {
-      var R = REW.filter(function (x) { return MW.QD && MW.QD.itemKey(x[0]); }), x = R[Math.floor(Math.random() * R.length)]; if (x) c.gain(x[0], x[1]); G().announce('組隊任務完成：次元的裂縫'); clean(); L = null; G().save(); c.warp(RECRUIT); }); }
+      if (!G().pqReward(c, REW)) return; G().announce('組隊任務完成：次元的裂縫'); clean(); L = null; G().save(); c.warp(RECRUIT); }); }
   function anderson(c) { var m = G().mapId;
     if (m === EXIT) return c.next('要回到報名的地方，請往這邊走。').then(function () { c.warp(RECRUIT); });
     return c.yesNo('一旦離開這張地圖，想再挑戰就得從頭開始。你還是要離開嗎？').then(function (y) { if (y) { leave(); c.warp(EXIT, 'st00'); } }); }
