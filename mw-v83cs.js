@@ -36,13 +36,14 @@
     function nx() { return (me() && me().nx) || 0; }
     function gainNx(n, why) { var m = me(); if (!m) return; m.nx = (m.nx || 0) + n; G.sys('獲得購物商城點數 ' + n + ' 點（' + why + '）', 'exp'); G.save(); }
     var an0 = G.announce; G.announce = function (t) { var r = an0.apply(this, arguments); try { var s = String(t); if (/^任務完成「/.test(s)) gainNx(100, '完成任務'); else if (/^組隊任務完成/.test(s)) gainNx(/^pq/.test(G.mapId || '') ? 100 : 200, '完成組隊任務'); else if (/^第二次轉職成功/.test(s)) gainNx(1000, '轉職'); else if (/^轉職成功/.test(s)) gainNx(3000, '一轉'); } catch (e) { } return r; };
-    // 每天上線獎勵（自訂）：每天第一次上線 100 點；當天在線滿 15 分鐘再 200 點；自動發送。一天＝本機時間 00:00～23:59（過 24:00 重新計算）
+    // 每天上線獎勵（自訂）：每天第一次上線 100 點；當天在線滿 15 分鐘再 200 點。一天＝本機時間 00:00～23:59（過 24:00 重新計算，沒領的就沒了）
+    //   可以領的時候角色頭上出現原著的燈泡（mw-qalert.js），連點兩下燈泡領取
     function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+    function daily() { var m = me(); if (!m) return null; var day = today(), D = m.daily; if (!D || D.d !== day) D = m.daily = { d: day, a: 0, s: 0, b: 0 }; return D; }
+    MW.DAILY = { list: function () { var D = daily(), L = []; if (!D) return L; if (!D.a) L.push({ k: 'a', n: '每日上線獎勵', nx: 100 }); if (!D.b && D.s >= 900) L.push({ k: 'b', n: '當天上線滿 15 分鐘獎勵', nx: 200 }); return L; },
+      claim: function (k) { var D = daily(); if (!D || D[k] || (k === 'b' && D.s < 900)) return false; D[k] = 1; gainNx(k === 'a' ? 100 : 200, k === 'a' ? '每日上線獎勵' : '當天上線滿 15 分鐘'); return true; } };
     var dlyT = Date.now();
-    setInterval(function () { var m = me(); if (!m || !G.pl) { dlyT = Date.now(); return; } var now = Date.now(), dt = Math.min(5, Math.max(0, (now - dlyT) / 1000)); dlyT = now;
-      var day = today(), D = m.daily; if (!D || D.d !== day) D = m.daily = { d: day, a: 0, s: 0, b: 0 };
-      if (!D.a) { D.a = 1; gainNx(100, '每日上線'); }
-      D.s += dt; if (!D.b && D.s >= 900) { D.b = 1; gainNx(200, '當天上線滿 15 分鐘'); } }, 1000);
+    setInterval(function () { var m = me(); if (!m || !G.pl) { dlyT = Date.now(); return; } var now = Date.now(), dt = Math.min(5, Math.max(0, (now - dlyT) / 1000)); dlyT = now; var D = daily(); D.s += dt; }, 1000);
     // ---------- 資料 ----------
     var loading = null;
     function load() { if (D) return Promise.resolve(); if (!loading) loading = new Promise(function (ok) { var s = document.createElement('script'); s.src = 'mw-ms-cs.js?v=59'; s.onload = function () { D = window.MW_CS; build(); ok(); }; s.onerror = function () { loading = null; ok(); }; document.head.appendChild(s); }); return loading; }
