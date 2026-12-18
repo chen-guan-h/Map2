@@ -77,7 +77,7 @@
       // 組隊分頁的按鈕
       o.btns.push(Btn(P.BtCreate, 13, 356, function () { Q.create(); }, function () { return !Q.party; }, t1));
       o.btns.push(Btn(P.BtSearch, 72, 346, function () { }, function () { return false; }, t1));
-      o.btns.push(Btn(P.BtHP, 132, 346, function () { }, function () { return false; }, t1));
+      o.btns.push(Btn(P.BtHP, 132, 346, function () { if (MW.PARTYHP) MW.PARTYHP.toggle(); }, function () { return !!MW.PARTYHP; }, t1));   // HP MARK：原著組隊 HP 清單開關（mw-partyhp.js）
       o.btns.push(Btn(P.BtKick, 190, 345, function () { var m = selMem(); if (!m || m[0] === meId()) return; X.dialog('要把 ' + m[1] + ' 踢出隊伍嗎？', null, function (ok) { if (!ok) return; if (/^bot:/.test(m[0]) && MW.BOT) MW.BOT.remove(m[0]); else Q.kick(m[0]); o.sel = null; }); },
         function () { var m = selMem(); return !!(isLdr() && m && m[0] !== meId()); }, t1));
       o.btns.push(Btn(P.BtWhisper, 249, 346, function () { }, function () { return false; }, t1));

@@ -243,8 +243,8 @@
       var anim = o.act && G.t - o.actT < (o.actDur || 0.8) ? o.act : (o.a || 'stand'); if (anim !== o.la) { o.t = 0; o.la = anim; }   // 原著：別人的攻擊動作照他的攻擊速度
       drawChar(c, { x: o.x, y: o.y, face: o.f || 1, g: o.g || 'm', anim: anim, t: o.t, name: o.n || '玩家', weapon: o.w, climbMove: o.c, say: o.say, sayT: o.sayT, look: o.lk, ex: o.e, rope: o.rp, blinkT: G.t, cs: o.cs, nm: o.n, sf: anim === o.act ? (o.actDur || 0.8) / 0.8 : 1, alpha: o.hidden ? 0.5 : 1 }); partyHp(c, o, k); });   // 隱身術：半透明（原著）
     }
-    // 原著：同隊伍的隊員頭上有血條（伺服器送 UPDATE_PARTYMEMBER_HP）；電腦隊員也算隊員
-    function partyHp(c, o, id) { var P = MW.QUEST && MW.QUEST.party; if (!P || !P.mem || !o.hm || o.hidden || !P.mem.some(function (x) { return x[0] === id; })) return;
+    // 隊員血量改用原著的組隊 HP 清單（mw-partyhp.js）；原著頭上沒有血條
+    function partyHp(c, o, id) { return; var P = MW.QUEST && MW.QUEST.party; if (!P || !P.mem || !o.hm || o.hidden || !P.mem.some(function (x) { return x[0] === id; })) return;
       var w = 40, x = Math.round(o.x - w / 2), y = Math.round(o.y - 82), k = Math.max(0, Math.min(1, o.hp / o.hm));
       c.fillStyle = '#000'; c.fillRect(x - 1, y - 1, w + 2, 6); c.fillStyle = '#3a3a3a'; c.fillRect(x, y, w, 4); c.fillStyle = k < 0.25 ? '#ff2020' : '#e02828'; c.fillRect(x, y, Math.round(w * k), 4); c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(x, y, Math.round(w * k), 1);
     }
