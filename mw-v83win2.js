@@ -13,7 +13,9 @@
   var AC = null, GB = null, GS = null, BUF = {};
   function setG() { if (!AC) return; GB.gain.value = VOL.bgmMute ? 0 : VOL.bgm; GS.gain.value = VOL.seMute ? 0 : VOL.se; }
   function ac() { if (AC) return AC; var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { AC = new C(); GB = AC.createGain(); GS = AC.createGain(); GB.connect(AC.destination); GS.connect(AC.destination); setG(); } catch (e) { AC = null; } return AC; }
-  ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { var C = ac(); if (C && C.state === 'suspended') C.resume(); }, true); });
+  function wake() { var C = ac(); if (C && C.state !== 'running' && C.state !== 'closed') { try { var r = C.resume(); if (r && r.catch) r.catch(function () { }); } catch (e) { } } if (!document.hidden) LIVE.forEach(function (a) { if (a.paused && a.loop && a._mwWant) { try { var q = play0.call(a); if (q && q.catch) q.catch(function () { }); } catch (e) { } } }); }   // iOS 接電話／切 App 回來：聲音狀態變成 interrupted，背景音樂也被暫停 → 叫醒
+  ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { window.addEventListener(ev, wake, true); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(wake, 300); }); window.addEventListener('pageshow', function () { setTimeout(wake, 300); }); window.addEventListener('focus', function () { setTimeout(wake, 300); });
   function playBuf(b, vol) { var s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(GS); s.start(); }
   VOL.playSE = function (u, vol) { var C = ac(); if (!C || C.state !== 'running') return false; var b = BUF[u];
     if (b === undefined) { BUF[u] = null; fetch(u).then(function (r) { return r.arrayBuffer(); }).then(function (ab) { return new Promise(function (res, rej) { C.decodeAudioData(ab, res, rej); }); }).then(function (buf) { BUF[u] = buf; playBuf(buf, vol); }).catch(function () { BUF[u] = 0; }); return true; }
@@ -21,10 +23,11 @@
   var LIVE = [];
   function isBgm(a) { return /bgm-[^/]*\.mp3/.test(a.currentSrc || a.src || ''); }
   function factor(a) { return isBgm(a) ? (VOL.bgmMute ? 0 : VOL.bgm) : (VOL.seMute ? 0 : VOL.se); }
-  var play0 = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function () { try { if (isBgm(this) && !this._mwNode && ac()) { try { this._mwNode = AC.createMediaElementSource(this); this._mwNode.connect(GB); } catch (e) { this._mwNode = 0; } }
+  var play0 = HTMLMediaElement.prototype.play, pause0 = HTMLMediaElement.prototype.pause;
+  HTMLMediaElement.prototype.pause = function () { this._mwWant = 0; return pause0.apply(this, arguments); };
+  HTMLMediaElement.prototype.play = function () { this._mwWant = 1; try { if (isBgm(this) && !this._mwNode && ac()) { try { this._mwNode = AC.createMediaElementSource(this); this._mwNode.connect(GB); } catch (e) { this._mwNode = 0; } }
     if (this._mwNode) { if (this.loop && LIVE.indexOf(this) < 0) LIVE.push(this); return play0.apply(this, arguments); } if (this._mwBase == null || Math.abs(this.volume - this._mwSet) > 1e-3) this._mwBase = this.volume; this._mwSet = Math.min(1, this._mwBase * factor(this)); this.volume = this._mwSet; if (this.loop && LIVE.indexOf(this) < 0) LIVE.push(this); } catch (e) { } return play0.apply(this, arguments); };
-  function applyVol() { VOL.u = 1; setG(); LIVE = LIVE.filter(function (a) { return !a.paused; }); LIVE.forEach(function (a) { if (a._mwBase != null && !a._mwNode) { a._mwSet = Math.min(1, a._mwBase * factor(a)); a.volume = a._mwSet; } }); try { localStorage.setItem('mw_vol', JSON.stringify(VOL)); } catch (e) { } }
+  function applyVol() { VOL.u = 1; setG(); LIVE = LIVE.filter(function (a) { return !a.paused || a._mwWant; }); LIVE.forEach(function (a) { if (a._mwBase != null && !a._mwNode) { a._mwSet = Math.min(1, a._mwBase * factor(a)); a.volume = a._mwSet; } }); try { localStorage.setItem('mw_vol', JSON.stringify(VOL)); } catch (e) { } }
 
   function start(G, R, UI) {
     var X = MW.V83WIN.api, BS = MW.V83BAR.S, Btn = X.Btn, drawAt = X.drawAt, draw = X.draw, text = X.text, tw = X.tw;
