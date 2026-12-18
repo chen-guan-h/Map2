@@ -466,14 +466,14 @@
     var mh0 = N.handlers.mh; N.on('mh', function (d, from) { if (d.b) { if (d.m === g.mapId && g.auth) g.hitMobs(d.L, d.b); return; } mh0(d, from); });
     var pk0 = N.handlers.pk; N.on('pk', function (d, from) { if (!d.b) { pk0(d, from); return; } if (d.m !== g.mapId || !g.auth) return; var dr = g.drops[d.id]; if (!dr) return; delete g.drops[d.id]; N.send('dr', { m: g.mapId, rm: [d.id], by: d.b }); N.send('pg', { d: dr, b: d.b }, from); });
     var pg0 = N.handlers.pg; N.on('pg', function (d, from) { if (d.b) { var b = find(d.b); if (b) got(b, d.d); return; } pg0(d, from); });
-    // 經驗：電腦隊員的傷害不算（真人照自己的傷害比例分；只有電腦隊員打的怪不給經驗，掉落物誰都能撿）
+    // 經驗（使用者要求）：電腦隊員的傷害也算隊伍的；只有電腦隊員打倒的怪一樣給真人經驗（電腦不拿），任務擊倒數也算；掉落物誰都能撿
     // 經驗（原著 HeavenMS distributeExperience）：隊伍成員造成的傷害合起來算隊伍的經驗，分給同地圖、等級在範圍內的隊員（怪物等級 ±5、出手隊員等級 ±5）：
     //   每人 0.8×自己等級/範圍內隊員等級總和，傷害最高的隊員再加 0.2；2 人以上每人加 5%×人數 的隊伍加成；電腦隊員算隊員（分到的經驗不給任何人）
     //   任務的擊倒數只算有出手的人（原著 dispatchRaiseQuestMobCount）；掉落物歸屬不算電腦隊員
     var km = g.killMob; g.killMob = function (m) { var dmg = m.dmgBy || {}, P = Q().party, D = MW.MOBS[m.type], mine = me(), inP = function (id) { return P && (id === mine || P.mem.some(function (x) { return x[0] === id; })); };
       var pids = Object.keys(dmg).filter(inP), tot = 0; Object.keys(dmg).forEach(function (k) { tot += dmg[k]; });
       if (!P || !pids.length || !tot || !D) { Object.keys(dmg).forEach(function (k) { if (/^bot:/.test(k)) delete dmg[k]; }); return km.apply(this, arguments); }
-      var pd = 0, mvp = null, mx = 0, hit = {}; pids.forEach(function (k) { pd += dmg[k]; hit[k] = 1; if (dmg[k] > mx) { mx = dmg[k]; mvp = k; } });
+      var botHit = pids.some(function (k) { return /^bot:/.test(k); }), pd = 0, mvp = null, mx = 0, hit = {}; pids.forEach(function (k) { pd += dmg[k]; hit[k] = 1; if (dmg[k] > mx) { mx = dmg[k]; mvp = k; } });
       var lvOf = function (id) { return id === mine ? g.me.lv : ((g.others[id] || {}).l || 1); }, iv = [[D.lv - 5, D.lv + 5]]; pids.forEach(function (k) { iv.push([lvOf(k) - 5, lvOf(k) + 5]); });
       var mem = P.mem.map(function (x) { return x[0]; }).filter(function (id) { if (id === mine) return !g.pl.dead; var o = g.others[id]; return o && o.m === g.mapId && o.e !== 'stunned'; })
         .filter(function (id) { var l = lvOf(id); return iv.some(function (r) { return l >= r[0] && l <= r[1]; }); });
@@ -484,7 +484,8 @@
       g.gainExp = function (e, f) { if (f) return; return ge.apply(this, arguments); }; N0.send = function (t, d, to) { if (t === 'xp' && (hit[to] || to === 'party:bots')) return; return ns.apply(this, arguments); };
       try { r = km.apply(this, arguments); } finally { g.gainExp = ge; N0.send = ns; }
       mem.forEach(function (id) { if (/^bot:/.test(id)) return; var e = (0.8 * lvOf(id) / totL + (id === mvp ? 0.2 : 0)) * pExp; e = Math.max(1, Math.round(e * (1 + bonus)));
-        if (id === mine) g.gainExp(e, true, hit[id] ? m.type : null); else ns.call(N0, 'xp', { e: e, mob: hit[id] ? m.type : null }, id); });
+        var qc = hit[id] || botHit ? m.type : null;   // 使用者要求：電腦隊員打的也算任務擊倒數
+        if (id === mine) g.gainExp(e, true, qc); else ns.call(N0, 'xp', { e: e, mob: qc }, id); });
       return r; };
     // 主迴圈：控制電腦隊員時，方向鍵送給電腦隊員，自己的角色不動
     var up0 = g.update; g.update = function (dt) {

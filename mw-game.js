@@ -508,6 +508,7 @@
     if (Q.seg) { if (Q.x < Q.seg.x0 || Q.x > Q.seg.x1) { var n = G.walkSeg(Q.seg, Q.x); if (n) { Q.seg = n; Q.y = n.y; } else { Q.seg = null; Q.vy = 0; } } else Q.y = Q.seg.y; }
     if (!Q.seg) { Q.vy = Math.min(MAXFALL, Q.vy + GRAV * dt); Q.y += Q.vy * dt; if (Q.vy > 0) { G.segs.forEach(function (s) { if (Q.x >= s.x0 && Q.x <= s.x1 && py <= s.y + 0.5 && Q.y >= s.y && (!Q.seg || s.y < Q.seg.y)) Q.seg = s; }); if (Q.seg) { Q.y = Q.seg.y; Q.vy = 0; } } if (Q.y > G.map.h + 200) { Q.stuck = 9; } }
     Q.anim = !Q.seg ? 'jump' : Math.abs(Q.vx) > 5 ? 'move' : (MW.PETCARE && MW.PETCARE.hungry() ? 'hungry' : P.sit || P.prone ? 'sit' : 'stand');   // 原著：飽食度 50 以下站著時是餓的樣子
+    if (Q.actT > G.t && Q.seg && Math.abs(Q.vx) < 5 && Q.act) Q.anim = Q.act;   // 寵物指令、吃飼料的原著動作（mw-petcare.js）
     if (want && Q.seg && Math.abs(Q.vx) < 5) Q.stuck += dt; else if (!want || !Q.seg) Q.stuck = Math.max(0, Q.stuck - dt);
     }
     // 自動吃藥

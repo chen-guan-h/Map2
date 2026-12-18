@@ -40,7 +40,7 @@
   C.isPet = function (type) { return typeof type === 'string' && type.indexOf('ms:') === 0; };
   C.drawPet = function (c, type, x, y, face, anim, t, peq) {
     var id = type.slice(3), d = get(id); if (!d) return true;
-    var sk = PA[anim] || 'stand0', seq = d.s[sk] || (anim === 'hang' && d.s.jump) || d.s.stand0 || d.s.stand1 || d.s[Object.keys(d.s)[0]];
+    var sk = PA[anim] || (anim && d.s[anim] ? anim : 'stand0'), seq = d.s[sk] || (anim === 'hang' && d.s.jump) || d.s.stand0 || d.s.stand1 || d.s[Object.keys(d.s)[0]];
     drawSeq(c, seq, t, x, y + 1, face);
     var e = get(peq); if (e) { var es = e.s[id + '/' + sk] || e.s[id + '/stand0'] || e.s[id + '/stand1']; if (es) drawSeq(c, es, t, x, y + 1, face); }
     return true;
