@@ -91,9 +91,11 @@
   function need() { var g = G(); if (!g || !g.mobs) return; var any = false;
     Object.keys(g.mobs).forEach(function (i) { var m = g.mobs[i], id = idOf(m), L = SK[String(id)]; if (!L || m.dead) return; any = true; if (!MA[id]) loadOnce('mw-mska-' + id + '.js?v=1');
       L.forEach(function (k) { if (k.s === 200) { loadOnce('mw-ms-snd3s.js?v=1'); k.summ.forEach(function (sid) { mobArt(sid); loadOnce('mw-moba-' + sid + '.js?v=1'); }); } }); });
+    if (any) loadOnce('mw-ms-msksnd.js?v=1');
     if (any && !FXD) loadOnce('mw-ms-mskfx.js?v=1').then(function () { if (window.MW_MSKFX) { FXD = window.MW_MSKFX; FXD.k = 'S'; } }); }
   var FXS = { cast: function (m, k) { var g = G(), id = idOf(m), key = k.s + '_' + k.l, a = (ACT[id] || {})[key] || [1, 0], P = MA[id], fr = P && P.A && P.A[a[0]];
       if (fr) { P.k = P.k || 'A' + id; m.skA = { fr: fr, pool: P, t0: g.t, end: g.t + dur(fr) / 1000 }; m.atk = { a: { fr: [] }, t0: g.t, end: m.skA.end, sk: 1 }; m.st = 'stand'; }
+      var SN = MW.SND, se = window.MW_MSKSND && window.MW_MSKSND[id], P0 = g.pl; if (se && se['Skill' + a[0]] && Math.abs(P0.x - m.x) < 900 && Math.abs(P0.y - m.y) < 700) SN.play(se['Skill' + a[0]]);   // 原著放技能的聲音（Sound.wz Mob.img Skill1～4）
       var E = FXD && FXD.S[key]; if (E && E.effect) FL.push({ fr: E.effect, t0: g.t + a[1] / 1000, mob: m, flip: m.dir > 0 }); } };
   // 其他玩家身上的狀態（原著：緩慢以外都會讓別人看到）
   var lastDis = '';
