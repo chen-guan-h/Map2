@@ -16,6 +16,7 @@
   function add(sk, k, x, y, f, delay, tx, o) {
     var S = F.fx[sk]; if (!S) return false; var t0 = G().t + (delay || 0);
     if (k === 'hit') { if (S.hit) { X.list.push({ s: S.hit, t0: t0, x: x, y: y + 20, f: f }); return true; } return false; }
+    if (k === 'aff') { if (S.aff) { X.list.push({ s: S.aff, t0: t0, x: x, y: y, f: f, follow: 1 }); return true; } return false; }   // 隊員收到增益：只畫 affected（原著）
     if (k === 'buff') { if (S.eff) X.list.push({ s: S.eff, t0: t0, x: x, y: y, f: f, follow: 1 }); if (S.aff) X.list.push({ s: S.aff, t0: t0 + (S.eff ? dur(S.eff) : 0), x: x, y: y, f: f, follow: 1 }); return !!(S.eff || S.aff); }
     var any = false; if (S.eff) { X.list.push({ s: S.eff, t0: t0, x: x, y: y, f: f, follow: 1 }); any = true; }
     // 魔法彈：原著從前方 50、腳底上 28 出發，每像素 1.5ms 飛到怪物身上（mw-game.js procAtk 算好放在 o；出手時間已含在 delay）

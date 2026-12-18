@@ -391,7 +391,7 @@
   };
   G.levelUp = function () {
     var me = G.me, J = G.job(); me.lv++; me.ap += 5; me.sp += me.job === 'beginner' ? (me.lv <= 7 ? 1 : 0) : 3;
-    me.hpMax += J.hp[0] + Math.floor(Math.random() * (J.hp[1] - J.hp[0] + 1)) + G.passive('hpUp'); me.mpMax += J.mp[0] + Math.floor(Math.random() * (J.mp[1] - J.mp[0] + 1)) + G.passive('mpUp');
+    me.hpMax += J.hp[0] + Math.floor(Math.random() * (J.hp[1] - J.hp[0] + 1)) + G.passive('hpUp'); me.mpMax += J.mp[0] + Math.floor(Math.random() * (J.mp[1] - J.mp[0] + 1)) + G.passive('mpUp') + Math.floor(G.total('int') / (me.job === 'arcane' ? 20 : 10));   // 原著（HeavenMS USE_RANDOMIZE_HPMP_GAIN）：升級時 MP 另外加 INT/10（法師 INT/20）
     me.hp = me.hpMax; me.mp = me.mpMax; G.fxAdd('levelup', G.pl.x, G.pl.y, 1, 0); G.snd('levelup'); G.announce('等級提升！Lv.' + me.lv);
     NET.send('lv', { m: G.mapId, lv: me.lv }); G.save();
   };

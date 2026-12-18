@@ -287,7 +287,7 @@
     var M = members().filter(function (x) { return !x.dead && nearXY(b, x, 260, 130); });
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = supLv(b, k); if (!S) continue;
       if (S.t === 'heal') { var hurt = M.filter(function (x) { return x.hm && x.hp / x.hm < 0.6; }); if (!hurt.length) continue;
-        var INT = 4 + 5 * (b.lv - 8), mag = INT + 40, amt = Math.max(1, Math.round((INT * 1.2 + 4) * mag / 1000 * S.hpP(l) / 100 * 1.5));   // 原著群體治癒（同玩家的算法；電腦隊員 INT 照等級配點）
+        var INT = 4 + 5 * (b.lv - 8), mag = INT + 40, amt = MW.J2 && MW.J2.healAmt ? MW.J2.healAmt(INT, 4, mag, S.hpP(l), Math.max(1, M.length)) : Math.max(1, Math.round((INT * 1.2 + 4) * mag / 1000 * S.hpP(l) / 100 * 1.5));   // 原著群體治癒（同玩家的算法；電腦隊員 INT 照等級配點）
         M.forEach(function (x) { if (x.k === 'me') { if (NET().handlers.j2h) NET().handlers.j2h({ hp: amt, n: b.n }); } else if (x.hu) NET().send('j2h', { hp: amt, n: b.n }, x.k); else if (x.b) { x.b.hp = Math.min(x.b.hm, x.b.hp + amt); g.dmgText(x.b.x, x.b.y - 80, amt, 'heal', 0); } });
         castFx(b, k); b.supT = g.t + 1.5; return {}; }
       // 隊伍增益：隊長身上沒有或快結束（剩 10 秒）就補

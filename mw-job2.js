@@ -133,7 +133,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   mag('2201004', 'il', '冰凍術', { range: 320, freeze: F('2201004', 'time'), d: '射出冷光攻擊一名敵人並使其凍結（冰屬性）' });
   mag('2201005', 'il', '雷電術', { range: 170, aoe: '2201005', mobs: 6, d: '召喚雷電攻擊周圍最多 6 名敵人（雷屬性）' });
   mag('2301005', 'cleric', '聖箭術', { range: 320, holy: 1, d: '射出聖光之箭攻擊一名敵人，聖屬性，對弱聖屬性的怪物（大多是不死系）傷害 1.5 倍' });
-  def('2301002', 'cleric', '群體治癒', { t: 'heal', hpP: F('2301002', 'hp'), box: '2301002', anim: 'cast', d: '回復自己與範圍內隊員的 HP，並攻擊範圍內的不死系怪物' });
+  def('2301002', 'cleric', '群體治癒', { t: 'heal', hpP: F('2301002', 'hp'), mc: F('2301002', 'mobCount'), box: '2301002', anim: 'cast', d: '回復自己與範圍內隊員的 HP，並攻擊範圍內的不死系怪物' });
   def('2301003', 'cleric', '神之保護', { t: 'buff', inv: F('2301003', 'x'), anim: 'cast', d: '一段時間內受到的物理傷害降低' });
   def('2301004', 'cleric', '天使祝福', { t: 'buff', party: 1, acc: F('2301004', 'acc'), eva: F('2301004', 'eva'), pdd: F('2301004', 'pdd'), mdd: F('2301004', 'mdd'), anim: 'cast', d: '提升範圍內隊員的命中、迴避、防禦' });
   // 弓箭手
@@ -415,13 +415,17 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
     if (MW.SKFX) MW.SKFX.mark(L, true);
     if (G.auth) L.forEach(function (h) { applySt(G.mobs[h[0]], h[2]); }); else NET.send('j2s', { m: G.mapId, L: L });
     G.sys('「' + S2.n + '」影響了 ' + L.length + ' 隻怪物'); }
-  function heal(id, S2, l) { var m = G.me, P = G.pl, mag = G.total('matk') + G.total('int'), amt = Math.max(1, Math.round((G.total('int') * 1.2 + G.total('luk')) * mag / 1000 * S2.hpP(l) / 100 * 1.5));
+  // 原著群體治癒（Voyage Client）：範圍是技能 lt/rb 的 0.6 倍；每個目標回復／傷害 ＝ ((人數×0.3＋1)×hp%×(1.5×INT×(0.2～0.8)＋LUK)×魔攻×0.005)÷人數
+  //   人數＝範圍內的隊員（含自己）＋不死系怪物；不死系最多 mobCount－隊員數（至少 1）隻，照出現順序；對怪物再減魔防 50～60%
+  MW.J2.healAmt = function (INT, LUK, MAD, hp, n) { return Math.max(1, Math.floor(((n * 0.3 + 1) * hp * 0.01 * (1.5 * (INT * 0.2 + Math.random() * INT * 0.6) + LUK) * MAD * 0.005) / n)); };
+  function heal(id, S2, l) { var m = G.me, P = G.pl, MAD = Math.min(1999, G.total('matk') + G.total('int')), b0 = box(S2.box, l), bx = [[Math.trunc(b0[0][0] * 0.6), Math.trunc(b0[0][1] * 0.6)], [Math.trunc(b0[1][0] * 0.6), Math.trunc(b0[1][1] * 0.6)]];
+    var Q = MW.QUEST, p = Q && Q.party, mem = [];
+    if (p) p.mem.forEach(function (x) { if (x[0] === (NET.me || 'me')) return; var o = G.others[x[0]]; if (!o || o.m !== G.mapId || o.dead) return; var dx = (o.x - P.x) * P.face; if (dx < bx[0][0] || dx > bx[1][0] || o.y - P.y < bx[0][1] - 40 || o.y - P.y > bx[1][1] + 40) return; mem.push(x[0]); });
+    var mc = (S2.mc && S2.mc(l)) || 6, T = mobsIn(P.x, P.y, bx, P.face).filter(function (mb) { return MW.J2.undead[mb.type]; }).sort(function (a, c) { return (+a.id.replace(/\D/g, '') || 0) - (+c.id.replace(/\D/g, '') || 0); }).slice(0, Math.max(1, Math.min(15, mc) - (mem.length + 1)));
+    var n = mem.length + 1 + T.length, hp = S2.hpP(l), INT = G.total('int'), LUK = G.total('luk'), amt = MW.J2.healAmt(INT, LUK, MAD, hp, n);
     m.hp = Math.min(G.hpMax(), m.hp + amt); G.dmgText(P.x, P.y - 80, amt, 'heal', 0);
-    var Q = MW.QUEST, p = Q && Q.party, bx = box(S2.box, l);
-    if (p) p.mem.forEach(function (x) { if (x[0] === (NET.me || 'me')) return; var o = G.others[x[0]]; if (!o || o.m !== G.mapId || Math.abs(o.x - P.x) > bx[1][0] || Math.abs(o.y - P.y) > 200) return; NET.send('j2h', { hp: amt, n: m.name }, x[0]); });
-    // 不死系怪物受到傷害
-    var T = mobsIn(P.x, P.y - 35, bx, 1).filter(function (mb) { return MW.J2.undead[mb.type]; }).slice(0, 6), out = [];
-    T.forEach(function (mb) { out.push([mb.id, [amt]]); G.dmgText(mb.x, mb.y - mb.h - 6, amt, 'me', 0.3); });
+    mem.forEach(function (k) { var o = G.others[k]; if (o && o.bot && MW.BOT && MW.BOT.list) { var b = MW.BOT.list.filter(function (x) { return x.id === k; })[0]; if (b) { b.hp = Math.min(b.hm, b.hp + amt); G.dmgText(b.x, b.y - 80, amt, 'heal', 0); } return; } NET.send('j2h', { hp: amt, n: m.name }, k); });
+    var out = []; T.forEach(function (mb) { var D = MW.MOBS[mb.type], v = MW.J2.healAmt(INT, LUK, MAD, hp, n) - (D.mdef != null ? D.mdef : D.def) * (0.5 + Math.random() * 0.1); v = Math.max(1, Math.floor(v)); if (Math.random() > G.hitChance(D, true)) v = 0; out.push([mb.id, [v]]); G.dmgText(mb.x, mb.y - mb.h - 6, v, 'me', 0.3); });
     if (out.length) G.hitMobs(out, NET.me || 'me'); }
   // 瞬間移動：往前（或上、下）找可以站的地面
   function teleport(range) { var P = G.pl, I = G.input(), cand = null; if (G.map.fl & 2) { G.sys('這裡無法使用這個技能。'); return false; }   // 原著 fieldLimit 0x2：不能用移動技能
@@ -444,7 +448,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   var tk = setInterval(function () { if (!MW.R || !MW.R.draw) return; clearInterval(tk); var d0 = MW.R.draw; MW.R.draw = function () { try { tick(); } catch (e) { } return d0.apply(this, arguments); }; }, 50);
   // 連線：隊伍增益、治癒、範圍技能的狀態（給負責判定的人）、別人的技能特效素材
   var nh = setInterval(function () { if (!NET.handlers || !NET.handlers.fx || !NET.on) return; clearInterval(nh);
-    NET.on('j2b', function (d) { var S2 = MW.SKILLS[d.id]; if (!S2 || !G.me) return; skLoad(bunOf(S2.sid)); addBuff(d.id, d.l); G.sys(d.n + ' 對你使用「' + S2.n + '」'); G.fxAdd('buff', G.pl.x, G.pl.y, 1, 0); });
+    NET.on('j2b', function (d) { var S2 = MW.SKILLS[d.id]; if (!S2 || !G.me) return; skLoad(bunOf(S2.sid)); addBuff(d.id, d.l); var tries = 0; (function fx() { var X = MW.MSFX; if (X && X.add && X.add(d.id, 'aff', G.pl.x, G.pl.y, G.pl.face)) return; if (++tries < 8) setTimeout(fx, 250); else G.fxAdd('buff', G.pl.x, G.pl.y, 1, 0); })(); });   // 原著：隊員身上播技能的 affected 特效，右上角出現增益圖示（不另外跳訊息）
     NET.on('j2h', function (d) { if (!G.me || G.pl.dead) return; G.me.hp = Math.min(G.hpMax(), G.me.hp + d.hp); G.dmgText(G.pl.x, G.pl.y - 80, d.hp, 'heal', 0); });
     NET.on('j2s', function (d) { if (!G.auth || d.m !== G.mapId) return; (d.L || []).forEach(function (h) { var m = G.mobs[h[0]]; if (m) applySt(m, h[2]); }); });
     var fx0 = NET.handlers.fx; NET.on('fx', function (d) { if (d && d.s && /^k\d/.test(d.s)) { var S2 = MW.SKILLS[d.s]; if (S2) skLoad(bunOf(S2.sid)); } return fx0.apply(this, arguments); });
@@ -486,6 +490,11 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
     // 原著二轉加成：劍士 HP＋300～350；法師 MP＋450～500；其他 HP＋300～350、MP＋150～200
     if (m.job === 'sword') m.hpMax += rr([300, 350]); else if (m.job === 'arcane') m.mpMax += rr([450, 500]); else { m.hpMax += rr([300, 350]); m.mpMax += rr([150, 200]); }
     m.hp = G.hpMax(); m.mp = G.mpMax(); skLoad(J2[b][3]);
+    // 照使用者要求：二轉禮物＝該職業的 Lv.35 楓葉武器 8 把（原著沒有 Lv.30 的楓葉武器；槍、短劍只有 Lv.43 的）＋這種武器的攻擊卷軸 60%、10% 各 10 張
+    var MPW = { fighter: 'e1302020', page: 'e1302020', spearman: 'e1432012', fp: 'e1382009', il: 'e1382009', cleric: 'e1382009', hunter: 'e1452016', xbowman: 'e1462014', assassin: 'e1472030', bandit: 'e1332025', infighter: 'e1482020', gunslinger: 'e1492020' };
+    var gw = MPW[b] || (m.job === 'brawler' ? 'e1482020' : null), lost = 0; if (gw && MW.ITEMS[gw]) { for (var gi = 0; gi < 8; gi++) { var it = G.mkItem(gw); if (!it || !G.addItem(it)) lost++; }
+      [60, 10].forEach(function (rt) { var sk = MW.WSCROLL(gw, rt); if (!MW.ITEMS[sk]) return; var sc = G.mkItem(sk); sc.q = 10; if (!G.addItem(sc)) lost++; });
+      G.sys('轉職禮物：' + MW.ITEMS[gw].n + ' ×8、' + MW.ITEMS[MW.WSCROLL(gw, 60)].n + ' ×10、' + MW.ITEMS[MW.WSCROLL(gw, 10)].n + ' ×10' + (lost ? '（背包滿了，有 ' + lost + ' 樣沒放進去）' : ''), 'exp'); }
     G.fxAdd('levelup', G.pl.x, G.pl.y, 1, 0); G.snd('levelup'); G.announce('第二次轉職成功！你現在是「' + B.n + '」'); NET.send('ch', { n: '系統', t: m.name + ' 完成第二次轉職，成為「' + B.n + '」！', sys: 1 }); G.save();
     if (MW.UI) { MW.UI.st.win = null; MW.UI.render && MW.UI.render(); } return true; };
   // ======================================================================
