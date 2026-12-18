@@ -501,13 +501,13 @@
     if ((!(Math.abs(P.x - Q.x) < 300 && Math.abs(P.y - Q.y) < 200) && P.seg) || Q.stuck > 4) { Q.x = P.x; Q.y = P.y - 10; Q.vx = Q.vy = 0; Q.seg = null; Q.stuck = 0; Q.tgt = null; tg = null; if (MW.PETEFF) MW.PETEFF.fire(1); }   /* 原著 PetEff Teleport */
     var dx = tx - Q.x, want = tg ? (Math.abs(dx) > 4 ? Math.sign(dx) : 0) : (Math.abs(dx) < 80 ? 0 : Math.sign(dx));
     if (Q.seg) {
-      var tv = want * WALK, ac = (want ? 1400 : 800) * dt; Q.vx += Math.max(-ac, Math.min(ac, tv - Q.vx)); if (want) Q.face = want;
+      var tv = want * WALK * (MW.PETCARE ? MW.PETCARE.spd() : 1), ac = (want ? 1400 : 800) * dt; Q.vx += Math.max(-ac, Math.min(ac, tv - Q.vx)); if (want) Q.face = want;
       if (!tg && P.seg && P.seg !== Q.seg && P.y < Q.y - 10 && Q.x >= P.seg.x0 && Q.x <= P.seg.x1) { var jd = Math.round(P.x) === Math.round(Q.x) ? P.face : Math.sign(P.x - Q.x); Q.vy = -JUMP; Q.vx = jd * WALK * 0.8; Q.face = jd; Q.seg = null; }   // 主人在正上方的平台：跳上去
     } else if (want) { var AL = 125 / 140000 * 10000; if (want > 0 && Q.vx < AL) Q.vx = Math.min(AL, Q.vx + 200 * dt); else if (want < 0 && Q.vx > -AL) Q.vx = Math.max(-AL, Q.vx - 200 * dt); }
     var py = Q.y; Q.x += Q.vx * dt;
     if (Q.seg) { if (Q.x < Q.seg.x0 || Q.x > Q.seg.x1) { var n = G.walkSeg(Q.seg, Q.x); if (n) { Q.seg = n; Q.y = n.y; } else { Q.seg = null; Q.vy = 0; } } else Q.y = Q.seg.y; }
     if (!Q.seg) { Q.vy = Math.min(MAXFALL, Q.vy + GRAV * dt); Q.y += Q.vy * dt; if (Q.vy > 0) { G.segs.forEach(function (s) { if (Q.x >= s.x0 && Q.x <= s.x1 && py <= s.y + 0.5 && Q.y >= s.y && (!Q.seg || s.y < Q.seg.y)) Q.seg = s; }); if (Q.seg) { Q.y = Q.seg.y; Q.vy = 0; } } if (Q.y > G.map.h + 200) { Q.stuck = 9; } }
-    Q.anim = !Q.seg ? 'jump' : Math.abs(Q.vx) > 5 ? 'move' : (P.sit || P.prone ? 'sit' : 'stand');
+    Q.anim = !Q.seg ? 'jump' : Math.abs(Q.vx) > 5 ? 'move' : (MW.PETCARE && MW.PETCARE.hungry() ? 'hungry' : P.sit || P.prone ? 'sit' : 'stand');   // 原著：飽食度 50 以下站著時是餓的樣子
     if (want && Q.seg && Math.abs(Q.vx) < 5) Q.stuck += dt; else if (!want || !Q.seg) Q.stuck = Math.max(0, Q.stuck - dt);
     }
     // 自動吃藥

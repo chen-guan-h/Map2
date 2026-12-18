@@ -36,7 +36,7 @@
   C.name = function (id) { if (MW.AV && MW.AV.isFx && MW.AV.isFx(id)) return MW.AV.itemName(id); var x = C.idx && C.idx[id]; return x ? x[1] + (x[2] === 'a' ? '（典藏）' : '') : ''; };
   C.fix = function (cs) { cs = cs && typeof cs === 'object' ? cs : {}; var o = {}; ['chair', 'mount', 'namering', 'chatring', 'medal', 'title', 'eff', 'merch', 'peq'].forEach(function (k) { if (typeof cs[k] === 'string' && cs[k].length < 40) o[k] = cs[k]; }); if (cs.ride) o.ride = 1; if (cs.shop) o.shop = 1; return o; };
   // ---------- 寵物（原著寵物：type＝'ms:編號'） ----------
-  var PA = { stand: 'stand0', move: 'move', jump: 'jump', sit: 'rest0', hang: 'hang' };
+  var PA = { stand: 'stand0', move: 'move', jump: 'jump', sit: 'rest0', hang: 'hang', hungry: 'hungry' };
   C.isPet = function (type) { return typeof type === 'string' && type.indexOf('ms:') === 0; };
   C.drawPet = function (c, type, x, y, face, anim, t, peq) {
     var id = type.slice(3), d = get(id); if (!d) return true;
