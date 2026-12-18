@@ -491,14 +491,14 @@
     //   主人抓上繩子／梯子：寵物瞬間到主人身上那個位置一起掛著，跟主人一起爬；主人離開繩子後 0.2 秒，寵物往主人最後一次跳的方向跳下（沒有方向就繼續掛著，等主人下一次跳）
     //   主人離開寵物左右 300、上下 200 以外，而且主人站在地上：寵物出現在主人身邊
     //   跟隨：目標＝主人的 x，離目標 80 以內就停下，超過 80 才走（和角色一樣的走路加速、速度）；主人站在牠正上方的平台上就跳上去
-    if (P.rope) { Q.tgt = null; if (!Q.onRope) { Q.onRope = 1; Q.ropeT = 0; } Q.x = P.rope.x; Q.y = P.y; Q.vx = Q.vy = 0; Q.seg = null; Q.anim = 'hang'; Q.stuck = 0; }
+    if (P.rope) { Q.tgt = null; if (!Q.onRope) { Q.onRope = 1; Q.ropeT = 0; if (MW.PETEFF) MW.PETEFF.fire(2, { x: Q.x, y: Q.y }); Q.hideT = G.t + 0.12; } Q.x = P.rope.x; Q.y = P.y; Q.vx = Q.vy = 0; Q.seg = null; Q.anim = 'hang'; Q.stuck = 0; }
     else if (Q.onRope) { Q.ropeT += dt; Q.anim = 'hang'; Q.vx = Q.vy = 0;
       if (Q.ropeT >= 0.2 && G.lastJumpDir) { Q.onRope = 0; Q.vy = -JUMP; Q.vx = G.lastJumpDir * WALK; Q.face = G.lastJumpDir; Q.seg = null; }
-      if (!(Math.abs(P.x - Q.x) < 300 && Math.abs(P.y - Q.y) < 200) && P.seg) { Q.onRope = 0; Q.x = P.x; Q.y = P.y - 10; Q.vx = Q.vy = 0; Q.seg = null; } }
+      if (!(Math.abs(P.x - Q.x) < 300 && Math.abs(P.y - Q.y) < 200) && P.seg) { Q.onRope = 0; Q.x = P.x; Q.y = P.y - 10; Q.vx = Q.vy = 0; Q.seg = null; if (MW.PETEFF) MW.PETEFF.fire(1); } }
     else {
     var tg = Q.tgt && G.drops[Q.tgt], tx = tg ? tg.x : P.x;
     if (tg && tg.x >= Q.x - 25 && tg.x < Q.x + 25 && tg.y >= Q.y - 50 && tg.y < Q.y + 10) { G.pickDrop(tg); Q.tgt = null; tg = null; tx = P.x; }   // 原著：寵物左右 25、上 50、下 10 以內撿得到
-    if ((!(Math.abs(P.x - Q.x) < 300 && Math.abs(P.y - Q.y) < 200) && P.seg) || Q.stuck > 4) { Q.x = P.x; Q.y = P.y - 10; Q.vx = Q.vy = 0; Q.seg = null; Q.stuck = 0; Q.tgt = null; tg = null; }
+    if ((!(Math.abs(P.x - Q.x) < 300 && Math.abs(P.y - Q.y) < 200) && P.seg) || Q.stuck > 4) { Q.x = P.x; Q.y = P.y - 10; Q.vx = Q.vy = 0; Q.seg = null; Q.stuck = 0; Q.tgt = null; tg = null; if (MW.PETEFF) MW.PETEFF.fire(1); }   /* 原著 PetEff Teleport */
     var dx = tx - Q.x, want = tg ? (Math.abs(dx) > 4 ? Math.sign(dx) : 0) : (Math.abs(dx) < 80 ? 0 : Math.sign(dx));
     if (Q.seg) {
       var tv = want * WALK, ac = (want ? 1400 : 800) * dt; Q.vx += Math.max(-ac, Math.min(ac, tv - Q.vx)); if (want) Q.face = want;

@@ -24,7 +24,7 @@
     var fx0 = MW.MOBATK.fx; MW.MOBATK.fx = function (c) { fx0.apply(this, arguments); if (!anim || G.pl.dead) return; var r = rect(); if (r) c.drawImage(r.m, r.x, r.y); };
     function open() { var list = L(); if (!list.length || MW.QD.busy) return; var prev = MW.QD.scr[9010000];
       MW.QD.scr[9010000] = function (c) { var t = '楓之谷有人想傳訊息給你。\r\n'; list.forEach(function (x, i) { t += '\r\n#d#L' + i + '# ' + x.n + '（' + x.nx + ' 點）#l#k'; });
-        return c.menu(t).then(function (s) { var x = list[s]; if (!x) return; MW.DAILY.claim(x.k); }); };
+        return c.menu(t).then(function (s) { var x = list[s]; if (!x) return; if (!MW.DAILY.claim(x.k)) return c.ok('這個獎勵已經領過了。'); return c.ok('你領取了#b「' + x.n + '」#k！\r\n獲得購物商城點數 #b' + x.nx + ' 點#k。'); }); };
       try { MW.QD.talk(9010000); } finally { setTimeout(function () { if (prev) MW.QD.scr[9010000] = prev; else delete MW.QD.scr[9010000]; }, 0); } }
     R.cv.addEventListener('pointerdown', function (e) { if (!anim || !G.map) return; var r = rect(); if (!r) return;
       var wx = e.clientX * R.dpr / R.scale + G.cam.x - R.vw / 2, wy = e.clientY * R.dpr / R.scale + G.cam.y - R.vh / 2;

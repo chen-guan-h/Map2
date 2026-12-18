@@ -249,7 +249,7 @@
       c.fillStyle = '#000'; c.fillRect(x - 1, y - 1, w + 2, 6); c.fillStyle = '#3a3a3a'; c.fillRect(x, y, w, 4); c.fillStyle = k < 0.25 ? '#ff2020' : '#e02828'; c.fillRect(x, y, Math.round(w * k), 4); c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(x, y, Math.round(w * k), 1);
     }
     function drawMe(l) { if (l != null) { var pg = P.rope ? (P.rope.pg != null ? P.rope.pg : 7) : P.seg ? (P.seg.l != null ? P.seg.l : 7) : (P._pg != null ? P._pg : 7); P._pg = pg; if (pg !== l) return; }
-    if (me.pet) drawPet(c, me.pet.type, G.pet.x, G.pet.y, G.pet.face, G.pet.anim, G.pet.t, me.pet.name, me.cash && me.cash.peq);
+    if (me.pet && !(G.pet.hideT > G.t)) drawPet(c, me.pet.type, G.pet.x, G.pet.y, G.pet.face, G.pet.anim, G.pet.t, me.pet.name, me.cash && me.cash.peq);
     if (P.anim !== P.la) { P.at = 0; P.la = P.anim; }
     drawChar(c, { x: P.x, y: P.y, face: P.face, g: me.g, anim: P.anim, t: P.at, name: me.name, weapon: me.eq.weapon ? me.eq.weapon.id : null, alpha: (G.buff('dark') ? 0.5 : 1) * (P.inv > 0 ? (Math.floor(G.t * 12) % 2 ? 0.45 : 1) : 1), climbMove: P.climbMove, me: 1, say: G.mySay, sayT: G.mySayT, look: MW.AV.withEquip(me.look, me.eq), ex: G.exprNow(), sf: P.act ? (P.actDur || 0.8) / 0.8 : 1, rope: P.rope && P.rope.kind !== 'ladder', blinkT: G.t, cs: G.csOut ? G.csOut() : me.cash, nm: me.name });
     }
