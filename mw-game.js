@@ -164,7 +164,7 @@
       P.anim = 'climb'; P.climbMove = I.u || I.d;
       if (P.y <= R.y0) { var s = G.segAt(R.x, R.y0, 3); if (s) { P.y = s.y; P.seg = s; P.rope = null; } else P.y = R.y0; }
       if (P.y >= R.y1) { P.rope = null; var g2 = G.groundBelow(P.x, P.y - 2); if (g2 && Math.abs(g2.y - P.y) < 6) { P.y = g2.y; P.seg = g2; } }
-      if (I.j && (I.l || I.r) && !P.jHeld) { P.rope = null; P.vy = -JUMP * 0.5; P.vx = (I.l ? -1 : 1) * WALK * G.speedK() * 1.3; P.face = I.l ? -1 : 1; P.jHeld = 1; G.snd('jump'); }   // 原著：繩上跳要按方向，跳一半高、1.3 倍走路速度
+      if (I.j && (I.l || I.r) && !P.jHeld) { P.rope = null; P.vy = -JUMP * 0.5; P.vx = (I.l ? -1 : 1) * WALK * G.speedK() * 1.3; G.lastJumpDir = I.l ? -1 : 1; P.face = I.l ? -1 : 1; P.jHeld = 1; G.snd('jump'); }   // 原著：繩上跳要按方向，跳一半高、1.3 倍走路速度
       if (!I.j) P.jHeld = 0; return;
     }
     var onG = !!P.seg;
@@ -188,7 +188,7 @@
         var first = !P.jHeld; P.jHeld = 1; P.sit = false;
         if (I.d) { if (first && !P.seg.solid && !(G.map.fl & 0x20000)) { P.dropIgnore = P.seg; P.dropT = 0.45; P.seg = null; P.y -= 1; P.vy = -JUMP * 0.35355339; P.vx = 0; G.snd('jump'); } }   // 下跳：先小跳一下再穿過地面
         else { var J = WALK * sk; if (dir * P.vx < J * 0.8) P.vx += dir * J * 0.8; if (dir * P.vx > J) P.vx = dir * J;   // 原著：起跳時按方向，加上 0.8 倍走路速度（最多到走路速度）
-          P.vy = -JUMP * G.jumpK(); P.seg = null; P.y -= 1; G.snd('jump'); }
+          P.vy = -JUMP * G.jumpK(); P.seg = null; P.y -= 1; G.snd('jump'); G.lastJumpDir = dir || 0; }
       }
     } else {
       // 原著空中：保留起跳時的水平速度；按方向每秒只推 200，而且只推到該方向 8.9（幾乎改不了）；不按就每秒減 1；攻擊中完全不能控制
@@ -485,27 +485,28 @@
     var me = G.me, C = me.pet, Q = G.pet, P = G.pl; Q.t += dt; if (!C || P.dead) return;
     G.petLootT = (G.petLootT || 0) - dt;
     if (C.loot && G.petLootT <= 0) { G.petLootT = 0.25; var best = null, bd = 1e9; Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; if (!G.canPick(d) || d.pd) return; if (!(Math.abs(d.x - P.x) < PET_REACH && d.y > Q.y - 50 && d.y < Q.y + 10)) return; var dist = Math.abs(d.x - Q.x); if (dist < bd) { bd = dist; best = d; } }); Q.tgt = best ? best.id : null; }
-    // 原著：主人爬繩子／梯子時，寵物也掛在同一條繩子上，跟在主人下面
-    if (P.rope) { Q.tgt = null; Q.x = P.rope.x; Q.y = Math.min(P.rope.y1, P.y + 32); Q.vx = Q.vy = 0; Q.seg = null; Q.onRope = 1; Q.anim = 'hang'; Q.stuck = 0; }
+    // 原著寵物（Voyage Client pets.js，用戶端的寵物控制）：
+    //   主人抓上繩子／梯子：寵物瞬間到主人身上那個位置一起掛著，跟主人一起爬；主人離開繩子後 0.2 秒，寵物往主人最後一次跳的方向跳下（沒有方向就繼續掛著，等主人下一次跳）
+    //   主人離開寵物左右 300、上下 200 以外，而且主人站在地上：寵物出現在主人身邊
+    //   跟隨：目標＝主人的 x，離目標 80 以內就停下，超過 80 才走（和角色一樣的走路加速、速度）；主人站在牠正上方的平台上就跳上去
+    if (P.rope) { Q.tgt = null; if (!Q.onRope) { Q.onRope = 1; Q.ropeT = 0; } Q.x = P.rope.x; Q.y = P.y; Q.vx = Q.vy = 0; Q.seg = null; Q.anim = 'hang'; Q.stuck = 0; }
+    else if (Q.onRope) { Q.ropeT += dt; Q.anim = 'hang'; Q.vx = Q.vy = 0;
+      if (Q.ropeT >= 0.2 && G.lastJumpDir) { Q.onRope = 0; Q.vy = -JUMP; Q.vx = G.lastJumpDir * WALK; Q.face = G.lastJumpDir; Q.seg = null; }
+      if (!(Math.abs(P.x - Q.x) < 300 && Math.abs(P.y - Q.y) < 200) && P.seg) { Q.onRope = 0; Q.x = P.x; Q.y = P.y - 10; Q.vx = Q.vy = 0; Q.seg = null; } }
     else {
-    // 主人爬上平台：寵物跟著一起上去（原著寵物會跟著主人爬到同一層）
-    if (Q.onRope) { Q.onRope = 0; if (P.seg) { Q.x = Math.max(P.seg.x0 + 2, Math.min(P.seg.x1 - 2, P.x - P.face * 20)); Q.y = P.seg.y; Q.seg = G.segAt(Q.x, Q.y, 3) || P.seg; Q.vx = Q.vy = 0; } else { var g0 = G.groundBelow(Q.x, Q.y - 2); if (g0 && Math.abs(g0.y - Q.y) < 8) { Q.y = g0.y; Q.seg = g0; } } }
-    var tg = Q.tgt && G.drops[Q.tgt], tx = tg ? tg.x : P.x - P.face * 45, ty = tg ? tg.y : P.y;
-    if (tg && tg.x >= Q.x - 25 && tg.x < Q.x + 25 && tg.y >= Q.y - 50 && tg.y < Q.y + 10) { G.pickDrop(tg); Q.tgt = null; }   // 原著：寵物左右 25、上 50、下 10 以內撿得到
-    var dx = tx - Q.x, far = Math.hypot(dx, ty - Q.y);
-    if ((!tg && far > 450) || Q.stuck > 2.5) { if (!tg && P.seg) tx = Math.max(P.seg.x0 + 2, Math.min(P.seg.x1 - 2, tx)); Q.x = tx; Q.y = ty; Q.vy = 0; Q.stuck = 0; Q.seg = G.segAt(Q.x, Q.y, 3); if (!Q.seg) { var g = G.groundBelow(Q.x, Q.y - 2); if (g) { Q.y = g.y; Q.seg = g; } } }
-    var sp = tg ? 280 : Math.min(260, 110 + Math.abs(dx) * 1.2);
+    var tg = Q.tgt && G.drops[Q.tgt], tx = tg ? tg.x : P.x;
+    if (tg && tg.x >= Q.x - 25 && tg.x < Q.x + 25 && tg.y >= Q.y - 50 && tg.y < Q.y + 10) { G.pickDrop(tg); Q.tgt = null; tg = null; tx = P.x; }   // 原著：寵物左右 25、上 50、下 10 以內撿得到
+    if ((!(Math.abs(P.x - Q.x) < 300 && Math.abs(P.y - Q.y) < 200) && P.seg) || Q.stuck > 4) { Q.x = P.x; Q.y = P.y - 10; Q.vx = Q.vy = 0; Q.seg = null; Q.stuck = 0; Q.tgt = null; tg = null; }
+    var dx = tx - Q.x, want = tg ? (Math.abs(dx) > 4 ? Math.sign(dx) : 0) : (Math.abs(dx) < 80 ? 0 : Math.sign(dx));
     if (Q.seg) {
-      if (Math.abs(dx) > 8) { Q.vx = Math.sign(dx) * sp; Q.face = Math.sign(dx); } else Q.vx = 0;
-      if (ty < Q.y - 25 && Math.abs(dx) < 170 && !P.rope) { Q.vy = -Math.min(720, Math.sqrt(2 * GRAV * (Q.y - ty + 30))); Q.seg = null; }
-      else if (ty > Q.y + 25 && !Q.seg.solid && Math.abs(dx) < 140) { Q.drop = Q.seg; Q.dropT = 0.3; Q.seg = null; Q.vy = 30; }
-    } else if (Math.abs(dx) > 4) { Q.vx = Math.sign(dx) * Math.min(sp, Math.abs(dx) * 4); Q.face = Math.sign(dx); }
+      var tv = want * WALK, ac = (want ? 1400 : 800) * dt; Q.vx += Math.max(-ac, Math.min(ac, tv - Q.vx)); if (want) Q.face = want;
+      if (!tg && P.seg && P.seg !== Q.seg && P.y < Q.y - 10 && Q.x >= P.seg.x0 && Q.x <= P.seg.x1) { var jd = Math.round(P.x) === Math.round(Q.x) ? P.face : Math.sign(P.x - Q.x); Q.vy = -JUMP; Q.vx = jd * WALK * 0.8; Q.face = jd; Q.seg = null; }   // 主人在正上方的平台：跳上去
+    } else if (want) { var AL = 125 / 140000 * 10000; if (want > 0 && Q.vx < AL) Q.vx = Math.min(AL, Q.vx + 200 * dt); else if (want < 0 && Q.vx > -AL) Q.vx = Math.max(-AL, Q.vx - 200 * dt); }
     var py = Q.y; Q.x += Q.vx * dt;
-    if (Q.dropT > 0) { Q.dropT -= dt; if (Q.dropT <= 0) Q.drop = null; }
     if (Q.seg) { if (Q.x < Q.seg.x0 || Q.x > Q.seg.x1) { var n = G.walkSeg(Q.seg, Q.x); if (n) { Q.seg = n; Q.y = n.y; } else { Q.seg = null; Q.vy = 0; } } else Q.y = Q.seg.y; }
-    if (!Q.seg) { Q.vy = Math.min(MAXFALL, Q.vy + GRAV * dt); Q.y += Q.vy * dt; if (Q.vy > 0) { G.segs.forEach(function (s) { if (s === Q.drop) return; if (Q.x >= s.x0 && Q.x <= s.x1 && py <= s.y + 0.5 && Q.y >= s.y && (!Q.seg || s.y < Q.seg.y)) Q.seg = s; }); if (Q.seg) { Q.y = Q.seg.y; Q.vy = 0; } } if (Q.y > G.map.h + 200) { Q.stuck = 9; } }
+    if (!Q.seg) { Q.vy = Math.min(MAXFALL, Q.vy + GRAV * dt); Q.y += Q.vy * dt; if (Q.vy > 0) { G.segs.forEach(function (s) { if (Q.x >= s.x0 && Q.x <= s.x1 && py <= s.y + 0.5 && Q.y >= s.y && (!Q.seg || s.y < Q.seg.y)) Q.seg = s; }); if (Q.seg) { Q.y = Q.seg.y; Q.vy = 0; } } if (Q.y > G.map.h + 200) { Q.stuck = 9; } }
     Q.anim = !Q.seg ? 'jump' : Math.abs(Q.vx) > 5 ? 'move' : (P.sit || P.prone ? 'sit' : 'stand');
-    if ((Math.abs(dx) > 30 || Math.abs(ty - Q.y) > 40) && !(Q.seg && Math.abs(Q.vx) > 5)) Q.stuck += dt; else Q.stuck = 0;
+    if (want && Q.seg && Math.abs(Q.vx) < 5) Q.stuck += dt; else if (!want || !Q.seg) Q.stuck = Math.max(0, Q.stuck - dt);
     }
     // 自動吃藥
     G.potT = (G.potT || 0) - dt;
