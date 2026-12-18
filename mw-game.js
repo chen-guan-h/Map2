@@ -152,7 +152,7 @@
   function input() { var k = G.keys, t = G.touch, o = { l: k.ArrowLeft || t.l, r: k.ArrowRight || t.r, u: k.ArrowUp || t.u, d: k.ArrowDown || t.d, j: k.AltLeft || k.AltRight || k.KeyC || k.Space || t.j, atk: k.KeyX || k.ControlLeft || k.ControlRight || t.atk, pick: k.KeyZ, q: [] }; for (var i = 0; i < 8; i++) o.q[i] = k[SLOT_KEYS[i]] || t['q' + i]; return o; }
   G.input = input;
   function updatePlayer(dt) {
-    var P = G.pl, me = G.me, I = input(), sk = G.speedK();
+    var P = G.pl, me = G.me, I = input(), sk = G.speedK(); if (MW.MOBSK) MW.MOBSK.inp(I);   // 怪物技能：昏迷、虛弱（mw-mobskill.js）
     if (P.dead) { P.anim = 'dead'; return; }
     if (P.inv > 0) P.inv -= dt;
     if (P.actT > 0) { P.actT -= dt; if (P.actT <= 0) P.act = null; }
