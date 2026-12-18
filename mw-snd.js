@@ -9,6 +9,7 @@
   function G() { return MW.G; }
   var last = {};
   function play(u, vol) { var g = G(); if (!u || !g || !g.sfx) return false; var t = performance.now(); if (last[u] && t - last[u] < 40) return true; last[u] = t;
+    if (MW.VOL && MW.VOL.playSE && MW.VOL.playSE(u, vol || 0.6)) return true;   // 走系統設定的音效音量（iPhone 也有效）
     try { var a = new Audio(u); a.volume = vol || 0.6; a.play().catch(function () { }); } catch (e) { } return true; }
   S.play = play;
   // 武器原著揮擊聲：武器種類預設＋個別武器例外（Character.wz 的 info/sfx）

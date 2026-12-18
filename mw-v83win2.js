@@ -7,14 +7,24 @@
   var MW = window.MW, A5 = window.MW_UI5; if (!A5) return;
   var hook = setInterval(function () { var G = MW.G, R = MW.R, UI = MW.UI; if (!G || !R || !UI || !MW.V83WIN || !MW.V83WIN.api || !MW.V83BAR || !G.me) return; clearInterval(hook); start(G, R, UI); }, 60);
   // ---------- 音量（系統設定的 BGM／SOUND）：所有聲音播放時乘上音量 ----------
-  var VOL = MW.VOL = { bgm: 1, se: 1, bgmMute: 0, seMute: 0 };
-  try { var v0 = JSON.parse(localStorage.getItem('mw_vol') || 'null'); if (v0) Object.keys(VOL).forEach(function (k) { if (v0[k] != null) VOL[k] = v0[k]; }); } catch (e) { }
+  var VOL = MW.VOL = { bgm: 0.15, se: 0.15, bgmMute: 0, seMute: 0 };   // 預設 BGM、音效 15%（使用者自己調過才用存的值）
+  try { var v0 = JSON.parse(localStorage.getItem('mw_vol') || 'null'); if (v0 && v0.u) Object.keys(VOL).forEach(function (k) { if (v0[k] != null) VOL[k] = v0[k]; }); } catch (e) { }
+  // iPhone／iPad 的 Safari 不能用程式改 <audio> 的音量（volume 固定 1），所以聲音改走 Web Audio 的音量節點（BGM、音效各一個）
+  var AC = null, GB = null, GS = null, BUF = {};
+  function setG() { if (!AC) return; GB.gain.value = VOL.bgmMute ? 0 : VOL.bgm; GS.gain.value = VOL.seMute ? 0 : VOL.se; }
+  function ac() { if (AC) return AC; var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { AC = new C(); GB = AC.createGain(); GS = AC.createGain(); GB.connect(AC.destination); GS.connect(AC.destination); setG(); } catch (e) { AC = null; } return AC; }
+  ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { var C = ac(); if (C && C.state === 'suspended') C.resume(); }, true); });
+  function playBuf(b, vol) { var s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(GS); s.start(); }
+  VOL.playSE = function (u, vol) { var C = ac(); if (!C || C.state !== 'running') return false; var b = BUF[u];
+    if (b === undefined) { BUF[u] = null; fetch(u).then(function (r) { return r.arrayBuffer(); }).then(function (ab) { return new Promise(function (res, rej) { C.decodeAudioData(ab, res, rej); }); }).then(function (buf) { BUF[u] = buf; playBuf(buf, vol); }).catch(function () { BUF[u] = 0; }); return true; }
+    if (b) { playBuf(b, vol); return true; } return b === null; };
   var LIVE = [];
   function isBgm(a) { return /bgm-[^/]*\.mp3/.test(a.currentSrc || a.src || ''); }
   function factor(a) { return isBgm(a) ? (VOL.bgmMute ? 0 : VOL.bgm) : (VOL.seMute ? 0 : VOL.se); }
   var play0 = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function () { try { if (this._mwBase == null || Math.abs(this.volume - this._mwSet) > 1e-3) this._mwBase = this.volume; this._mwSet = Math.min(1, this._mwBase * factor(this)); this.volume = this._mwSet; if (this.loop && LIVE.indexOf(this) < 0) LIVE.push(this); } catch (e) { } return play0.apply(this, arguments); };
-  function applyVol() { LIVE = LIVE.filter(function (a) { return !a.paused; }); LIVE.forEach(function (a) { if (a._mwBase != null) { a._mwSet = Math.min(1, a._mwBase * factor(a)); a.volume = a._mwSet; } }); try { localStorage.setItem('mw_vol', JSON.stringify(VOL)); } catch (e) { } }
+  HTMLMediaElement.prototype.play = function () { try { if (isBgm(this) && !this._mwNode && ac()) { try { this._mwNode = AC.createMediaElementSource(this); this._mwNode.connect(GB); } catch (e) { this._mwNode = 0; } }
+    if (this._mwNode) { if (this.loop && LIVE.indexOf(this) < 0) LIVE.push(this); return play0.apply(this, arguments); } if (this._mwBase == null || Math.abs(this.volume - this._mwSet) > 1e-3) this._mwBase = this.volume; this._mwSet = Math.min(1, this._mwBase * factor(this)); this.volume = this._mwSet; if (this.loop && LIVE.indexOf(this) < 0) LIVE.push(this); } catch (e) { } return play0.apply(this, arguments); };
+  function applyVol() { VOL.u = 1; setG(); LIVE = LIVE.filter(function (a) { return !a.paused; }); LIVE.forEach(function (a) { if (a._mwBase != null && !a._mwNode) { a._mwSet = Math.min(1, a._mwBase * factor(a)); a.volume = a._mwSet; } }); try { localStorage.setItem('mw_vol', JSON.stringify(VOL)); } catch (e) { } }
 
   function start(G, R, UI) {
     var X = MW.V83WIN.api, BS = MW.V83BAR.S, Btn = X.Btn, drawAt = X.drawAt, draw = X.draw, text = X.text, tw = X.tw;

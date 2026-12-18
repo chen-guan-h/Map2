@@ -6,11 +6,12 @@
   var R = MW.R = { cv: null, cx: null, scale: 1, vw: 800, vh: 480 };
   var TS = 3, T = 16 * TS, CS = 0.44;   // CS：NPC 顯示比例
   MW.BODY_S = 0.37; MW.BODY_W = 1.3;   // 紙娃娃身體比例（加上 2D 大頭，全身約 70 世界像素、2.5 頭身，接近原著）   // Sunny Land 16 像素圖塊放大 3 倍
-  R.init = function (cv) { R.cv = cv; R.cx = cv.getContext('2d'); R.resize(); window.addEventListener('resize', R.resize); };
+  R.init = function (cv) { R.cv = cv; R.cx = cv.getContext('2d'); R.resize(); window.addEventListener('resize', R.resize); window.addEventListener('orientationchange', function () { setTimeout(R.resize, 300); setTimeout(R.resize, 1000); }); if (window.visualViewport) visualViewport.addEventListener('resize', R.resize); setTimeout(R.resize, 500); };   // iPhone 轉向時畫面大小會晚一點才更新
   R.resize = function () {
-    var dpr = Math.min(3, window.devicePixelRatio || 1), w = window.innerWidth, h = window.innerHeight;   // iPhone 是 3 倍：畫布照實際像素畫，不讓瀏覽器再放大（放大會變糊）
-    R.cv.width = Math.round(w * dpr); R.cv.height = Math.round(h * dpr); R.cv.style.width = w + 'px'; R.cv.style.height = h + 'px';
-    R.scale = h > w ? R.cv.width / 600 : R.cv.height / 600;   // 原著 800×600：橫向時畫面高固定 600 世界像素
+    // 原著畫質：畫布照原著的像素畫（橫向高 600、直向寬 600 遊戲像素，1 個遊戲像素＝1 個畫布像素），再整張放大到螢幕、不做平滑（像素清楚、和原著一樣）
+    var w = window.innerWidth, h = window.innerHeight, cw = h > w ? 600 : Math.round(w * 600 / h), ch = h > w ? Math.round(h * 600 / w) : 600;
+    R.cv.width = cw; R.cv.height = ch; R.cv.style.width = w + 'px'; R.cv.style.height = h + 'px'; var dpr = cw / w;
+    R.scale = 1;
     R.vh = R.cv.height / R.scale; R.vw = R.cv.width / R.scale; R.dpr = dpr;
   };
   function tile(c, tx, ty, x, y, w, h) { var I = G.img.set; if (!I) return; c.drawImage(I, tx * 16, ty * 16, 16, 16, x, y, w || T, h || T); }
@@ -240,7 +241,12 @@
     function drawOthers(l) {
     Object.keys(G.others).forEach(function (k) { var o = G.others[k]; if (o.m !== G.mapId) return; if (l != null && (ropePage(o.x, o.y) != null && /ladder|rope/.test(o.a || '') ? ropePage(o.x, o.y) : pageAt(o.x, o.y, o)) !== l) return; o.t = (o.t || 0) + dt; if (o.p && o.px != null) drawPet(c, o.p[0], o.px, o.py, o.p[3], o.p[4], G.t, o.p[5], o.cs && o.cs.peq);
       var anim = o.act && G.t - o.actT < (o.actDur || 0.8) ? o.act : (o.a || 'stand'); if (anim !== o.la) { o.t = 0; o.la = anim; }   // 原著：別人的攻擊動作照他的攻擊速度
-      drawChar(c, { x: o.x, y: o.y, face: o.f || 1, g: o.g || 'm', anim: anim, t: o.t, name: o.n || '玩家', weapon: o.w, climbMove: o.c, say: o.say, sayT: o.sayT, look: o.lk, ex: o.e, rope: o.rp, blinkT: G.t, cs: o.cs, nm: o.n, sf: anim === o.act ? (o.actDur || 0.8) / 0.8 : 1, alpha: o.hidden ? 0.5 : 1 }); });   // 隱身術：半透明（原著）
+      drawChar(c, { x: o.x, y: o.y, face: o.f || 1, g: o.g || 'm', anim: anim, t: o.t, name: o.n || '玩家', weapon: o.w, climbMove: o.c, say: o.say, sayT: o.sayT, look: o.lk, ex: o.e, rope: o.rp, blinkT: G.t, cs: o.cs, nm: o.n, sf: anim === o.act ? (o.actDur || 0.8) / 0.8 : 1, alpha: o.hidden ? 0.5 : 1 }); partyHp(c, o, k); });   // 隱身術：半透明（原著）
+    }
+    // 原著：同隊伍的隊員頭上有血條（伺服器送 UPDATE_PARTYMEMBER_HP）；電腦隊員也算隊員
+    function partyHp(c, o, id) { var P = MW.QUEST && MW.QUEST.party; if (!P || !P.mem || !o.hm || o.hidden || !P.mem.some(function (x) { return x[0] === id; })) return;
+      var w = 40, x = Math.round(o.x - w / 2), y = Math.round(o.y - 82), k = Math.max(0, Math.min(1, o.hp / o.hm));
+      c.fillStyle = '#000'; c.fillRect(x - 1, y - 1, w + 2, 6); c.fillStyle = '#3a3a3a'; c.fillRect(x, y, w, 4); c.fillStyle = k < 0.25 ? '#ff2020' : '#e02828'; c.fillRect(x, y, Math.round(w * k), 4); c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(x, y, Math.round(w * k), 1);
     }
     function drawMe(l) { if (l != null) { var pg = P.rope ? (P.rope.pg != null ? P.rope.pg : 7) : P.seg ? (P.seg.l != null ? P.seg.l : 7) : (P._pg != null ? P._pg : 7); P._pg = pg; if (pg !== l) return; }
     if (me.pet) drawPet(c, me.pet.type, G.pet.x, G.pet.y, G.pet.face, G.pet.anim, G.pet.t, me.pet.name, me.cash && me.cash.peq);

@@ -39,7 +39,7 @@
     if (s && !(s.s === 2 && D.iv && Date.now() - (s.t || 0) >= D.iv * 60000)) return false;
     if (D.lv && ((D.lv[0] && me.lv < D.lv[0]) || (D.lv[1] && me.lv > D.lv[1]))) return false;
     if (D.job && D.job.length && D.job.indexOf(jobCode()) < 0) return false;
-    if (D.pre && !D.pre.every(function (p) { var x = QD.state(p[0]); return p[1] === 2 ? x === 2 : p[1] === 1 ? x === 1 : !x; })) return false;
+    if (D.pre && !D.pre.every(function (p) { var x = QD.state(p[0]); return p[1] === 2 ? true : p[1] === 1 ? x === 1 : !x; })) return false;   // 照使用者要求：不再要求前置任務「已完成」（漏做一個不會卡住後面）；「進行中」與「不能接過」的條件保留
     if (D.it0 && !D.it0.every(function (p) { return p[0] === 1042003 || (p[1] > 0 ? count(p[0]) >= p[1] : count(p[0]) === 0); })) return false;
     return true; }
   QD.canStart = canStart;
@@ -51,7 +51,7 @@
     if ((D.it1 || []).some(function (p) { return p[1] > 0 ? pooled(p[0]) < p[1] : count(p[0]) > 0; })) return 'item';   // 數量 0＝身上不能有（例如蘋果要吃完）
     if (mobProg(id).some(function (m) { return m[1] < m[2]; })) return 'mob';
     if (D.mz && (G().me.meso || 0) < D.mz) return 'meso';
-    if (D.pre1 && !D.pre1.every(function (p) { return QD.state(p[0]) === p[1]; })) return 'quest';
+    if (D.pre1 && !D.pre1.every(function (p) { return p[1] === 2 || QD.state(p[0]) === p[1]; })) return 'quest';
     return ''; }
   QD.canEnd = function (id) { return endReason(id) === ''; };
   // ---------- 文字格式（原著標記：#b 藍 #r 紅 #g 綠 #d 紫 #k 黑 #e 粗 #n 一般 #h # 角色名 #p NPC #o 怪物 #t／#z 道具 #i／#v 道具圖 #m 地圖 #c 持有數 #L…#l 選項） ----------
