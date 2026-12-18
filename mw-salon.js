@@ -1,0 +1,105 @@
+// ==========================================================================
+// 美容院、整形、膚色、隱形眼鏡 NPC（照原著 Cosmic 腳本：樣式清單、用券、隨機／自選；對話翻成中文）
+//   ‧自選（VIP 券）：原著 sendStyle 視窗，左右切換看自己換上去的樣子，按確定才用券
+//   ‧隨機（一般、實驗、DRT 券）：問要不要用，用了隨機換成清單裡的一種
+//   ‧清單只放遊戲裡有的、而且跟現在不一樣的樣式（原著 pushIfItemExists）；頭髮保留顏色、臉保留眼睛顏色
+//   ‧有髮型會員卡（5420002、5420003）就不收券
+//   ‧原著樣式裡遊戲本來沒有的 18 種髮型／臉型（含各顏色）在 mw-ms-hf9.js（Character.wz，tools/build_hairface.py）
+// ==========================================================================
+(function () {
+  var MW = window.MW;
+  var IDX9 = {"30850":["hair","30850","m","hf9",0,"c",30850],"30851":["hair","30851","m","hf9",0,"c",30851],"30852":["hair","30852","m","hf9",0,"c",30852],"30853":["hair","30853","m","hf9",0,"c",30853],"30854":["hair","30854","m","hf9",0,"c",30854],"30855":["hair","30855","m","hf9",0,"c",30855],"30856":["hair","30856","m","hf9",0,"c",30856],"30857":["hair","30857","m","hf9",0,"c",30857],"30860":["hair","30860","m","hf9",0,"c",30860],"30861":["hair","30861","m","hf9",0,"c",30861],"30862":["hair","30862","m","hf9",0,"c",30862],"30863":["hair","30863","m","hf9",0,"c",30863],"30864":["hair","30864","m","hf9",0,"c",30864],"30865":["hair","30865","m","hf9",0,"c",30865],"30866":["hair","30866","m","hf9",0,"c",30866],"30867":["hair","30867","m","hf9",0,"c",30867],"30920":["hair","30920","m","hf9",0,"c",30920],"30921":["hair","30921","m","hf9",0,"c",30921],"30922":["hair","30922","m","hf9",0,"c",30922],"30923":["hair","30923","m","hf9",0,"c",30923],"30924":["hair","30924","m","hf9",0,"c",30924],"30925":["hair","30925","m","hf9",0,"c",30925],"30926":["hair","30926","m","hf9",0,"c",30926],"30927":["hair","30927","m","hf9",0,"c",30927],"30928":["hair","30928","m","hf9",0,"c",30928],"30929":["hair","30929","m","hf9",0,"c",30929],"31880":["hair","31880","f","hf9",0,"c",31880],"31881":["hair","31881","f","hf9",0,"c",31881],"31882":["hair","31882","f","hf9",0,"c",31882],"31883":["hair","31883","f","hf9",0,"c",31883],"31884":["hair","31884","f","hf9",0,"c",31884],"31885":["hair","31885","f","hf9",0,"c",31885],"31886":["hair","31886","f","hf9",0,"c",31886],"31887":["hair","31887","f","hf9",0,"c",31887],"31890":["hair","31890","f","hf9",0,"c",31890],"31891":["hair","31891","f","hf9",0,"c",31891],"31892":["hair","31892","f","hf9",0,"c",31892],"31893":["hair","31893","f","hf9",0,"c",31893],"31894":["hair","31894","f","hf9",0,"c",31894],"31895":["hair","31895","f","hf9",0,"c",31895],"31896":["hair","31896","f","hf9",0,"c",31896],"31897":["hair","31897","f","hf9",0,"c",31897],"31930":["hair","31930","f","hf9",0,"c",31930],"31931":["hair","31931","f","hf9",0,"c",31931],"31932":["hair","31932","f","hf9",0,"c",31932],"31933":["hair","31933","f","hf9",0,"c",31933],"31934":["hair","31934","f","hf9",0,"c",31934],"31935":["hair","31935","f","hf9",0,"c",31935],"31936":["hair","31936","f","hf9",0,"c",31936],"31937":["hair","31937","f","hf9",0,"c",31937],"33040":["hair","33040","m","hf9",0,"c",33040],"33041":["hair","33041","m","hf9",0,"c",33041],"33042":["hair","33042","m","hf9",0,"c",33042],"33043":["hair","33043","m","hf9",0,"c",33043],"33044":["hair","33044","m","hf9",0,"c",33044],"33045":["hair","33045","m","hf9",0,"c",33045],"33046":["hair","33046","m","hf9",0,"c",33046],"33047":["hair","33047","m","hf9",0,"c",33047],"33100":["hair","33100","m","hf9",0,"c",33100],"33101":["hair","33101","m","hf9",0,"c",33101],"33102":["hair","33102","m","hf9",0,"c",33102],"33103":["hair","33103","m","hf9",0,"c",33103],"33104":["hair","33104","m","hf9",0,"c",33104],"33105":["hair","33105","m","hf9",0,"c",33105],"33106":["hair","33106","m","hf9",0,"c",33106],"33107":["hair","33107","m","hf9",0,"c",33107],"34050":["hair","34050","f","hf9",0,"c",34050],"34051":["hair","34051","f","hf9",0,"c",34051],"34052":["hair","34052","f","hf9",0,"c",34052],"34053":["hair","34053","f","hf9",0,"c",34053],"34054":["hair","34054","f","hf9",0,"c",34054],"34055":["hair","34055","f","hf9",0,"c",34055],"34056":["hair","34056","f","hf9",0,"c",34056],"34057":["hair","34057","f","hf9",0,"c",34057],"34110":["hair","34110","f","hf9",0,"c",34110],"34111":["hair","34111","f","hf9",0,"c",34111],"34112":["hair","34112","f","hf9",0,"c",34112],"34113":["hair","34113","f","hf9",0,"c",34113],"34114":["hair","34114","f","hf9",0,"c",34114],"34115":["hair","34115","f","hf9",0,"c",34115],"34116":["hair","34116","f","hf9",0,"c",34116],"34117":["hair","34117","f","hf9",0,"c",34117],"20027":["face","20027","m","hf9",0,"c",20027],"20127":["face","20127","m","hf9",0,"c",20127],"20227":["face","20227","m","hf9",0,"c",20227],"20327":["face","20327","m","hf9",0,"c",20327],"20427":["face","20427","m","hf9",0,"c",20427],"20527":["face","20527","m","hf9",0,"c",20527],"20627":["face","20627","m","hf9",0,"c",20627],"20727":["face","20727","m","hf9",0,"c",20727],"20028":["face","20028","m","hf9",0,"c",20028],"20128":["face","20128","m","hf9",0,"c",20128],"20228":["face","20228","m","hf9",0,"c",20228],"20328":["face","20328","m","hf9",0,"c",20328],"20428":["face","20428","m","hf9",0,"c",20428],"20528":["face","20528","m","hf9",0,"c",20528],"20628":["face","20628","m","hf9",0,"c",20628],"20728":["face","20728","m","hf9",0,"c",20728],"20828":["face","20828","m","hf9",0,"c",20828],"20031":["face","20031","m","hf9",0,"c",20031],"20131":["face","20131","m","hf9",0,"c",20131],"20231":["face","20231","m","hf9",0,"c",20231],"20331":["face","20331","m","hf9",0,"c",20331],"20431":["face","20431","m","hf9",0,"c",20431],"20531":["face","20531","m","hf9",0,"c",20531],"20631":["face","20631","m","hf9",0,"c",20631],"20731":["face","20731","m","hf9",0,"c",20731],"20032":["face","20032","m","hf9",0,"c",20032],"20132":["face","20132","m","hf9",0,"c",20132],"20232":["face","20232","m","hf9",0,"c",20232],"20332":["face","20332","m","hf9",0,"c",20332],"20432":["face","20432","m","hf9",0,"c",20432],"20532":["face","20532","m","hf9",0,"c",20532],"20632":["face","20632","m","hf9",0,"c",20632],"20732":["face","20732","m","hf9",0,"c",20732],"21026":["face","21026","f","hf9",0,"c",21026],"21126":["face","21126","f","hf9",0,"c",21126],"21226":["face","21226","f","hf9",0,"c",21226],"21326":["face","21326","f","hf9",0,"c",21326],"21426":["face","21426","f","hf9",0,"c",21426],"21526":["face","21526","f","hf9",0,"c",21526],"21626":["face","21626","f","hf9",0,"c",21626],"21726":["face","21726","f","hf9",0,"c",21726],"21826":["face","21826","f","hf9",0,"c",21826],"21027":["face","21027","f","hf9",0,"c",21027],"21127":["face","21127","f","hf9",0,"c",21127],"21227":["face","21227","f","hf9",0,"c",21227],"21327":["face","21327","f","hf9",0,"c",21327],"21427":["face","21427","f","hf9",0,"c",21427],"21527":["face","21527","f","hf9",0,"c",21527],"21627":["face","21627","f","hf9",0,"c",21627],"21727":["face","21727","f","hf9",0,"c",21727],"21029":["face","21029","f","hf9",0,"c",21029],"21129":["face","21129","f","hf9",0,"c",21129],"21229":["face","21229","f","hf9",0,"c",21229],"21329":["face","21329","f","hf9",0,"c",21329],"21429":["face","21429","f","hf9",0,"c",21429],"21529":["face","21529","f","hf9",0,"c",21529],"21629":["face","21629","f","hf9",0,"c",21629],"21729":["face","21729","f","hf9",0,"c",21729],"21030":["face","21030","f","hf9",0,"c",21030],"21130":["face","21130","f","hf9",0,"c",21130],"21230":["face","21230","f","hf9",0,"c",21230],"21330":["face","21330","f","hf9",0,"c",21330],"21430":["face","21430","f","hf9",0,"c",21430],"21530":["face","21530","f","hf9",0,"c",21530],"21630":["face","21630","f","hf9",0,"c",21630],"21730":["face","21730","f","hf9",0,"c",21730]};
+  function addIdx() { var S = window.MW_MS; if (!S || !S.idx) return false; Object.keys(IDX9).forEach(function (k) { if (!S.idx[k]) S.idx[k] = IDX9[k]; }); return true; }
+  var hI = setInterval(function () { if (addIdx()) clearInterval(hI); }, 100);
+  function G() { return MW.G; }
+  function look() { var me = G().me; return me.look || (me.look = MW.AV.defLook(me.g)); }
+  function idxHas(id) { var S = window.MW_MS; return !!(S && S.idx && S.idx[String(id)]); }
+  // 背包裡（含商城欄）有幾個這種道具；用掉一個
+  function keysOf(id) { return Object.keys(MW.ITEMS).filter(function (k) { var D = MW.ITEMS[k]; return D.o === id || k === 'c' + id || k === 'o' + id; }); }
+  function have(id) { var me = G().me, K = keysOf(id), n = 0; Object.keys(me.inv || {}).forEach(function (t) { (me.inv[t] || []).forEach(function (x) { if (x && K.indexOf(x.id) >= 0) n += x.q || 1; }); }); return n; }
+  function take(id) { var me = G().me, K = keysOf(id), done = false; Object.keys(me.inv || {}).forEach(function (t) { var L = me.inv[t] || []; for (var i = 0; i < L.length && !done; i++) { var x = L[i]; if (x && K.indexOf(x.id) >= 0) { if ((x.q || 1) > 1) x.q--; else L.splice(i, 1); done = true; } } }); if (done) G().save(); return done; }
+  function hairNow() { return +look().hair; } function faceNow() { return +look().face; }
+  function hairs(base) { var c = hairNow() % 10; return base.map(function (b) { return b + c; }).filter(function (i) { return idxHas(i) && i !== hairNow(); }); }
+  function faces(base) { var f = faceNow(), c = f % 1000 - f % 100; return base.map(function (b) { return b + c; }).filter(function (i) { return idxHas(i) && i !== faceNow(); }); }
+  function dyes() { var b = Math.floor(hairNow() / 10) * 10, o = []; for (var i = 0; i < 8; i++) if (idxHas(b + i) && b + i !== hairNow()) o.push(b + i); return o; }
+  function lenses(add) { var cur = faceNow() % 100 + (G().me.g === 'f' ? 21000 : 20000); return add.map(function (a) { return cur + a; }).filter(function (i) { return idxHas(i) && i !== faceNow(); }); }
+  function setLook(k, v) { var L = look(); L[k] = k === 'skin' ? v : String(v); if (MW.AV && MW.AV.need) MW.AV.need(L); G().save(); }
+  function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
+  // ---------- 原著 sendStyle：預覽自己換上去的樣子 ----------
+  var css = document.createElement('style'); css.textContent = '#salonDlg{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25)}#salonDlg .bx{background:#fff;border:2px solid #5a6b8c;border-radius:6px;width:360px;max-width:92vw;padding:10px;font:12px/18px "PMingLiU","Noto Sans TC",sans-serif;color:#000}#salonDlg .t{margin-bottom:8px}#salonDlg .pv{display:flex;align-items:center;justify-content:center;gap:10px}#salonDlg canvas{background:#e8eef7;border:1px solid #9fb0cc;image-rendering:pixelated}#salonDlg button{font:12px sans-serif;padding:4px 12px;margin:2px}#salonDlg .n{text-align:center;margin:4px 0}#salonDlg .ft{text-align:right}'; document.head.appendChild(css);
+  function style(text, ids, kind) { return new Promise(function (res) {
+    if (!ids.length) { res(-1); return; }
+    var d = document.createElement('div'); d.id = 'salonDlg'; d.innerHTML = '<div class="bx"><div class="t">' + (MW.QD && MW.QD.fmt ? MW.QD.fmt(text) : text) + '</div><div class="pv"><button data-a="p">◀</button><canvas width="160" height="170"></canvas><button data-a="n">▶</button></div><div class="n"></div><div class="ft"><button data-a="ok">確定</button><button data-a="no">取消</button></div></div>';
+    document.body.appendChild(d); var cv = d.querySelector('canvas'), nEl = d.querySelector('.n'), i = 0, t0 = performance.now(), run = true, base = look();
+    function L() { var o = {}, k; for (k in base) o[k] = base[k]; o[kind] = kind === 'skin' ? ids[i] : String(ids[i]); return MW.AV.withEquip ? MW.AV.withEquip(o, G().me.eq) : o; }
+    function show() { nEl.textContent = (i + 1) + ' / ' + ids.length; MW.AV.need(L()); }
+    (function loop() { if (!run) return; try { MW.AV.preview(cv, L(), G().me.g, (performance.now() - t0) / 1000); } catch (e) { } requestAnimationFrame(loop); })();
+    show();
+    d.addEventListener('click', function (e) { var a = e.target && e.target.dataset && e.target.dataset.a; if (!a) return; if (G().snd) G().snd('click');
+      if (a === 'p') { i = (i + ids.length - 1) % ids.length; show(); } else if (a === 'n') { i = (i + 1) % ids.length; show(); }
+      else { run = false; d.remove(); res(a === 'ok' ? i : -1); } });
+  }); }
+  MW.SALON = { style: style, have: have, take: take };
+  var T = {
+    enjoyH: '好好享受你的新髮型吧！', enjoyC: '好好享受你的新髮色吧！', enjoyF: '好好享受你的新臉型吧！', enjoyS: '好好享受你的新膚色吧！', enjoyL: '好好享受你的新隱形眼鏡吧！',
+    noH: '嗯……看來你沒有我們指定的美容券……沒有券的話，恐怕沒辦法幫你剪頭髮。真抱歉……', noC: '嗯……看來你沒有我們指定的美容券……沒有券的話，恐怕沒辦法幫你染頭髮。真抱歉……',
+    noF: '嗯……看來你沒有這裡專用的整形券。很抱歉，沒有券的話就不能幫你整形……', noS: '嗯……你沒有接受護膚需要的護膚券。很抱歉，恐怕沒辦法幫你做……', noL: '很抱歉，你身上好像沒有我們的隱形眼鏡券。沒有券的話，恐怕沒辦法幫你配……',
+    pickH: '我可以把你的髮型變得超好看。要不要稍微換個造型呢？只要有#b#t{ID}##k，我就幫你換。選一個你喜歡的吧～', pickC: '我可以把你的髮色變得超好看。要不要稍微換個顏色呢？只要有#b#t{ID}##k，我就幫你換。選一個你喜歡的吧。',
+    rndC: '使用一般券的話，你的髮色會#b隨機#k改變。還是要用#b#t{ID}##k換換看嗎？' };
+  function f(s, id) { return s.replace('{ID}', id); }
+  function gi() { return G().me.g === 'f' ? 1 : 0; }
+  // 自選髮型、染髮（VIP）
+  function vipHair(c, cut, dye, member, list) { return function (sel) {
+    if (sel === 1) { var L = hairs(list[gi()]); return style(f(T.pickH, cut), L, 'hair').then(function (k) { if (k < 0) return; if (member && have(member)) { setLook('hair', L[k]); return c.ok(T.enjoyH); } if (!have(cut)) return c.ok(T.noH); take(cut); setLook('hair', L[k]); return c.ok(T.enjoyH); }); }
+    if (sel === 2) { var D = dyes(); return style(f(T.pickC, dye), D, 'hair').then(function (k) { if (k < 0) return; if (!have(dye)) return c.ok(T.noC); take(dye); setLook('hair', D[k]); return c.ok(T.enjoyC); }); }
+  }; }
+  // 隨機髮型（一般、實驗、DRT）
+  function rndHair(c, cp, list, ask) { var L = hairs(list[gi()]); return c.yesNo(ask).then(function (y) { if (!y) return; if (!have(cp)) return c.ok(T.noH); if (!L.length) return c.ok(T.enjoyH); take(cp); setLook('hair', rnd(L)); return c.ok(T.enjoyH); }); }
+  function rndDye(c, cp) { var D = dyes(); return c.yesNo(f(T.rndC, cp)).then(function (y) { if (!y) return; if (!have(cp)) return c.ok(T.noC); if (!D.length) return c.ok(T.enjoyC); take(cp); setLook('hair', rnd(D)); return c.ok(T.enjoyC); }); }
+  function rndFace(c, cp, list, intro) { return c.menu(intro + '\r\n#L2#整形：#i' + cp + '##t' + cp + '##l').then(function (s) { if (s !== 2) return; var L = faces(list[gi()]);
+    return c.yesNo('使用一般券的話，你的臉可能會#b隨機#k變成新的樣子……還是要用#b#t' + cp + '##k整形嗎？').then(function (y) { if (!y) return; if (!have(cp)) return c.ok(T.noF); if (!L.length) return c.ok(T.enjoyF); take(cp); setLook('face', rnd(L)); return c.ok(T.enjoyF); }); }); }
+  function skin(c, cp, intro, pick) { return c.menu(intro + '\r\n#L2#護膚：#i' + cp + '##t' + cp + '##l').then(function (s) { if (s !== 2) return; if (!have(cp)) return c.ok(T.noS); var L = [0, 1, 2, 3, 4].filter(function (x) { return x !== look().skin; });
+    return style(pick, L, 'skin').then(function (k) { if (k < 0) return; if (!have(cp)) return c.ok(T.noS); take(cp); setLook('skin', L[k]); return c.ok(T.enjoyS); }); }); }
+  function lens(c, reg, vip, intro) { return c.menu(intro + '\r\n#L1#隱形眼鏡：#i' + reg + '##t' + reg + '##l\r\n#L2#隱形眼鏡：#i' + vip + '##t' + vip + '##l\r\n#L3#一次性隱形眼鏡：#i5152100#（任一顏色）#l').then(function (s) {
+    var L = lenses([0, 100, 200, 400, 600, 700]);
+    if (s === 1) return c.yesNo('使用一般券的話，會隨機配給你一副隱形眼鏡。要用#b#t' + reg + '##k改變你的眼睛嗎？').then(function (y) { if (!y) return; if (!have(reg)) return c.ok(T.noL); if (!L.length) return c.ok(T.enjoyL); take(reg); setLook('face', rnd(L)); return c.ok(T.enjoyL); });
+    if (s === 2) return style('用我們特別的機器，可以先看到配戴後的樣子。你想戴哪一種隱形眼鏡呢？選一個你喜歡的吧。', L, 'face').then(function (k) { if (k < 0) return; if (!have(vip)) return c.ok(T.noL); take(vip); setLook('face', L[k]); return c.ok(T.enjoyL); });
+    if (s === 3) { var cur = faceNow() % 100 + (G().me.g === 'f' ? 21000 : 20000), O = []; for (var i = 0; i < 8; i++) if (have(5152100 + i) && idxHas(cur + 100 * i) && cur + 100 * i !== faceNow()) O.push(cur + 100 * i);
+      if (!O.length) return c.ok('你沒有可以用的一次性隱形眼鏡。');
+      return style('你想戴哪一種隱形眼鏡呢？請選一個你喜歡的。', O, 'face').then(function (k) { if (k < 0) return; var col = Math.floor(O[k] / 100) % 10; if (!have(5152100 + col)) return c.ok(T.noL); take(5152100 + col); setLook('face', O[k]); return c.ok(T.enjoyL); }); }
+  }); }
+  var h = setInterval(function () { if (!window.MW_NPCSCR_ADD) return; clearInterval(h); window.MW_NPCSCR_ADD({
+    // 娜塔莉（弓箭手村美髮院院長，VIP）
+    1012103: function (c) { return c.menu('我是這間美髮院的院長。如果你有#b#t5150001##k或#b#t5151001##k，就讓我來幫你整理髮型吧。請選擇你想要的服務。\r\n#L1#剪髮：#i5150001##t5150001##l\r\n#L2#染髮：#i5151001##t5151001##l').then(vipHair(c, 5150001, 5151001, 5420002, [[30060, 30140, 30200, 30210, 30310, 33040, 33100], [31150, 31300, 31350, 31700, 31740, 34050, 34110]])); },
+    // 布蘭妮（弓箭手村美髮院助理，隨機）
+    1012104: function (c) { return c.menu('我是助理布蘭妮。如果你剛好有#b#t5150000##k、#b#t5150010##k或#b#t5151000##k，要不要讓我幫你換個髮型呢？\r\n#L0#剪髮：#i5150000##t5150000##l\r\n#L1#剪髮：#i5150010##t5150010##l\r\n#L2#染髮：#i5151000##t5151000##l').then(function (s) {
+      if (s === 0) return rndHair(c, 5150000, [[30060, 30140, 30200, 30210, 30310, 30610, 33040, 33100], [31070, 31080, 31150, 31300, 31350, 31700, 34050, 34110]], '使用一般券的話，你的頭髮會#b隨機#k改變，還有機會換成連你都想不到的實驗性新髮型。要用#b#t5150000##k換髮型嗎？');
+      if (s === 1) return rndHair(c, 5150010, [[30030, 30140, 30200, 30210, 30310, 30610, 33040, 33100], [31070, 31150, 31300, 31350, 31430, 31700, 34050, 34110]], '使用實驗券的話，你的頭髮會#b隨機#k改變，還有機會換成連你都想不到的實驗性新髮型。要用#b#t5150010##k換髮型嗎？');
+      if (s === 2) return rndDye(c, 5151000); }); },
+    // 譚小姐（弓箭手村護膚）
+    1012105: function (c) { return skin(c, 5153000, '哎呀，你好！歡迎來到弓箭手村護膚中心！想不想擁有像我一樣緊緻、健康的肌膚呢？只要有#b#t5153000##k，剩下的就交給我們，讓你擁有夢寐以求的膚色～！', '用我們特別的機器，可以先看到護膚後的樣子。你想做哪一種護膚呢？選一個你喜歡的吧。'); },
+    // 丹瑪老闆（自選整形）
+    1052004: function (c) { return c.menu('哎呀，你好！歡迎來到弓箭手村整形外科！想不想把臉變成新的樣子呢？只要有#b#t5152001##k，剩下的就交給我們，讓你擁有夢寐以求的臉～！\r\n#L2#整形：#i5152001##t5152001##l').then(function (s) { if (s !== 2) return; var L = faces([[20000, 20001, 20003, 20004, 20005, 20006, 20007, 20008, 20012, 20014, 20015, 20022, 20028, 20031], [21000, 21001, 21002, 21003, 21004, 21005, 21006, 21007, 21008, 21012, 21013, 21014, 21023, 21026]][gi()]);
+      return style('我看看……我可以把你的臉完全變成新的樣子。不想試試看嗎？只要有#b#t5152001##k，就能換成你喜歡的臉。慢慢挑選你喜歡的吧。', L, 'face').then(function (k) { if (k < 0) return; if (!have(5152001)) return c.ok(T.noF); take(5152001); setLook('face', L[k]); return c.ok(T.enjoyF); }); }); },
+    // 菲博醫生（隨機整形）
+    1052005: function (c) { return rndFace(c, 5152000, [[20000, 20005, 20008, 20012, 20016, 20022, 20032], [21000, 21002, 21008, 21014, 21020, 21024, 21029]], '嗨，我其實不太應該做這個，不過只要有#b#t5152000##k，我還是會幫你做。不過別忘了，結果是隨機的喔！'); },
+    // 唐·喬凡尼（墮落城市美髮院院長，VIP）
+    1052100: function (c) { return c.menu('你好！我是美髮院院長唐·喬凡尼！如果你有#b#t5150003##k或#b#t5151003##k，剩下的就交給我吧。決定你想怎麼處理你的頭髮……\r\n#L1#剪髮：#i5150003##t5150003##l\r\n#L2#染髮：#i5151003##t5151003##l').then(vipHair(c, 5150003, 5151003, 5420003, [[30040, 30130, 30780, 30850, 30860, 30920, 33040], [31090, 31140, 31330, 31440, 31760, 31880, 34050]])); },
+    // 美髮助理 林茲（天空之城，隨機）
+    2012007: function (c) { return c.menu('我是助理林茲。你身上有#b#t5154000##k、#b#t5150004##k、#b#t5150013##k或#b#t5151004##k嗎？有的話，要不要讓我幫你整理髮型呢？你想怎麼處理你的頭髮？\r\n#L0#剪髮：#i5154000##t5154000##l\r\n#L1#剪髮：#i5150004##t5150004##l\r\n#L2#剪髮：#i5150013##t5150013##l\r\n#L3#染髮：#i5151004##t5151004##l').then(function (s) {
+      if (s === 0) return rndHair(c, 5154000, [[30030, 30020, 30000, 30270, 30230], [31040, 31000, 31250, 31220, 31260]], '使用 DRT 券的話，你的頭髮會#b隨機#k改變，有機會換成我設計的基本髮型。要用#b#t5154000##k換髮型嗎？');
+      if (s === 1) return rndHair(c, 5150004, [[30230, 30260, 30280, 30340, 30490, 30530, 30630, 30740], [31110, 31220, 31230, 31630, 31650, 31710, 31790, 31890, 31930]], '使用一般券的話，你的頭髮會#b隨機#k改變。要用#b#t5150004##k換髮型嗎？');
+      if (s === 2) return rndHair(c, 5150013, [[30230, 30280, 30340, 30490, 30530, 30740], [31110, 31220, 31230, 31710, 31790, 31890, 31930]], '使用實驗券的話，你的頭髮會#b隨機#k改變，有機會換成我設計的實驗性新髮型。要用#b#t5150013##k換髮型嗎？');
+      if (s === 3) return rndDye(c, 5151004); }); },
+    // 羅米（天空之城護膚）
+    2012008: function (c) { return skin(c, 5153001, '哎呀，你好！歡迎來到天空之城護膚中心～！想不想擁有像我一樣緊緻、健康的肌膚呢？只要有#b#t5153001##k，剩下的就交給我們，讓你擁有夢寐以求的膚色～！', '用我們特別的機器，可以在護膚前先看到護膚後的樣子。你想要什麼樣的造型呢？選一個你喜歡的吧～！'); },
+    // 醫師助理 莉札（天空之城，隨機整形）
+    2012009: function (c) { return rndFace(c, 5152004, [[20003, 20011, 20021, 20022, 20023, 20027, 20031], [21004, 21007, 21010, 21012, 21020, 21021, 21030]], '嗨，我其實不太應該做這個，不過只要有#b#t5152004##k，我還是會幫你做。不過別忘了，結果是隨機的喔！'); },
+    // 艾佛頓（玩具城，隨機整形）
+    2040019: function (c) { return rndFace(c, 5152006, [[20001, 20003, 20007, 20013, 20021, 20023, 20025], [21002, 21004, 21006, 21008, 21022, 21027, 21029]], '嗯，我很無聊，所以來幫醫生的忙。只要有#b#t5152006##k，我就幫你改變樣子。不過別忘了，結果是隨機的喔！'); },
+    // 隱形眼鏡：雷努博士（弓箭手村）、羅姆斯博士（天空之城）、博許博士（玩具城）
+    9200100: function (c) { return lens(c, 5152010, 5152013, '嗨～！我是雷努博士，負責弓箭手村整形外科的隱形眼鏡！只要有#b#t5152010##k或#b#t5152013##k，剩下的就交給我們，讓你擁有一直渴望的美麗模樣～！別忘了，大家第一眼注意到的就是你的眼睛，我們可以幫你找到最適合你的隱形眼鏡！你想用哪一種呢？'); },
+    9200101: function (c) { return lens(c, 5152011, 5152014, '你好，我是天空之城整形外科隱形眼鏡部門的主任羅姆斯博士。\r\n我的目標是透過隱形眼鏡的魔法，讓每個人的眼睛都有自己的個性。只要有#b#t5152011##k或#b#t5152014##k，我也能幫你做到！你想用哪一種呢？'); },
+    9200102: function (c) { return lens(c, 5152012, 5152015, '嗯……你好，我是博許博士，玩具城整形外科的隱形眼鏡專家。我認為眼睛是身體最重要的部分，只要有#b#t5152012##k或#b#t5152015##k，我就能幫你配一副適合你的隱形眼鏡。你想用哪一種呢？'); }
+  }); }, 100);
+})();
