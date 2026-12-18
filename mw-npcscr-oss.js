@@ -112,4 +112,8 @@ window.MW_OSS_SHOPS={"2010004":[[2120000,30],[2260000,1000],[4160026,1000],[4160
     Object.keys(SH).forEach(function (n) { var Sh = { n: (MW.NPCS['o' + n] || {}).n || '', items: [], price: {} };
       SH[n].forEach(function (x) { var k = MW.QD.itemKey(x[0]); if (!k || Sh.items.indexOf(k) >= 0) return; Sh.items.push(k); Sh.price[k] = x[1]; });
       MW.SHOPS['s' + n] = Sh; var N = MW.NPCS['o' + n]; if (N) { N.shop = 's' + n; N.shopDirect = 1; } }); }, 100);
+
+  // ===== s114：天空之城候船室（照原著 Cosmic 腳本）：要不要下船 =====
+  function leave(to) { return function (c) { return c.yesNo('你要下船嗎？').then(function (y) { if (!y) return; return c.next('好的，下次見。路上小心。').then(function () { c.warp(to, 0); }); }); }; }
+  window.MW_NPCSCR_ADD({ 2012022: leave(200000131), 2012024: leave(200000151) });
 })();
