@@ -15,7 +15,7 @@
   var IDS = [3000000, 3210800, 3230103, 3230200, 4130102, 4130103, 4130104, 4230101, 4230105, 4230106, 4230114, 4230115, 4230122, 5120000, 5120001, 5120002, 5120003, 5150001,
     5200001, 5200002, 6130100, 6130101, 6130200, 6230300, 6230400, 6230500, 6230600, 6230601, 6230602, 6300005, 6300100, 6400100, 7130000, 7130010, 7130100, 7130101, 7130300,
     7140000, 7160000, 8130100, 8140200, 8140300, 8141000, 8141100, 8142000, 8143000, 8150000, 8160000, 8170000, 9000101, 9300003, 9300010, 9300012];
-  var VER = 88, HAS = {}, DATA = {}, LD = {}, FX = [], LANDS = [];
+  var VER = 89, HAS = {}, DATA = {}, LD = {}, FX = [], LANDS = [];
   IDS.forEach(function (i) { HAS[i] = 1; });
   var K = MW.MOBATK = { data: DATA };
   window.MW_MOBA_ADD = function (o) { o.im = []; DATA[o.id] = o; o.at.forEach(function (a, i) { a.index = i; }); };
@@ -103,7 +103,7 @@
     var g = G(), P = g.pl, a = L.a, o = L.o, power = a.magic ? (a.mad != null ? a.mad : o.mad) : (a.pad != null ? a.pad : o.pad);
     if (!a.magic && g.buff('dark')) return;
     var m = L.m; if (m.disT > g.t && !a.magic) power += m.disX || 0;
-    g.hurt(Math.max(1, power), m.x, a.magic ? 1 : 0);
+    g.hurt(Math.max(1, power), m.x, a.magic ? 1 : 0, m);
     hitFx(o, a, P, m.x, me()); NET().send('mah', { m: g.mapId, mt: mobId(m), k: a.index, mx: Math.round(m.x) });
     var S = MW.SND, e = S && S.mob && S.mob[o.id]; if (e && e['CharDam' + a.n]) S.play(e['CharDam' + a.n]);
   }
