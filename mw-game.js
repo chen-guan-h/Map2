@@ -326,12 +326,14 @@
   };
   function mobAI(m, dt) {
     var D = MW.MOBS[m.type]; if (m.dead) return;
+    if (m.air && MW.MOBAI) { MW.MOBAI.fall(m, dt); return; }   // 跳到空中的怪先落地（mw-mobai.js）
     if (m.atk) { m.st = 'stand'; m.knock = 0; return; }   // 原著：出招時站著不動（mw-mobatk.js）
     m.stT -= dt;
     if (m.knock > 0) { m.knock -= dt; if (m.kv == null) m.kv = 130; m.x += m.kdir * m.kv * dt; m.kv = Math.max(0, m.kv - 400 * dt); if (m.knock <= 0) m.kv = null;   /* 原著：被打退從 130 像素/秒開始，每秒減速 400 */ m.x = Math.max(m.x0, Math.min(m.x1, m.x)); m.st = 'hit'; return; }
     var tgt = m.aggro && m.aggroT > G.t ? m.aggro : null, tx = null;
     if (tgt) { if (tgt === (NET.me || 'me')) tx = G.pl.x; else if (G.others[tgt]) tx = G.others[tgt].x; }
     var NMV = (window.MW_MOBPUSH || {})[String(D.id)]; if (NMV && !NMV[1]) { m.st = 'stand'; return; }   // 原著：沒有走路／飛行動作的怪物（例如掛在網上的蜘蛛、假人）不會移動
+    if (MW.MOBAI && MW.MOBAI.step(m, dt, D, tgt)) return;   // 原著怪物 AI：走路／跳躍／飛行（mw-mobai.js）
     if (D.ai === 'hop') {
       if (m.hop) { m.hop.t += dt; m.x += m.dir * 70 * dt; m.x = Math.max(m.x0, Math.min(m.x1, m.x)); m.yo = -Math.sin(Math.min(1, m.hop.t / 0.5) * Math.PI) * 40; m.st = 'move'; if (m.hop.t > 0.5) { m.hop = null; m.yo = 0; m.st = 'stand'; m.stT = 1 + Math.random() * 2; } return; }
       if (m.stT <= 0) { if (tx != null) m.dir = tx > m.x ? 1 : -1; else if (Math.random() < 0.4) m.dir = -m.dir; m.hop = { t: 0 }; }
@@ -365,7 +367,7 @@
     if (!G.auth) { NET.send('mh', { m: G.mapId, L: list }); list.forEach(function (h) { var m = G.mobs[h[0]]; if (m && G.pushOK(m, h[1])) m.hitT = G.t; }); return; }
     list.forEach(function (h) {
       var m = G.mobs[h[0]]; if (!m || m.dead) return; var tot = 0; h[1].forEach(function (v) { tot += Math.abs(v); });
-      m.hp -= tot; m.dmgBy[from] = (m.dmgBy[from] || 0) + tot; m.aggro = from; m.aggroT = G.t + 8; var pk = G.pushOK(m, h[1]); if (pk) { m.hitT = G.t; if (pk === 2) { m.knock = G.mobHitMs ? G.mobHitMs(m) / 1000 : 0.25; m.kv = 130; } }
+      m.hp -= tot; m.dmgBy[from] = (m.dmgBy[from] || 0) + tot; m.aggro = from; m.aggroT = G.t + 180 + Math.random() * 60; m.aiT = 0; if (m.fly) m.fly.has = 0;   /* 原著：被打後 AI 重新決定 */   /* 原著：被打後追 3～4 分鐘 */ var pk = G.pushOK(m, h[1]); if (pk) { m.hitT = G.t; if (pk === 2) { m.knock = G.mobHitMs ? G.mobHitMs(m) / 1000 : 0.25; m.kv = 130; } }
       var ax = from === (NET.me || 'me') ? G.pl.x : (G.others[from] ? G.others[from].x : m.x); m.kdir = m.x > ax ? 1 : -1;
       if (from !== (NET.me || 'me') && !G.others[from]) h[1].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), 'other', i * 0.12); });
       if (m.hp <= 0) G.killMob(m);
@@ -540,7 +542,7 @@
       if (d.m !== G.mapId || G.auth) return; var seen = {};
       d.L.forEach(function (q) { var id = q[0], m = G.mobs[id]; seen[id] = 1; var D = MW.MOBS[q[1]], art = A.mobs[D.art];
         if (!m) m = G.mobs[id] = { id: id, type: q[1], x: q[2], y: q[3], hp: q[6], hpMax: D.hp, h: (art.hh || art.h) * art.scale, w: (art.hw || art.w) * art.scale, dmgBy: {}, t: Math.random() * 3 };
-        m.tx = q[2]; m.y = q[3]; m.dir = q[4]; m.st = q[5]; m.hp = q[6]; m.yo = q[7]; m.x0 = q[8]; m.x1 = q[9]; m.sp = q[10]; m.seenT = G.t; });
+        m.tx = q[2]; m.ty2 = q[3]; m.dir = q[4]; m.st = q[5]; m.hp = q[6]; m.yo = q[7]; m.x0 = q[8]; m.x1 = q[9]; m.sp = q[10]; m.seenT = G.t; });
       Object.keys(G.mobs).forEach(function (k) { if (!seen[k] && !G.mobs[k].dead) delete G.mobs[k]; });
       G.lastRemoteMs = G.t;
     });
@@ -574,7 +576,7 @@
     G.t += dt; if (!G.me || !G.map) return;
     updatePlayer(dt); procAtk(); petUpdate(dt); touchCheck(); regen(dt);
     if (G.auth) authUpdate(dt);
-    else Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; if (m.tx != null) m.x += (m.tx - m.x) * Math.min(1, dt * 10); });
+    else Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; if (m.tx != null) m.x += (m.tx - m.x) * Math.min(1, dt * 10); if (m.ty2 != null) m.y += (m.ty2 - m.y) * Math.min(1, dt * 10); });
     Object.keys(G.others).forEach(function (k) { var o = G.others[k]; if (G.t - o.seen > 8) { delete G.others[k]; return; } o.x += (o.tx - o.x) * Math.min(1, dt * 12); o.y += (o.ty - o.y) * Math.min(1, dt * 12); if (o.p) { if (o.px == null) { o.px = o.p[1]; o.py = o.p[2]; } o.px += (o.p[1] - o.px) * Math.min(1, dt * 12); o.py += (o.p[2] - o.py) * Math.min(1, dt * 12); } });
     Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; d.pop = Math.min(1, (d.pop || 0) + dt); });   // 原著：飛出去 1 秒落地後才撿得到
     G.fx = G.fx.filter(function (f) { f.t += dt; return f.t < 1.6; }); G.dmg = G.dmg.filter(function (d) { d.t += dt; return d.t < 1; });
