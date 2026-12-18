@@ -137,9 +137,10 @@
     // ==================== 角色資訊（原著 UIWindow.img/UserInfo 275×199）：在地圖上連點兩下別的玩家（或自己）打開 ====================
     //   原著的選單：REQ.PARTY 邀請組隊；交易、道具清單、願望清單、家族、人氣、坐騎／寵物／圖鑑資訊這個遊戲沒有，按鈕灰掉
     var UI5 = A5.uinfo, infoId = null;
-    function target() { if (infoId === 'self') { var me = G.me; return { self: 1, n: me.name, l: me.lv, jn: G.job().n, lk: MW.AV.withEquip(MW.AV.fix(me.look, me.g), me.eq), g: me.g, fame: me.fame || 0 }; }
-      var o = G.others[infoId]; return o ? { id: infoId, bot: /^bot:/.test(infoId), n: o.n, l: o.l, jn: /^bot:/.test(infoId) ? '電腦隊員' : jobN(o.j2 || o.j), lk: o.lk, g: o.g, fame: o.fame || 0 } : null; }
-    function mkInfo() { var o = X.win('uinfo', UI5.bg, 275, 199); o.btns = []; o.bg = null;
+    function target() { if (infoId === 'self') { var me = G.me; var pt = MW.PETCARE ? MW.PETCARE.pet() : me.pet; return { self: 1, n: me.name, l: me.lv, jn: G.job().n, lk: MW.AV.withEquip(MW.AV.fix(me.look, me.g), me.eq), g: me.g, fame: me.fame || 0, pet: pt && /^ms:/.test(pt.type || '') ? { type: pt.type, name: pt.name, lv: pt.plv || 1, cl: pt.close || 0, fu: pt.full == null ? 100 : pt.full, peq: me.cash && me.cash.peq } : null }; }
+      var o = G.others[infoId]; return o ? { id: infoId, bot: /^bot:/.test(infoId), n: o.n, l: o.l, jn: /^bot:/.test(infoId) ? '電腦隊員' : jobN(o.j2 || o.j), lk: o.lk, g: o.g, fame: o.fame || 0, pet: o.p && /^ms:/.test(o.p[0] || '') ? { type: o.p[0], name: o.p[5], lv: o.p[6] || 1, cl: o.p[7] || 0, fu: o.p[8] == null ? 100 : o.p[8], peq: o.cs && o.cs.peq } : null } : null; }
+    function mkInfo() { var o = X.win('uinfo', UI5.bg, 275, 199); o.btns = []; o.bg = null; o.panel = (function () { var t = target(); return t && t.pet ? 'pet' : 'none'; })();   // 原著：帶著寵物時一打開就是 PET INFO
+      function pn() { return o.panel === 'none'; } function pp() { return o.panel === 'pet'; } function setP(x) { o.panel = x; o.h = x === 'pet' ? 399 : 199; }   setP(o.panel);
       o.defX = function () { return 200; }; o.defY = function () { return 60; };
       var no = function () { return false; };
       o.btns.push(X.Btn(window.MW_UI4.basic.close, 275 - 17, 6, function () { MW.V83WIN.close('uinfo'); }));
@@ -147,13 +148,26 @@
         function () { var t = target(); return !!(t && !t.self && !t.bot && (!Q.party || Q.party.ldr === meId())); }));
       o.btns.push(Btn(UI5.BtTrade, 149, 42, function () { }, no)); o.btns.push(Btn(UI5.BtItem, 208, 22, function () { }, no)); o.btns.push(Btn(UI5.BtWish, 208, 41, function () { }, no));
       o.btns.push(Btn(UI5.BtFamily, 105, 23, function () { }, no)); o.btns.push(Btn(UI5.up, 237, 114, function () { }, no)); o.btns.push(Btn(UI5.down, 252, 114, function () { }, no));
-      o.btns.push(Btn(UI5.BtTamingShow, 5, 175, function () { }, no)); o.btns.push(Btn(UI5.BtPetShow, 93, 175, function () { }, no)); o.btns.push(Btn(UI5.BtCollectionShow, 145, 175, function () { }, no)); o.btns.push(Btn(UI5.BtExceptionShow, 199, 175, function () { }, no));
-      o.under = function (c) { drawAt(c, UI5.bg, 0, 0); };
+      [[175, pn], [379, pp]].forEach(function (B) { var y = B[0], v = B[1];   // 下面一排按鈕（原著：打開寵物資訊時移到 374 的下緣）
+        o.btns.push(Btn(UI5.BtTamingShow, 5, y, function () { }, no, v)); o.btns.push(Btn(UI5.BtCollectionShow, 145, y, function () { }, no, v)); });
+      o.btns.push(Btn(UI5.BtPetShow, 93, 175, function () { setP('pet'); }, function () { var t = target(); return !!(t && t.pet); }, pn));
+      o.btns.push(Btn(UI5.BtPetHide || UI5.BtPetShow, 93, 379, function () { setP('none'); }, null, pp)); o.btns.push(Btn(UI5.BtExceptionShow, 199, 175, function () { }, no, pn)); o.btns.push(Btn(UI5.BtExceptionShow, 199, 379, function () { }, no, pp));
+      o.under = function (c) { drawAt(c, pp() && UI5.bg2 ? UI5.bg2 : UI5.bg, 0, 0); };
       o.body = function (c) { var t = target(); if (!t) { MW.V83WIN.close('uinfo'); return; } drawAt(c, UI5.heart, 12, 31);
         text(c, t.n || '', 52, 144, { color: '#fff', align: 'center' }); text(c, String(t.l || ''), 160, 77, { color: '#000' }); text(c, t.jn || '', 160, 95, { color: '#000', size: 11 });
         text(c, String(t.fame), 160, 113, { color: '#000' });
+        if (pp()) petInfo(c, t);
         if (t.lk && MW.DOLL) { c.save(); c.beginPath(); c.rect(7, 26, 91, 118); c.clip(); c.translate(52, 133); c.scale(-1, 1); try { MW.DOLL.draw(c, { g: t.g, anim: 'stand', t: G.t, look: t.lk, behind: 1, blinkT: G.t % 4.3 }); } catch (e) { } c.restore(); } };
       return o; }
+    // 原著 PET INFO（UserInfo/backgrnd2 275×399，位置照 Voyage 用戶端）：寵物站在 (53,299)、名字白色粗體 (53,306)；寵物裝備每列 38 從 (105,215)；
+    //   名稱 (57,331)、等級 (57,349)、親密度 (190,331)、飽食度 (190,349)
+    function petInfo(c, t) { var p = t.pet; if (!p) { text(c, '沒有帶寵物。', 52, 253, { align: 'center', color: '#555' }); return; }
+      try { if (MW.CASH) MW.CASH.drawPet(c, p.type, 53, 299, 1, 'stand', G.t, p.peq); } catch (e) { }
+      if (UI5.crown) drawAt(c, UI5.crown, 53 - UI5.crown[1], 214 - UI5.crown[2]);
+      text(c, p.name || '', 53, 306, { color: '#fff', bold: true, align: 'center' });
+      if (p.peq) { var D = MW.ITEMS[p.peq], ic = D && X.icon({ id: p.peq }); if (ic) c.drawImage(ic, 105 + 2, 215 + 2, 32, 32); text(c, D ? D.n : '', 145, 215 + 2); if (UI5.ReqLv) drawAt(c, UI5.ReqLv, 145, 215 + 22); text(c, String((D && D.req && D.req.lv) || 0), 145 + 36, 215 + 20); }
+      var sp = String(p.type).slice(3), nm = window.MW_PET_DATA && MW_PET_DATA[sp] ? MW_PET_DATA[sp][0] : (p.name || '');
+      text(c, nm, 57, 331); text(c, String(p.lv), 57, 349); text(c, String(p.cl), 190, 331); text(c, String(p.fu), 190, 349); }
     X.MAKE.uinfo = mkInfo;
     MW.V83INFO = function (id) { infoId = id; MW.V83WIN.close('uinfo'); UI.open('uinfo'); };
     // 連點兩下地圖上的玩家（手機：點兩下）
