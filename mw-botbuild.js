@@ -61,8 +61,10 @@
     var eq = {}; Object.keys(best).forEach(function (sl) { eq[sl] = { id: best[sl][0], s: Object.assign({}, I[best[sl][0]].s || {}) }; });
     if (eq.top && /^e105/.test(eq.top.id)) delete eq.bottom;   // 套服：不穿褲子
     return eq; }
-  // 箭矢、飛鏢、子彈的攻擊力（原著：飛鏢 Lv.10 起，照等級換比較好的；箭矢用青銅箭矢；子彈照等級）
-  function ammo(j, lv) { var w = (WT[j] || [])[0]; if (w === 'claw') return Math.min(27, 15 + 2 * Math.floor(Math.max(0, lv - 10) / 10)); if (w === 'bow' || w === 'xbow') return 1; if (w === 'gun') return lv >= 70 ? 16 : lv >= 50 ? 14 : lv >= 30 ? 12 : 10; return 0; }
+  // 箭矢、飛鏢、子彈（使用者要求）：一轉固定最基本的一種，二轉、三轉、四轉各上升一階
+  //   飛鏢：海星鏢 → 月光鏢 → 木製飛鏢 → 金屬飛鏢；弓：弓專用箭矢 → 青銅箭矢 → 紅色箭矢 → 鑽石箭矢；弩同理；子彈：子彈 → 分裂子彈 → 強力子彈 → 活力子彈
+  var AMMO = { claw: [2070000, 2070001, 2070002, 2070003], bow: [2060000, 2060001, 2060003, 2060004], xbow: [2061000, 2061001, 2061003, 2061004], gun: [2330000, 2330001, 2330002, 2330003] };
+  function ammo(j) { var w = (WT[j] || [])[0], L = AMMO[w]; if (!L) return [0, null]; var id = L[BB.base(j) !== j ? 1 : 0], D = MW.ITEMS['c' + id]; return [D && D.ammo ? D.ammo.pad : 0, id]; }
   // ---------- 技能點數 ----------
   function alloc(list, sp, S) { (list || []).forEach(function (e) { var k = e[0]; if (!MW.SKILLS[k]) return;
     (function up(k, to) { var D = MW.SKILLS[k]; if (!D) return; to = Math.min(to, D.max || 20); Object.keys(D.req || {}).forEach(function (r) { if ((S[r] || 0) < D.req[r]) up(r, D.req[r]); });
@@ -82,24 +84,42 @@
       if (L === rq) { hp += 14 + avg(J.jobHp); sp1.n += 1; } else if (!j2 || L < 30) { sp1.n += 3; } else if (L === 30) { sp2.n += 1; hp += b === 'arcane' ? 0 : 325; } else sp2.n += 3;
       if (L > rq) { me.skills = me.skills || {}; var up = 0; Object.keys(me.skills).forEach(function (k) { var S = MW.SKILLS[k]; if (S && S.t === 'passive' && S.hpUp) up += S.hpUp(me.skills[k]); }); hp += avg(J.hp) + up; }
       alloc(L1, sp1, me.skills); if (j2) alloc(SKL[j2], sp2, me.skills); }
-    me.hpMax = Math.round(hp); me.mpMax = 100 + lv * 10; me.hp = me.hpMax; me.mp = me.mpMax; me.ammo = ammo(j, lv);
+    // 命中要夠：副屬性是 DEX 的（劍士、海盜），DEX 點到打同等級的怪大約九成打得中（原著命中公式；同等級怪物迴避的中位數）
+    if (P[1] === 'dex' && P[0] !== 'dex') { var E = evaAt(lv), tgt = Math.ceil(E * 3.3), lim = 0; while (lim++ < 300 && me.str > 4 && withMe({ me: me }, function () { return G().acc(); }) < tgt) { me.dex++; me.str--; } }
+    me.hpMax = Math.round(hp); me.mpMax = 100 + lv * 10; me.hp = me.hpMax; me.mp = me.mpMax; var am = ammo(j); me.ammo = am[0]; me.ammoId = am[1];
     return me; };
+  var EVA = {}; function evaAt(lv) { if (EVA[lv] != null) return EVA[lv]; var L = Object.keys(MW.MOBS).map(function (k) { return MW.MOBS[k]; }).filter(function (D) { return !D.boss && Math.abs((D.lv || 0) - lv) <= 3 && MW.MOBACC && MW.MOBACC[D.id]; }).map(function (D) { return MW.MOBACC[D.id][1] || 0; }).sort(function (a, c) { return a - c; });
+    return (EVA[lv] = L.length ? L[L.length >> 1] : 0); }
   // 暫時把 G.me 換成電腦隊員，用玩家同一套原著公式算
   function withMe(b, fn) { var g = G(), o = g.me, ap = g._ammoPad; g.me = b.me; g._ammoPad = b.me.ammo || 0; try { return fn(); } finally { g.me = o; g._ammoPad = ap; } }
   BB.withMe = withMe;
   BB.hm = function (b) { return withMe(b, function () { return Math.max(1, G().hpMax()); }); };
   BB.spd = function (b) { return withMe(b, function () { return 1 + (G().buff('speed') || 0) / 100; }); };
   // 這次攻擊用的技能
-  BB.atk = function (b) { var j = b.j2 || b.job, L = ATK[j] || ATK[b.job]; return withMe(b, function () {
+  BB.atk = function (b, mob) { var j = b.j2 || b.job, L = ATK[j] || ATK[b.job]; return withMe(b, function () {
+    var best = null, bv = -1;   // 學了的攻擊技能裡，挑一次傷害（期望值）最高的
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = b.me.skills[k] || 0; if (!S || !l || (S.w && !S.w())) continue;
+      var Sx = Object.assign({ id: k }, S), r = G().atkRange(Sx), ev = (r[0] + r[1]) / 2 * (S.magic ? 1 : (S.dmg ? S.dmg(l) : 100) / 100) * (S.hitsT ? +S.hitsT(l) || S.hits || 1 : S.hits || 1) / (S.delay || 0.8);
+      var el = mob && S.magic && MW.SKELEM[S.o || S.sid], ea = el && MW.MOBELEM[MW.MOBS[mob.type].id], dg = ea ? +((new RegExp(el + '(\\d)').exec(ea) || [])[1] || 0) : 0; if (dg === 1) ev = 0; else if (dg === 2) ev *= 0.5; else if (dg === 3) ev *= 1.5;   // 看怪物的屬性（弱點、抗性、無效）
+      if (ev > bv) { bv = ev; best = [k, S, l]; } }
+    if (!best) return null; return (function (k, S, l) {
       var w = (WT[j] || [])[0], an = S.anim && S.anim.indexOf('raw:') === 0 ? S.anim : WACT[w] ? 'raw:' + WACT[w][Math.floor(Math.random() * WACT[w].length)] : null;
       var rng = S.rangeT ? S.rangeT(l) || S.range : S.range || 80; if (k === 't_lucky' && b.me.skills.t_keen) rng += MW.SKILLS.t_keen.rangeAdd(b.me.skills.t_keen) || 0;
-      return { k: k, S: Object.assign({ id: k }, S), l: l, anim: an, rng: rng, fx: S.fx || 'slash', mobs: S.mobs || 1, pierce: !!S.pierce }; }
-    return null; }); };
+      return { k: k, S: Object.assign({ id: k }, S), l: l, anim: an, rng: rng, fx: S.fx || 'slash', mobs: S.mobs || 1, pierce: !!S.pierce }; })(best[0], best[1], best[2]); }); };
   // 一次攻擊打中一隻怪的每一下傷害（0＝打空）
   BB.hits = function (b, m, A) { return withMe(b, function () { var g = G(), S = A.S, l = A.l, D = MW.MOBS[m.type], r = g.atkRange(S), pct = S.dmg ? S.dmg(l) : 100, crit = (A.rng > 150 && !S.magic) ? [g.critRate(), g.passive('critD') || 0] : null, n = S.hitsT ? +S.hitsT(l) || S.hits || 1 : S.hits || 1, out = [];
     for (var i = 0; i < n; i++) { var v = g.dmgLine(m, S, l, r, pct, crit).v; if (Math.random() > g.hitChance(D, !!S.magic)) v = 0; if (g.gm && g.gm.oneHit) v = m.hp + 1; out.push(v); } return out; }); };
-  BB.taken = function (b, power, magic, mob) { return withMe(b, function () { return G().dmgTaken(power, magic, mob); }); };
+  // 被打：原著公式；魔心防禦（MP 吸收一部分，電腦隊員不計 MP）、神之保護、傷害反擊（一部分還給怪物）照技能數值減少
+  BB.taken = function (b, power, magic, mob) { return withMe(b, function () { var g = G(), v = g.dmgTaken(power, magic, mob); if (v <= 0) return v;
+    var gd = g.buff('guard'), iv = g.buff('inv'), pg = magic ? 0 : g.buff('pg'), r = 0; if (pg && mob && !mob.dead) { r = Math.max(1, Math.floor(v * pg / 100)); v -= r; b.reflect = [mob, r]; }
+    if (iv) v = Math.floor(v * (100 - iv) / 100); if (gd) v -= Math.round(v * gd / 100); return Math.max(1, v); }); };
+  // 只對自己有效的增益（使用者要求：電腦隊員也要用）：快速武器、鐵壁、魔心防禦、魔法盔甲、集中術、衝刺、傷害反擊、神之保護、無形箭
+  //   隱身術、橡木偽裝（用了就不能攻擊）、飛翔（只影響下降）不用
+  var SELF = { sword: ['w_iron'], arcane: ['m_guard', 'm_armor'], ranger: ['r_focus'], brawler: ['p_dash'],
+    fighter: ['k1101004', 'k1101007'], page: ['k1201004', 'k1201007'], spearman: ['k1301004'], cleric: ['k2301003'], hunter: ['k3101002', 'k3101004'], xbowman: ['k3201002', 'k3201004'],
+    assassin: ['k4101003'], bandit: ['k4201002'], infighter: ['k5101006'], gunslinger: ['k5201003'] };
+  BB.selfBuffs = function (b) { return (SELF[b.job] || []).concat(b.j2 ? SELF[b.j2] || [] : []).filter(function (k) { var S = MW.SKILLS[k]; return S && (b.me.skills[k] || 0) > 0 && withMe(b, function () { return !S.w || S.w(); }); }); };
+  BB.boosted = function (b) { var g = G(); return (b.me.buffs || []).some(function (x) { var S = MW.SKILLS[x.id]; return x.until > g.t && S && S.boost; }); };
   BB.int = function (b) { return withMe(b, function () { var g = G(); return [g.total('int'), g.total('luk'), Math.min(1999, g.total('matk') + g.total('int'))]; }); };
   // 外觀：穿上的裝備蓋過基本服裝
   BB.look = function (b) { var eq = b.me.eq, L = MW.AV.withEquip(b.look, eq); if (!eq.bottom && eq.top && /^e105/.test(eq.top.id)) L.bottom = ''; return MW.AV.fix(L, b.g); };

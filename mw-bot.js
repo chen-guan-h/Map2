@@ -110,8 +110,9 @@
     if (hx != null && X && X.hitFx) setTimeout(function () { X.hitFx(sk, hx, hy, f); }, 200); }
   // 傷害照原著公式（電腦隊員的能力值、裝備、技能等級；mw-botbuild.js）
   function attack(b) {
-    var g = G(); if (b.atkT > g.t || b.rope) return; var A = MW.BOTB.atk(b); if (!A) return;
-    b.atkT = g.t + (A.S.delay || JOB[b.job].cd); b.act = A.anim || botAct(b.job); b.actT = 0.55; b.hitT = g.t; var sk = A.k, n0 = A.S.hits || 1;
+    var g = G(); if (b.atkT > g.t || b.rope) return; var rg = b.rng || 80, m0 = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < rg && dy < 70 + m.h * 0.4; }).sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
+    var A = MW.BOTB.atk(b, m0); if (!A) return;   // 照面前的怪挑技能（屬性弱點）
+    b.atkT = g.t + (A.S.delay || JOB[b.job].cd) * (MW.BOTB.boosted(b) ? 14 / 16 : 1);   /* 快速武器：攻速快 2 級 */ b.act = A.anim || botAct(b.job); b.actT = 0.55; b.hitT = g.t; var sk = A.k, n0 = A.S.hits || 1;
     var T = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < A.rng && dy < 70 + m.h * 0.4; })
       .sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); }).slice(0, A.mobs), m = T[0];
     var tx = m ? m.x : b.x + b.face * A.rng, hx = m ? Math.round(m.x) : null, hy = m ? Math.round(m.y - m.h * 0.5) : null;
@@ -127,7 +128,7 @@
     if (b.dead) return;   // 跟玩家一樣：倒下就躺著，換地圖（隊長走到下一張地圖）才會回來
     if (b.inv > 0 || g.map.safe) return;
     Object.keys(g.mobs).forEach(function (k) { var m = g.mobs[k]; if (m.dead || b.inv > 0) return; var my = m.y + (m.yo || 0);
-      if (Math.abs(m.x - b.x) < m.w * 0.4 + 12 && b.y > my - m.h * 0.85 && b.y - 60 < my) { var d = MW.BOTB.taken(b, MW.MOBS[m.type].atk, false, m); if (d > 0) hit(b, d, m.x); else { b.inv = 1.5; g.dmgText(b.x, b.y - 80, 0, 'hurt', 0); } } });
+      if (Math.abs(m.x - b.x) < m.w * 0.4 + 12 && b.y > my - m.h * 0.85 && b.y - 60 < my) { var d = MW.BOTB.taken(b, MW.MOBS[m.type].atk, false, m); if (b.reflect) { var rf = b.reflect; b.reflect = null; g.dmgText(rf[0].x, rf[0].y - rf[0].h - 6, rf[1], 'other', 0.1); if (g.auth) g.hitMobs([[rf[0].id, [rf[1]]]], b.id); else NET().send('mh', { m: g.mapId, L: [[rf[0].id, [rf[1]]]], b: b.id }); } if (d > 0) hit(b, d, m.x); else { b.inv = 1.5; g.dmgText(b.x, b.y - 80, 0, 'hurt', 0); } } });
     die(b);
     if (b.potT <= 0) { b.potT = 0.5; var pc = (g.me.pet && g.me.pet.hp) || { on: 1, th: 50, id: 'potR' }, PD = pc.id && MW.ITEMS[pc.id];   // 自動喝藥：照寵物自動喝藥的設定（每 0.5 秒檢查、低於設定的 % 就喝設定的藥水），瓶數不限
       if (pc.on && PD && b.hp / b.hm * 100 < pc.th) b.hp = Math.min(b.hm, b.hp + (PD.hp || 0) + Math.round(b.hm * (PD.hpR || 0) / 100)); }
@@ -307,7 +308,7 @@
   var SUP = { cleric: ['k2301002', 'k2301004'], spearman: ['k1301007', 'k1301006'], fighter: ['k1101006'], fp: ['k2101001'], il: ['k2201001'], assassin: ['k4101004'], bandit: ['k4201003'] };
   function castFx(b, k) { var g = G(); b.act = 'raw:alert2'; b.actT = 0.6; b.hitT = g.t; if (MW.J2 && MW.J2.load && b.j2) MW.J2.load(MW.J2.list[b.j2][3]); var X = MW.MSFX; if (!(X && X.add && X.add(k, 'buff', b.x, b.y, b.face))) g.fxAdd('buff', b.x, b.y, 1, 0);
     NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, sb: k, a: b.act, x: Math.round(b.x), y: Math.round(b.y), f: b.face }); }
-  function support(b) { var g = G(), L = SUP[b.j2]; if (!L || b.dead || b.rope || b.ctrl || (b.supT || 0) > g.t) return null;
+  function support(b) { var g = G(), L = SUP[b.j2] || []; if (b.dead || b.rope || b.ctrl || (b.supT || 0) > g.t) return null;
     var M = members().filter(function (x) { return !x.dead && nearXY(b, x, 260, 130); });
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || !l) continue;
       if (S.t === 'heal') { var hurt = M.filter(function (x) { return x.hm && x.hp / x.hm < (x.b ? 0.6 : 0.9); }); if (!hurt.length) continue;
@@ -318,6 +319,8 @@
       if (!need.length) continue;
       M.forEach(function (x) { if (x.k === 'me') { if (NET().handlers.j2b) NET().handlers.j2b({ id: k, l: l, n: b.n }); } else if (x.hu) { NET().send('j2b', { id: k, l: l, n: b.n }, x.k); bf[k + x.k] = g.t + S.dur(l) - lf; } else if (x.b) { MW.BOTB.addBuff(x.b, k, l); if (x.b !== b) { var X = MW.MSFX; if (X && X.add) X.add(k, 'aff', x.b.x, x.b.y, x.b.face); } } });
       castFx(b, k); b.supT = g.t + 1.2; return {}; }
+    var SL = MW.BOTB.selfBuffs(b);   // 只對自己有效的增益：沒有或快結束就放
+    for (var j = 0; j < SL.length; j++) { var k2 = SL[j], S2 = MW.SKILLS[k2], l2 = b.me.skills[k2]; if (MW.BOTB.hasBuff(b, k2, Math.min(10, S2.dur(l2) * 0.25))) continue; MW.BOTB.addBuff(b, k2, l2); castFx(b, k2); b.supT = g.t + 1.2; return {}; }
     return null; }
   // 有沒有人在打怪（使用者要求：玩家都沒在打怪時不主動招惹怪物，除非怪物攻擊玩家）：6 秒內真人隊員出手、被怪物打到，或有怪物盯上真人隊員
   function humans() { var g = G(), P = Q().party, L = [{ k: me(), x: g.pl.x, y: g.pl.y, f: g.pl.face, g: g.me.g, me: 1 }];
@@ -477,7 +480,7 @@
     if (L.length) t += '#L100##b全體指令#k#l\r\n'; if (isLdr()) t += '#L101##b加入電腦隊員#k#l';
     ask(face(null), t).then(function (v) { if (v >= 0 && v < L.length) return B.talk(L[v][0]); if (v === 100) return allMenu(); if (v === 101) return addMenu(); done(); }); };
   function addMenu() { var J = MW.BOTB.jobs(lvNow()), t = '要加入哪個職業的電腦隊員？（不算在隊伍 6 人上限裡，最多 6 個' + (lvNow() >= 30 ? '' : '；Lv.30 以上可以選二轉職業') + '）\r\n';
-    J.forEach(function (j, i) { t += '#L' + i + '##b' + MW.JOBS[j].n + '#k（' + (MW.BOTB.gender(j) === 'f' ? '女' : '男') + '）#l\r\n'; }); ask(NID, t).then(function (v) { done(); if (v >= 0 && J[v]) B.add(J[v]); }); }
+    J.forEach(function (j, i) { t += '#L' + i + '##b' + MW.JOBS[j].n + '#k#l\r\n'; }); ask(NID, t).then(function (v) { done(); if (v >= 0 && J[v]) B.add(J[v]); }); }
   function allMenu() { var t = '對所有電腦隊員下指令：\r\n'; ALL.forEach(function (x, i) { t += '#L' + i + '##b' + x[1] + '#k#l\r\n'; }); ask(NID, t).then(function (v) { done(); if (v >= 0 && ALL[v]) B.cmdAll(ALL[v][0]); }); }
   B.talk = function (id) { var o = G().others[id]; if (!o) return; var mid = G().mapId, nSpot = /^pq[234]$/.test(mid) ? Q().areaOf(+mid.slice(2)).length : 0, mine = B.myCtrl === id;
     var t = o.n + '（' + (MW.JOBS[o.j] || {}).n + ' Lv.' + o.l + '）　HP ' + o.hp + '/' + o.hm + '\r\n目前：' + (MODE[o.md] || '自主') + (o.ct ? '・' + (o.ct === me() ? '你在控制' : '有人在控制') : '') + (mid === 'pq1' ? '\r\n通行券 ' + (o.cp || 0) + ' 張' + (o.ps ? '・有通行證' : '') : '') + '\r\n';
