@@ -210,8 +210,22 @@
     (M.spawns || []).forEach(function (s) { if (once[s[1] + ',' + s[2]] && !/_once$/.test(s[0])) { var k = s[0] + '_once'; if (!MW.MOBS[k]) { MW.MOBS[k] = Object.assign({}, MW.MOBS[s[0]], { resp: 1e9 }); MW.DROPS[k] = MW.DROPS[s[0]]; } s[0] = k; } }); }
   // ---------- 電腦隊員（mw-bot.js 呼叫）：撿通行證交給隊長；第 8 關輪流站箱子組合 ----------
   K.botItem = function (id) { return id === PASS || id === KEY || id === PASS7; };
+  // 丟道具的箱子（第 7 關羅姆巴德、第 9 關阿里沙）：電腦隊員撿到箱子要的通行證就自己拿去丟到箱子上（玩家不用幫忙）
+  function dropBoxes(mid) { if (!RA) return []; return rlist(mid).map(function (r, i) { return i; }).filter(function (i) { var A = RA.r[ART[rlist(mid)[i][0]]], ev = A && A[0] && A[0].ev; return ev && ev.type === 100 && rstate(mid, i) < rlast(rlist(mid)[i][0]); }); }
+  function boxWant(mid, i) { var A = RA.r[ART[rlist(mid)[i][0]]]; return 'o' + A[0].ev.item; }
+  function onBox(mid, i) { var g = G(), p = rpos(mid, i); return Object.keys(g.drops).some(function (k) { var d = g.drops[k]; return d.item && d.item.id === boxWant(mid, i) && Math.abs(d.x - p.x) < 40 && Math.abs(d.y - p.y) < 50; }); }
+  K.botKeep = function (b, id) { var mid = G().mapId; return !!L && isLdr() && dropBoxes(mid).some(function (i) { return boxWant(mid, i) === id; }); };
+  function botCarry(b, dt, T) { var g = G(), mid = g.mapId, c = b.carry; if (!c || !c.length) return null;
+    var L2 = dropBoxes(mid).filter(function (i) { return boxWant(mid, i) === c[0] && !onBox(mid, i) && !T.bots().some(function (x) { return x !== b && x.carryI === i; }); });
+    if (!L2.length) { if (!dropBoxes(mid).some(function (i) { return boxWant(mid, i) === c[0]; })) { var it = g.mkItem(c.shift()); if (it) { g.addItem(it); g.sys(b.n + ' 把' + MW.ITEMS[it.id].n + '交給你', 'exp'); } } b.carryI = null; return null; }   // 箱子都觸發了：交給隊長
+    var i = b.carryI != null && L2.indexOf(b.carryI) >= 0 ? b.carryI : L2.sort(function (a, c2) { var p = rpos(mid, a), q = rpos(mid, c2); return (Math.abs(p.x - b.x) + Math.abs(p.y - b.y)) - (Math.abs(q.x - b.x) + Math.abs(q.y - b.y)); })[0]; b.carryI = i;
+    var p = rpos(mid, i), sg = g.segAt(p.x, p.y, 14), py = sg ? sg.y : p.y;
+    if (b.seg && Math.abs(b.x - p.x) < 14 && Math.abs(b.y - py) < 14) { var it2 = g.mkItem(c.shift(), true); if (it2) { it2.q = 1; var id = 'B' + Date.now().toString(36) + Math.floor(Math.random() * 1e5), dr = { id: id, x: Math.round(p.x), y: Math.round(py), fx: Math.round(p.x), fy: Math.round(py), owner: null, t0: g.t, item: it2, pop: 0, pd: 1 };
+      g.drops[id] = dr; NET().send('dr', { m: mid, add: [{ id: id, x: dr.x, y: dr.y, fx: dr.fx, fy: dr.fy, owner: null, item: it2, pd: 1 }] }); } b.carryI = null; return {}; }
+    return T.goTo(b, { x: p.x, y: py, tol: 6 }, dt) || {}; }
   // 打箱子：沒有通行證可撿時，走到還沒破的箱子旁邊打（電腦隊員都在隊長的畫面上，由隊長記錄箱子狀態）
   function botBox(b, dt, T) { var g = G(), mid = g.mapId; if (!L || !isLdr() || !rlist(mid).length) return null;
+    var cr = botCarry(b, dt, T); if (cr) return cr;
     var item = Object.keys(g.drops).some(function (k) { var d = g.drops[k]; return d.item && !d.pd && K.botItem(d.item.id) && T.reachable(b, d.x, d.y); });
     if (item) return null;   // 地上有卡片：大家先撿（撿完再打箱子／打怪）
     var open = rlist(mid).map(function (r, i) { return i; }).filter(function (i) { var id = rlist(mid)[i][0]; return id !== '2201002' && id !== '2201003' && rstate(mid, i) < rlast(id); });
@@ -225,12 +239,15 @@
     if (mine == null) { var taken = function (i) { return T.bots().filter(function (x) { return x !== b && x.rxI === i; }).length * 2500; };   // 分散去打不同的箱子
       var trap = function (i) { return rlist(mid)[i][0] === '2200002' ? -1e5 : 0; };   // 陷阱箱子先打：大家進陷阱房打完，再回來打一般箱子
       var C = open.filter(function (i) { var p = rpos(mid, i); return !(sk[i] > g.t) && T.reachable(b, p.x, p.y); }).sort(function (i, j) { var p = rpos(mid, i), q = rpos(mid, j); return (Math.abs(p.x - b.x) + Math.abs(p.y - b.y) * 3 + taken(i) + trap(i)) - (Math.abs(q.x - b.x) + Math.abs(q.y - b.y) * 3 + taken(j) + trap(j)); });
-      if (!C.length) return null; mine = b.rxI = C[0]; b.rxT0 = g.t; }
+      if (!C.length) return null; mine = b.rxI = C[0]; b.rxT0 = g.t; b.rxB = null; }
     var p = rpos(mid, mine), dx = p.x - b.x, dy = Math.abs(p.y - b.y);
-    if (dy < 40 && Math.abs(dx) < 70 && Math.abs(dx) > 15) { b.face = dx > 0 ? 1 : -1; b.rxT0 = g.t; return { atk: 1 }; }
-    if (g.t - (b.rxT0 || g.t) > 25) { sk[mine] = g.t + 20; b.rxI = null; return {}; }   // 25 秒還走不到：先換別的箱子
-    var side = b.x < p.x ? -1 : 1, s0 = g.segAt(p.x + side * 40, p.y, 8) ? side : -side;
-    return T.goTo(b, { x: p.x + s0 * 40, y: p.y, tol: 14 }, dt) || {}; }
+    if (b.seg && dy < 40 && Math.abs(dx) < 70 && Math.abs(dx) > 15) { b.face = dx > 0 ? 1 : -1; b.rxT0 = g.t; return { atk: 1 }; }
+    var dd = Math.abs(dx) + dy; if (b.rxB == null || b.rxBI !== mine || dd < b.rxB - 20) { b.rxB = dd; b.rxBI = mine; b.rxT0 = g.t; }   // 有越來越近（例如正在爬很長的繩子）就繼續
+    if (g.t - (b.rxT0 || g.t) > 25) { sk[mine] = g.t + 20; b.rxI = null; b.rxB = null; return {}; }   // 25 秒都沒有更靠近：先換別的箱子
+    // 站在箱子旁邊、同一個踏板上（窄踏板：靠近一點站；旁邊沒有踏板的話目標會落到下面的平台，走不到箱子）
+    var side = b.x < p.x ? -1 : 1, sx = null; [40, 30, 22, 18].some(function (o) { return [side, -side].some(function (d) { var q = g.segAt(p.x + d * o, p.y, 8); if (q && Math.abs(q.y - p.y) < 12) { sx = p.x + d * o; return true; } return false; }); });
+    if (sx == null) sx = p.x + side * 40;
+    return T.goTo(b, { x: sx, y: p.y, tol: 4 }, dt) || {}; }
   K._rp = function (mid) { return rlist(mid).map(function (r, i) { return rpos(mid, i); }); };   // 測試用：箱子座標
   // 電腦隊員出手時（mw-bot.js attack 呼叫）：面前的箱子被打一下
   K.botHit = function (b, rng) { var g = G(), mid = g.mapId; if (!L || !isLdr() || !rlist(mid).length) return; var best = -1, bd = 1e9;
