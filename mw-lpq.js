@@ -213,10 +213,10 @@
   // 丟道具的箱子（第 7 關羅姆巴德、第 9 關阿里沙）：電腦隊員撿到箱子要的通行證就自己拿去丟到箱子上（玩家不用幫忙）
   function dropBoxes(mid) { if (!RA) return []; return rlist(mid).map(function (r, i) { return i; }).filter(function (i) { var A = RA.r[ART[rlist(mid)[i][0]]], ev = A && A[0] && A[0].ev; return ev && ev.type === 100 && rstate(mid, i) < rlast(rlist(mid)[i][0]); }); }
   function boxWant(mid, i) { var A = RA.r[ART[rlist(mid)[i][0]]]; return 'o' + A[0].ev.item; }
-  function onBox(mid, i) { var g = G(), p = rpos(mid, i); return Object.keys(g.drops).some(function (k) { var d = g.drops[k]; return d.item && d.item.id === boxWant(mid, i) && Math.abs(d.x - p.x) < 40 && Math.abs(d.y - p.y) < 50; }); }
+  function passOnBox(mid, i) { var g = G(), p = rpos(mid, i); return Object.keys(g.drops).some(function (k) { var d = g.drops[k]; return d.item && d.item.id === boxWant(mid, i) && Math.abs(d.x - p.x) < 40 && Math.abs(d.y - p.y) < 50; }); }
   K.botKeep = function (b, id) { var mid = G().mapId; return !!L && isLdr() && dropBoxes(mid).some(function (i) { return boxWant(mid, i) === id; }); };
   function botCarry(b, dt, T) { var g = G(), mid = g.mapId, c = b.carry; if (!c || !c.length) return null;
-    var L2 = dropBoxes(mid).filter(function (i) { return boxWant(mid, i) === c[0] && !onBox(mid, i) && !T.bots().some(function (x) { return x !== b && x.carryI === i; }); });
+    var L2 = dropBoxes(mid).filter(function (i) { return boxWant(mid, i) === c[0] && !passOnBox(mid, i) && !T.bots().some(function (x) { return x !== b && x.carryI === i; }); });
     if (!L2.length) { if (!dropBoxes(mid).some(function (i) { return boxWant(mid, i) === c[0]; })) { var it = g.mkItem(c.shift()); if (it) { g.addItem(it); g.sys(b.n + ' 把' + MW.ITEMS[it.id].n + '交給你', 'exp'); } } b.carryI = null; return null; }   // 箱子都觸發了：交給隊長
     var i = b.carryI != null && L2.indexOf(b.carryI) >= 0 ? b.carryI : L2.sort(function (a, c2) { var p = rpos(mid, a), q = rpos(mid, c2); return (Math.abs(p.x - b.x) + Math.abs(p.y - b.y)) - (Math.abs(q.x - b.x) + Math.abs(q.y - b.y)); })[0]; b.carryI = i;
     var p = rpos(mid, i), sg = g.segAt(p.x, p.y, 14), py = sg ? sg.y : p.y;
