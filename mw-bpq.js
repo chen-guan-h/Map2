@@ -110,6 +110,11 @@
     MW_NPCSCR_ADD({ 9000021: gaga, 9000037: agentE, 9000038: agentK });
     MW_PSCR_ADD({ raid_stage: raidStage, raid_rest: raidRest, raidout: raidOut });
     var pq0 = N.handlers.pq; N.on('pq', function (d, from) { if (onMsg(d, from)) return; return pq0.apply(this, arguments); });
+    // 原著 Mob.wz info/revive：頭目倒下時變成別的怪物（第 4 關超級綠水靈 → 11 隻綠水靈）
+    var REV = { 9500340: [210100, 210100, 210100, 210100, 210100, 210100, 210100, 210100, 210100, 210100, 210100] };
+    var km0 = g.killMob; g.killMob = function (m) { var r = km0.apply(this, arguments); var D = m && MW.MOBS[m.type], L = D && REV[D.id];
+      if (L && g.auth && inEvent(g.mapId)) { var x = m.x, y = m.y; L.forEach(function (sid, i) { var o = null; try { o = g.spawnMob(MW.MOBSK && MW.MOBSK.key ? MW.MOBSK.key(sid) : 'm' + sid, x + (i - (L.length - 1) / 2) * 18, y - 5); } catch (e) { } if (o) o.calledBy = m.id; }); } return r; };
+    var sndL = 0; setInterval(function () { if (!sndL && inEvent(g.mapId)) { sndL = 1; var e = document.createElement('script'); e.src = 'mw-ms-sndbpq.js?v=1'; document.head.appendChild(e); } }, 2000);   // 頭目、召喚怪的原著聲音
     var ld = MW.MSMAP.load; MW.MSMAP.load = function (id) { return ld.apply(this, arguments).then(function (r) { if (inEvent(id) || String(id) === LOBBY) patch(String(id)); return r; }); };
   }, 100);
 })();
