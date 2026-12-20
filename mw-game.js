@@ -206,7 +206,7 @@
       else P.y = P.seg.y;
     }
     if (!P.seg) {
-      P.vy = Math.min(MAXFALL, P.vy + GRAV * dt); P.y += P.vy * dt;
+      var vy0 = P.vy; P.vy = Math.min(MAXFALL, P.vy + GRAV * dt); P.y += (vy0 + P.vy) * 0.5 * dt;   /* 等加速度的精確積分：跳躍最高點照原著約 77 像素（原本的算法每格少算，只跳得到約 72，玩具城第 3 關 76 像素的台階跳不上去） */
       if (P.vy > 0) { G.segs.forEach(function (s) { if (s === P.dropIgnore) return; if (P.x >= s.x0 && P.x <= s.x1 && py <= s.y + 0.5 && P.y >= s.y) { if (!P.seg || s.y < P.seg.y) { P.seg = s; } } }); if (P.seg) { P.y = P.seg.y; P.vy = 0; } }
       if (P.y > G.map.h + 200) { var g = G.groundBelow(P.x, 0) || G.segs[0]; P.x = Math.max(g.x0 + 10, Math.min(g.x1 - 10, P.x)); P.y = g.y; P.seg = g; P.vy = 0; }
     }
@@ -349,8 +349,8 @@
     var M = G.map, SP = M.spawns || [];
     if (!SP.length) G.respMap = null; else if (G.respMap !== G.mapId) { G.respMap = G.mapId; G.spNext = []; G.spAlive = []; G.respT = G.t + 10; SP.forEach(function (s, i) { G.spawnMob(s[0], s[1], s[2], i); G.spAlive[i] = 1; }); }
     if (SP.length) { var al = {}; Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; if (!m.dead && typeof m.sp === 'number') al[m.sp] = 1; });
-      SP.forEach(function (s, i) { if (G.spAlive[i] && !al[i]) G.spNext[i] = G.t + (/_t\d+$/.test(s[0]) ? (MW.MOBS[s[0]].resp || 0) : 0); G.spAlive[i] = al[i] ? 1 : 0; });
-      if (G.t >= G.respT) { G.respT = G.t + 10; var np = 1 + Object.keys(G.others).filter(function (k) { return G.others[k].m === G.mapId; }).length, want = Math.ceil((0.7 + 0.05 * Math.min(6, np)) * SP.length) - Object.keys(al).length;
+      SP.forEach(function (s, i) { var rs = (MW.MOBS[s[0]] || {}).resp || 0; if (G.spAlive[i] && !al[i]) G.spNext[i] = G.t + (rs >= 99999 ? 1e12 : /_t\d+$/.test(s[0]) ? rs : 0); G.spAlive[i] = al[i] ? 1 : 0; });   /* 只出現一次的怪物（組隊任務）不重生 */
+      if (G.t >= G.respT && !M.noResp) { G.respT = G.t + 10;   /* 原著：組隊任務的關卡地圖（事件地圖）不自動補怪，只有第一次同行第 1 關、獎勵關會補 */ var np = 1 + Object.keys(G.others).filter(function (k) { return G.others[k].m === G.mapId; }).length, want = Math.ceil((0.7 + 0.05 * Math.min(6, np)) * SP.length) - Object.keys(al).length;
         var ord = SP.map(function (s, i) { return i; }).sort(function () { return Math.random() - 0.5; });
         for (var oi = 0; oi < ord.length && want > 0; oi++) { var i = ord[oi], s = SP[i]; if (al[i] || (G.spNext[i] || 0) > G.t) continue; G.spawnMob(s[0], s[1], s[2], i); G.spAlive[i] = 1; want--; } } }
     if (M.boss && G.t >= G.bossT) { G.bossT = G.t + M.boss[3]; if (!Object.keys(G.mobs).some(function (k) { return G.mobs[k].type === M.boss[0] && !G.mobs[k].dead; })) { G.spawnMob(M.boss[0], M.boss[1], M.boss[2], 'boss'); G.announce('⚠ ' + MW.MOBS[M.boss[0]].n + ' 出現了！'); NET.send('ch', { n: '系統', t: '⚠ ' + MW.MOBS[M.boss[0]].n + ' 出現在「' + M.n + '」！', sys: 1 }); } }

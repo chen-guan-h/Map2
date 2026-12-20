@@ -62,7 +62,7 @@
   function start() { var p = party(), me = G().me, n = 0, ok = true;
     p.mem.forEach(function (m) { if (/^bot:/.test(m[0])) { var b = G().others[m[0]]; if (b && b.m === G().mapId) n++; return; } var o = m[0] === meId() ? { l: me.lv, m: G().mapId } : G().others[m[0]]; if (!o || o.m !== G().mapId) { ok = false; return; } if ((o.l || 1) < LV0 || (o.l || 1) > LV1) { ok = false; return; } n++; });
     if (!gmOn() && (!ok || n < MIN || n > MAX)) return false;
-    L = { t0: Date.now(), clr: {}, st: {}, R: {}, combo: pick5(), tries: 0, done: 0 }; send({ k: 'lgo', t0: L.t0 }); enter(); return true; }
+    L = { t0: Date.now(), clr: {}, st: {}, R: {}, combo: pick5(), tries: 0, done: 0 }; VR = {}; send({ k: 'lgo', t0: L.t0 }); enter(); return true; }
   function pick5() { var a = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(function () { return Math.random() - 0.5; }).slice(0, 5); return [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return a.indexOf(i) >= 0 ? 1 : 0; }); }
   function clean() { [PASS, KEY, PASS7].forEach(function (k) { take(k, 9999); }); }   // 原著：組隊任務專用道具（setEventExclusives）離開就消失
   function enter() { clean(); if (Q().kpqAssets) Q().kpqAssets(); G().enterMap(ENTRY, 'st00'); }
@@ -203,7 +203,7 @@
   function portal(mid) { return function () { var X = NEXT[mid]; if (!L || !cleared(X[0])) { G().sys('有某種封印擋住了這扇門。'); return; }
     if (X[2] && !cleared(X[2])) { if (isLdr()) clearStage(X[2]); else { L.clr[X[2]] = 1; send({ k: 'lclr6' }); } } G().enterMap(X[1], 'st00'); }; }
   // ---------- 地圖：通往下一關的門改成原著腳本；只出現一次的怪物（mobTime −1）不重生；打不倒的怪物 ----------
-  function patch(mid) { var M = MW.MAPS[mid], D = MW.MSMAP.data[mid]; if (!M || !D || M._lpq) return; M._lpq = 1;
+  function patch(mid) { var M = MW.MAPS[mid], D = MW.MSMAP.data[mid]; if (!M || !D || M._lpq) return; M._lpq = 1; M.noResp = 1;   /* 原著 LudiPQ.js：關卡地圖都不重生（respawnStages 是空的） */
     if (mid === '922010700') mobArt('m9300010'); if (mid === '922010900') mobArt('m9300012');
     (M.portals || []).forEach(function (p) { if (p.id === 'next00' && NEXT[mid]) { p.to = '__sc:lpq' + mid; p.sc = 'lpq' + mid; } });
     var once = {}; (D.life.mobs || []).forEach(function (x) { if (x[3] === -1) once[x[1] + ',' + x[2]] = 1; });
@@ -217,19 +217,38 @@
   function mobKey(id) { return Object.keys(MW.MOBS).filter(function (k) { return MW.MOBS[k].id === id; })[0]; }
   function botDps(b, id) { b.dps4 = b.dps4 || {}; if (b.dps4[id] != null) return b.dps4[id]; var t = mobKey(id); if (!t) return 0; var m = { type: t, hp: 1e9, x: 0, y: 0, h: 50 }, A = MW.BOTB.atk(b, m); if (!A) return (b.dps4[id] = 0);
     var s = 0; for (var i = 0; i < 40; i++) MW.BOTB.hits(b, m, A).forEach(function (v) { s += v; }); return (b.dps4[id] = s / 40 / (A.S.delay || 0.8) * 0.7); }   // 0.7：走位、對準的時間
-  function assign4(T) { var B2 = T.bots().filter(function (b) { return !b.dead && !b.away && b.mode === 'auto'; }), load = {}; Object.keys(ROOMS).forEach(function (r) { load[r] = 0; });
-    B2.map(function (b) { var a = botDps(b, 9300008), d = botDps(b, 9300014); return [b, a, d]; }).sort(function (x, y) { return Math.max(y[1], y[2]) - Math.max(x[1], x[2]); }).forEach(function (q) {
-      var best = null, bv = -1; Object.keys(ROOMS).forEach(function (r) { var v = (ROOMS[r][0] === 9300008 ? q[1] : q[2]) * ROOMS[r][1] / (1 + load[r]); if (v > bv) { bv = v; best = r; } }); q[0].rm = best; load[best]++; }); }
+  // 原著：怪物不會重生 → 每間房的怪物打完就沒了（401～405 共 6 隻＝要交的 6 張）；VR 記每間還剩幾隻
+  function vr4(r) { var R = ROOMS[r], D = MW.MOBS[mobKey(R[0])]; return VR[r] || (VR[r] = { hp: D.hp, left: R[1] }); }
+  // 第 5 關：501～505 每間 4 個通行證箱子（506 是積木章魚的陷阱房，不去）
+  var ROOMS5 = ['922010501', '922010502', '922010503', '922010504', '922010505'];
+  function left5(r) { var R = (L.R[r] = L.R[r] || []), n = 0; rlist(r).forEach(function (x, i) { if (x[0] === '2202003' && (R[i] || 0) < rlast(x[0])) n++; }); return n; }
+  function assign(T, st) { var B2 = T.bots().filter(function (b) { return !b.dead && !b.away && b.mode === 'auto'; }), load = {};
+    var rooms = st === 4 ? Object.keys(ROOMS).filter(function (r) { return vr4(r).left > 0; }) : ROOMS5.filter(function (r) { return left5(r) > 0; }); rooms.forEach(function (r) { load[r] = 0; });
+    B2.forEach(function (b) { if (b.rm && rooms.indexOf(b.rm) >= 0) load[b.rm]++; });
+    B2.filter(function (b) { return !b.rm || rooms.indexOf(b.rm) < 0; }).map(function (b) { return [b, st === 4 ? botDps(b, 9300008) : 1, st === 4 ? botDps(b, 9300014) : 1]; }).sort(function (x, y) { return Math.max(y[1], y[2]) - Math.max(x[1], x[2]); }).forEach(function (q) {
+      var best = null, bv = -1; rooms.forEach(function (r) { var v = st === 4 ? (ROOMS[r][0] === 9300008 ? q[1] : q[2]) * vr4(r).left / (1 + load[r]) : left5(r) / (1 + load[r]); if (v > bv) { bv = v; best = r; } });
+      q[0].rm = best; if (best) { load[best]++; G().sys(q[0].n + ' 去了' + ((MW.MAPS[best] || {}).n || '房間') + (st === 4 ? '（' + MW.MOBS[mobKey(ROOMS[best][0])].n + '）' : '（打通行證箱子）'), 'exp'); } }); }
+  function give1(b, what) { var g = G(), it = g.mkItem(PASS); if (it) { it.q = 1; g.addItem(it); g.sys(b.n + ' ' + what + '，把通行證交給你', 'exp'); } }
+  // 隊長所在的房間：怪物數量跟 VR 對齊（別人在別的房間打倒的怪，進來時就不在了）；隊長在房間裡打倒的也記到 VR
+  function sync4(mid) { var g = G(); if (!ROOMS[mid] || !MW.MSMAP.data[mid] || !MW.MSMAP.data[mid]._ok) return; var v = vr4(mid), A = Object.keys(g.mobs).map(function (k) { return g.mobs[k]; }).filter(function (m) { return !m.dead && MW.MOBS[m.type].id === ROOMS[mid][0]; });
+    if (!v.seen && A.length) { v.seen = 1; while (A.length > v.left) { var m = A.pop(); delete g.mobs[m.id]; } return; }
+    if (v.seen && A.length < v.left) v.left = A.length; }
   K.room = function (b, dt, T) { var g = G(), mid = g.mapId, st = stageOf(mid);
-    if (!L || !isLdr() || st !== 4 || cleared(4)) { if (b.rm) { b.rm = null; b.dps4 = null; } return false; }
-    if (!b.rm && !b.dead && !b.away) { assign4(T); if (b.rm) g.sys(b.n + ' 去了' + ((MW.MAPS[b.rm] || {}).n || '黑暗房間') + '（' + MW.MOBS[mobKey(ROOMS[b.rm][0])].n + '）', 'exp'); }
-    if (!b.rm || b.rm === mid || b.dead) return false;   // 隊長在同一間：實際出現在這裡
-    var R = ROOMS[b.rm], D = MW.MOBS[mobKey(R[0])], v = VR[b.rm] || (VR[b.rm] = { hp: D.hp, n: R[1] });
-    v.hp -= botDps(b, R[0]) * dt; if (v.hp <= 0) { v.hp += D.hp; var it = g.mkItem(PASS); if (it) { it.q = 1; g.addItem(it); g.sys(b.n + ' 在房間裡打倒了' + D.n + '，把通行證交給你', 'exp'); } }
-    b.vh = (b.vh || 0) + dt; if (b.vh > 3) { b.vh = 0; var hit = MW.BOTB.taken(b, D.atk, false, { type: mobKey(R[0]), x: 0, y: 0, h: 50 }); if (hit > 0 && Math.random() < 0.5) b.hp -= hit;   // 約一半時間被碰到
+    if (!L || !isLdr() || (st !== 4 && st !== 5) || cleared(st) || b.dead || b.away || b.mode !== 'auto') { if (b.rm) { b.rm = null; b.dps4 = null; } return false; }
+    if (st === 4) sync4(mid); else if (b.rm && ROOMS5.indexOf(b.rm) < 0) b.rm = null; if (st === 4 && b.rm && !ROOMS[b.rm]) b.rm = null;
+    if (!b.rm || (st === 4 ? vr4(b.rm).left <= 0 : left5(b.rm) <= 0)) { b.rm = null; assign(T, st); }
+    if (!b.rm || b.rm === mid) return false;   // 隊長在同一間（或沒有房間可去）：實際出現在這裡
+    var o = g.others[b.id]; if (o) { o.m = b.rm; o.seen = g.t; o.hp = b.hp; }
+    if (st === 5) { if ((MW.QD && MW.QD.count ? MW.QD.count(4001022) : 0) >= NEED[5]) return true;   // 已經夠交了：不用再打
+      b.vt = (b.vt || 0) + dt * (b.spd || 1); if (b.vt >= 30) { b.vt = 0; var r5 = b.rm, R = (L.R[r5] = L.R[r5] || []); rlist(r5).some(function (x, i) { if (x[0] === '2202003' && (R[i] || 0) < rlast(x[0])) { R[i] = rlast(x[0]); send({ k: 'lrs', m: r5, i: i, s: R[i], by: meId(), a: 0 }); return true; } return false; });
+        give1(b, '在' + ((MW.MAPS[r5] || {}).n || '房間') + '打破了箱子'); } return true; }   // 原著的房間是很高的塔：爬上去、打 4 下、撿卡片，一個箱子約 30 秒
+    var R4 = ROOMS[b.rm], D = MW.MOBS[mobKey(R4[0])], v = vr4(b.rm);
+    if (v.left > 0) { v.hp -= botDps(b, R4[0]) * dt; if (v.hp <= 0) { v.left--; v.hp = D.hp; give1(b, '在房間裡打倒了' + D.n); } }
+    b.vh = (b.vh || 0) + dt; if (b.vh > 3) { b.vh = 0; var hit = MW.BOTB.taken(b, D.atk, false, { type: mobKey(R4[0]), x: 0, y: 0, h: 50 }); if (v.left > 0 && hit > 0 && Math.random() < 0.5) b.hp -= hit;   // 約一半時間被碰到
       if (b.hp < b.hm * 0.4 && (b.potT || 0) < g.t) { b.hp = Math.min(b.hm, b.hp + Math.round(b.hm * 0.5)); b.potT = g.t + 5; }
       if (b.hp <= 0) { b.hp = 0; b.dead = 1; b.deadT = g.t; b.deadRet = EXIT; b.away = EXIT; b.rm = null; g.sys(b.n + ' 在房間裡倒下了', 'exp'); } }
-    var o = g.others[b.id]; if (o) { o.m = b.rm; o.seen = g.t; o.hp = b.hp; } return true; };
+    return true; };
+  K.need = function (s) { return NEED[s]; }; K.open = function (mid) { if (!L) return 0; var R = L.R[mid] || []; return rlist(mid).filter(function (x, i) { return x[0] !== '2201002' && x[0] !== '2201003' && x[0] !== '2200002' && (R[i] || 0) < rlast(x[0]); }).length; }; K.left5 = function (r) { return L ? left5(r) : 0; }; K.vr4 = function () { return VR; };
   K.botItem = function (id) { return id === PASS || id === KEY || id === PASS7; };
   // 丟道具的箱子（第 7 關羅姆巴德、第 9 關阿里沙）：電腦隊員撿到箱子要的通行證就自己拿去丟到箱子上（玩家不用幫忙）
   function dropBoxes(mid) { if (!RA) return []; return rlist(mid).map(function (r, i) { return i; }).filter(function (i) { var A = RA.r[ART[rlist(mid)[i][0]]], ev = A && A[0] && A[0].ev; return ev && ev.type === 100 && rstate(mid, i) < rlast(rlist(mid)[i][0]); }); }
@@ -247,11 +266,13 @@
   // 打箱子：沒有通行證可撿時，走到還沒破的箱子旁邊打（電腦隊員都在隊長的畫面上，由隊長記錄箱子狀態）
   function botBox(b, dt, T) { var g = G(), mid = g.mapId; if (!L || !isLdr() || !rlist(mid).length) return null;
     var cr = botCarry(b, dt, T); if (cr) return cr;
-    var item = Object.keys(g.drops).some(function (k) { var d = g.drops[k]; return d.item && !d.pd && K.botItem(d.item.id) && T.reachable(b, d.x, d.y); });
-    if (item) return null;   // 地上有卡片：大家先撿（撿完再打箱子／打怪）
+    // 地上有卡片：只有離那張卡片最近的電腦隊員去撿，其他人繼續打箱子（使用者要求：最大效率，不要全部擠在一起）
+    var AB = T.bots().filter(function (x) { return x.mode === 'auto' && !x.dead && x.m === mid && !(x.rm && x.rm !== mid); }), dist = function (x, d) { return Math.abs(x.x - d.x) + Math.abs(x.y - d.y) * 3; };
+    var item = Object.keys(g.drops).some(function (k) { var d = g.drops[k]; if (!d.item || d.pd || !K.botItem(d.item.id) || !T.reachable(b, d.x, d.y)) return false; if (g.t - d.t0 > 8) return true; var near = AB.filter(function (x) { return T.reachable(x, d.x, d.y); }).sort(function (x, y) { return dist(x, d) - dist(y, d); })[0]; return near === b; });
+    if (item) return null;
     var open = rlist(mid).map(function (r, i) { return i; }).filter(function (i) { var id = rlist(mid)[i][0]; return id !== '2201002' && id !== '2201003' && rstate(mid, i) < rlast(id); });
     // 陷阱房的箱子打完、卡片撿完：3 秒後全隊回到第 2 階段（出口在很高的地方，電腦隊員帶大家出來打一般箱子）
-    if (mid === '922010201' && !open.length) { if (!L.trapOutT) L.trapOutT = g.t; else if (g.t - L.trapOutT > 3) { L.trapOutT = 0; g.sys('陷阱房的箱子都打完了，大家回到第 2 階段。'); send({ k: 'lwarp', from: mid, to: '922010200' }); g.enterMap('922010200', 'st00'); } return {}; }
+    if (mid === '922010201' && !open.length && !Object.keys(g.drops).some(function (k) { var d = g.drops[k]; return d.item && K.botItem(d.item.id); })) {   /* 卡片也要撿完才出去 */ if (!L.trapOutT) L.trapOutT = g.t; else if (g.t - L.trapOutT > 3) { L.trapOutT = 0; g.sys('陷阱房的箱子都打完了，大家回到第 2 階段。'); send({ k: 'lwarp', from: mid, to: '922010200' }); g.enterMap('922010200', 'st00'); } return {}; }
     if (!open.length) return null;
     // 分工：有怪的地圖，單數號的電腦隊員負責打怪（打不到怪才來打箱子），雙數號的負責箱子
     var autos = T.bots().filter(function (x) { return x.mode === 'auto' && !x.dead; }), kk = autos.indexOf(b);

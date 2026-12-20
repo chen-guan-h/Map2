@@ -163,6 +163,7 @@
   var NM = ['第一關', '第二關', '第三關', '第四關', '最後一關', '獎勵'];
   function blank(n, ms, i) { return { n: n, st: '隱藏地圖', ms: ms, pq: i, w: 2000, h: 1000, spawnAt: [100, 100], ground: [], plat: [], ropes: [], portals: [], npcs: [], deco: [], spawns: [] }; }
   for (var i0 = 1; i0 <= 6; i0++) MW.MAPS['pq' + i0] = blank('第一次同行<' + NM[i0 - 1] + '>', String(103000799 + i0), i0);
+  [2, 3, 4, 5].forEach(function (i) { MW.MAPS['pq' + i].noResp = 1; });   // 原著 KerningPQ.js：只有第 1 關和獎勵關每 15 秒補怪，第 2～5 關不補
   MW.MAPS[EXIT] = blank('第一次同行<出口>', EXIT, 0); delete MW.MAPS[EXIT].pq;
   // 原著組隊任務怪物（HeavenMS Mob.wz 數值；圖是 MapleStory.io 下載的原著圖）；掉寶照原著：鱷魚 20% 通行券（×遊戲掉寶倍率 20＝100%）、第 5 關頭目各掉 1 張通行證
   MW.MOBS.pqLig = { n: '鱷魚', id: 9300001, lv: 32, hp: 1000, exp: 120, atk: 110, def: 90, speed: 60, ai: 'walk', art: 'ms_ligator', resp: 15 };   // 原著每 15 秒重生

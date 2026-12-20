@@ -154,7 +154,7 @@
       o.btns.push(Btn(A.stat.detail, 121, 324, function () { o.detail = !o.detail; }));
       o.extra = function () { return o.detail ? { x: 170, y: 144, w: 177, h: 203 } : null; };
       o.under = function (c) { if (!o.detail) return; drawAt(c, A.stat.bg2, 170, 144);
-        var me = G.me, r = G.atkRange(G.job().magic ? { magic: 1 } : null), V = [Math.round(r[0]) + ' ~ ' + Math.round(r[1]), G.total('def') + (G.buff ? G.buff('pdd') : 0), G.total('matk'), G.total('mdef'), Math.round(G.acc()), G.total('eva'), 0, Math.round(G.speedK() * 100) + '%', Math.round(G.jumpK() * 100) + '%'];
+        var me = G.me, r = G.atkRange(G.job().magic ? { magic: 1 } : null), V = G.statWin ? G.statWin() : [Math.round(r[0]) + ' ~ ' + Math.round(r[1]), G.total('def') + (G.buff ? G.buff('pdd') : 0), G.total('matk'), G.total('mdef'), Math.round(G.acc()), G.total('eva'), 0, Math.round(G.speedK() * 100) + '%', Math.round(G.jumpK() * 100) + '%'];
         V.forEach(function (v, i) { text(c, v, 170 + 77, 144 + 8 + 18 * i); }); };
       o.body = function (c) { var me = G.me, need = MW.expNeed(me.lv) || 1, jc = jobCode(), br = Math.floor(jc / 100);
         text(c, me.name, 61, 33); var jm = A.stat.jobMain[String(br)], js = (A.stat.jobSub[String(br)] || {})[String(jc)];

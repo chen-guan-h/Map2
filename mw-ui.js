@@ -77,7 +77,7 @@
 .chatin{position:absolute;left:6px;bottom:44px;display:none;gap:4px;pointer-events:auto;width:min(80vw,420px)}.chatin input{flex:1;padding:6px;border-radius:5px;border:1px solid #8ea4c8;background:#fff;color:#111;font-size:14px}\
 .banner{position:absolute;top:18%;left:50%;transform:translateX(-50%);font-size:18px;font-weight:700;color:#fff6c0;text-shadow:0 0 4px #000,0 0 8px #000;opacity:0;transition:opacity .4s;white-space:nowrap}\
 .ctl{position:absolute;pointer-events:auto;touch-action:none;transform:translate(-50%,50%)}\
-.dpad{border-radius:50%}.dpad b{position:absolute;width:34%;height:34%;background:#2b3a55cc;border:2px solid #fff8;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;border-radius:8px}.dpad b.on{background:#ffd84acc;color:#3a2400}.dpad .u{left:33%;top:0}.dpad .d{left:33%;bottom:0}.dpad .l{left:0;top:33%}.dpad .r{right:0;top:33%}.dpad .c{left:33%;top:33%;background:#2b3a5588;border-radius:4px}\
+.dpad{border-radius:50%}.dpad::before{content:"";position:absolute;left:-45%;right:-45%;top:-50%;bottom:-8%;border-radius:45%}.dpad b{position:absolute;width:34%;height:34%;background:#2b3a55cc;border:2px solid #fff8;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;border-radius:8px}.dpad b.on{background:#ffd84acc;color:#3a2400}.dpad .u{left:33%;top:0}.dpad .d{left:33%;bottom:0}.dpad .l{left:0;top:33%}.dpad .r{right:0;top:33%}.dpad .c{left:33%;top:33%;background:#2b3a5588;border-radius:4px}\
 .tb{border-radius:50%;border:2px solid #fff8;background:#2b3a55cc;color:#fff;font-size:13px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.1;overflow:hidden}.tb.on{background:#ffd84acc;color:#3a2400}.tb img{width:58%}.tb small{font-size:10px;opacity:.8}.tb.empty{border-style:dashed;opacity:.6}\
 .editing .ctl{outline:2px dashed #ffd84a}.editing .ctl.pick{outline:3px solid #ff5050}\
 .editbar{position:absolute;left:50%;top:8px;transform:translateX(-50%);pointer-events:auto;background:#28324aee;border:2px solid #b8c8e6;border-radius:10px;padding:6px 10px;font-size:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:96vw;z-index:5}.editbar input[type=range]{width:90px}\
@@ -119,8 +119,9 @@
     function npcTap(e) { if (!G.map || !MW.R || !MW.R.cv || document.getElementById('login')) return;
       var why = e.target !== MW.R.cv ? '點到的不是遊戲畫面而是 ' + elName(e.target) : MW.V83WIN && MW.V83WIN.hit && MW.V83WIN.hit(e) ? '點到視窗' : MW.V83BAR && MW.V83BAR.hitUI && MW.V83BAR.hitUI(e) ? '點到下方介面' : '';
       if (why) { if (e.type === 'pointerdown' && e.target !== MW.R.cv) diag(e, why); return; }
+      if (e.pointerType === 'mouse' && e.type !== 'dblclick') return;   // 原著：滑鼠要點兩下 NPC 才對話（手機一點就對話）
       if (Date.now() - tapT < 400) return; var r = canvasTap(e); if (r) tapT = Date.now(); diag(e, r ? '→ 跟 ' + MW.NPCS[r].n + ' 對話' : '沒點到 NPC'); }
-    window.addEventListener('pointerdown', npcTap, true); window.addEventListener('click', npcTap, true);
+    window.addEventListener('pointerdown', npcTap, true); window.addEventListener('click', npcTap, true); window.addEventListener('dblclick', function (e) { npcTap({ type: 'dblclick', pointerType: 'mouse', target: e.target, clientX: e.clientX, clientY: e.clientY }); }, true);
     $('mapinfo').addEventListener('click', function () { UI.open('who'); });
     UI.onMap();
   };
@@ -137,7 +138,6 @@
         if (e.code === 'Enter') { openChat(); e.preventDefault(); return; }
         if (e.code === 'Escape') { UI.close(); return; }
         var w = { KeyI: 'inv', KeyE: 'eq', KeyU: 'stat', KeyK: 'skill', KeyO: 'slots', KeyP: 'pet' }[e.code]; if (w) { UI.st.win === w ? UI.close() : UI.open(w); return; }
-        if (e.code === 'KeyN' || e.code === 'ArrowUp') { var n = nearNpc(); if (n && (e.code === 'KeyN' || !nearPortalOrRope())) UI.talk(n[0]); }
       }
       G.keys[e.code] = 1;
     });
@@ -168,7 +168,9 @@
     T.innerHTML = h; placeCtl(); UI.slotDirty = 1;
     var pad = $('c_dpad'), pid = null, arms = { u: pad.querySelector('.u'), d: pad.querySelector('.d'), l: pad.querySelector('.l'), r: pad.querySelector('.r') };
     function setPad(e) { var r = pad.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - 0.5, dy = (e.clientY - r.top) / r.height - 0.5, t = G.touch;
-      t.l = dx < -0.17; t.r = dx > 0.17; t.u = dy < -0.17; t.d = dy > 0.17;
+      // 手機觸控（參考市售手機遊戲）：判定範圍比圖示大（上、左、右各往外多約一半；圖示不變），手指滑出範圍也繼續算；
+      //   左右以水平距離為主，往上要明顯往上才算（避免按左右時手指偏上就誤觸「上」）；下面不加大，避免誤趴下、誤下跳
+      t.l = dx < -0.17; t.r = dx > 0.17; t.u = dy < -0.2 && -dy > Math.abs(dx) * 0.45; t.d = dy > 0.17 && dy > Math.abs(dx) * 0.45;
       Object.keys(arms).forEach(function (k) { arms[k].classList.toggle('on', !!t[k]); });
       if (t.u && !t._u) { var n = nearNpc(); if (n && !nearPortalOrRope()) UI.talk(n[0]); } t._u = t.u; }
     function endPad() { pid = null; var t = G.touch; t.l = t.r = t.u = t.d = t._u = false; Object.keys(arms).forEach(function (k) { arms[k].classList.remove('on'); }); }
@@ -267,7 +269,7 @@
     var open = $('chatin').style.display === 'flex';
     $('chatlog').innerHTML = (UI.chatShown || []).filter(function (c) { return open || G.t - c.ts < 25; }).map(function (c) { return '<div class="' + c.cls + '">' + esc(c.t) + '</div>'; }).join('');
     var ni = $('netinfo'); if (G.gm.show) { ni.style.display = 'block'; ni.textContent = '模式 ' + NET.mode + ' · 房間 ' + NET.roomNo + ' · 我 ' + String(NET.me).slice(0, 6) + '\n同房 ' + Object.keys(NET.peers).length + ' 人 · 同圖 ' + Object.keys(G.others).filter(function (k) { return G.others[k].m === G.mapId; }).length + ' 人 · 判定者 ' + (G.auth ? '是我' : '別人') + '\n怪物 ' + Object.keys(G.mobs).length + ' · 掉落 ' + Object.keys(G.drops).length + ' · FPS ' + fps + '\n倍率 經驗×' + G.rates.exp + ' 掉寶×' + G.rates.drop + ' 葉幣×' + G.rates.meso; } else ni.style.display = 'none';
-    var n = nearNpc(), nr = $('near'); var want = n && !UI.st.win ? n[0] : ''; if (nr.getAttribute('data-n') !== want) { nr.setAttribute('data-n', want); nr.innerHTML = want ? '<button class="btn" data-a="talk" data-n="' + want + '">與 ' + esc(MW.NPCS[want].n) + ' 對話' + (touchUI ? '' : '（↑）') + '</button>' : ''; }
+    var n = nearNpc(), nr = $('near'); var want = '';   /* 原著沒有「與 NPC 對話」按鈕 */ if (nr.getAttribute('data-n') !== want) { nr.setAttribute('data-n', want); nr.innerHTML = want ? '<button class="btn" data-a="talk" data-n="' + want + '">與 ' + esc(MW.NPCS[want].n) + ' 對話' + (touchUI ? '' : '（↑）') + '</button>' : ''; }
     if (touchUI) refreshSlots();
     if (G.savedAt && G.savedAt !== UI._sa && Date.now() - (UI._saShow || 0) > 12000) { UI._sa = G.savedAt; UI._saShow = Date.now(); var sv = $('saved'); sv.style.opacity = 1; setTimeout(function () { sv.style.opacity = 0; }, 1500); }
   };

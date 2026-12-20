@@ -88,7 +88,7 @@
     if (b.dropT > 0) { b.dropT -= dt; if (b.dropT <= 0) b.dropIg = null; }
     if (b.seg) { if (b.x < b.seg.x0 || b.x > b.seg.x1) { var nx = g.segAt(b.x, b.seg.y, 2); if (nx) b.seg = nx; else if (!g.groundBelow(b.x, b.seg.y - 60)) { b.x = px; b.vx = 0; } else { b.seg = null; b.vy = 0; } } else b.y = b.seg.y; }   // 下面什麼都沒有（地圖邊緣）就當成牆，不走出去
     if (!b.seg) {
-      b.vy = Math.min(MAXFALL, b.vy + GRAV * dt); b.y += b.vy * dt;
+      var vy0 = b.vy; b.vy = Math.min(MAXFALL, b.vy + GRAV * dt); b.y += (vy0 + b.vy) * 0.5 * dt;   /* 等加速度的精確積分：跳躍最高點照原著約 77 像素（原本的算法每格少算，只跳得到約 72，玩具城第 3 關 76 像素的台階跳不上去） */
       if (b.vy > 0) { g.segs.forEach(function (s) { if (s === b.dropIg) return; if (b.x >= s.x0 && b.x <= s.x1 && py <= s.y + 0.5 && b.y >= s.y && (!b.seg || s.y < b.seg.y)) b.seg = s; }); if (!b.seg) landLine(b, px, py); if (b.seg) { b.y = b.seg.y; b.vy = 0; b.knock = 0; } }
       if (b.y > g.map.h + 200) { var P0 = g.pl; put(b, P0.x - 30, P0.y); }   // 掉出地圖（例如被打飛到地圖外）：回到隊長旁邊
     }
@@ -156,6 +156,7 @@
       if (Math.abs(d.x - b.x) > 40 || Math.abs(d.y - b.y) > 40) return; if (d.owner && d.owner !== b.id && !/^(bot:|party:)/.test(d.owner) && g.t - d.t0 < 15 && (g.others[d.owner] || d.owner === me())) return;
       if (g.auth) { delete g.drops[k]; NET().send('dr', { m: g.mapId, rm: [k], by: b.id }); got(b, d); } else { d.pending = g.t; NET().send('pk', { m: g.mapId, id: k, b: b.id }); setTimeout(function () { if (g.drops[k]) g.drops[k].pending = 0; }, 1500); } });
   }
+  function nearestBot(d) { var g = G(); return bots().filter(function (x) { return x.mode === 'auto' && !x.dead && !x.away && x.m === g.mapId && !(x.rm && x.rm !== g.mapId) && reachable(x, d.x, d.y); }).sort(function (x, y) { return (Math.abs(x.x - d.x) + Math.abs(x.y - d.y) * 3) - (Math.abs(y.x - d.x) + Math.abs(y.y - d.y) * 3); })[0]; }   // 每張卡片只派最近的電腦隊員去撿
   function needCp(b, self) { return G().mapId === 'pq1' && bots().some(function (x) { return (self || x !== b) && !x.dead && !x.gave && !x.pass && x.need && x.cp < x.need; }); }
   function got(b, d) { if (!d.item) return; if (d.item.id === 'o4001007') { var to = b.gave ? bots().filter(function (x) { return x !== b && !x.dead && !x.gave && !x.pass && x.need && x.cp < x.need; }).sort(function (a, c) { return (a.need - a.cp) - (c.need - c.cp); })[0] : null; (to || b).cp += d.item.q || 1; }   /* 交了通行證的電腦隊員撿到的通行券給還沒收齊的隊友 */ else if (d.item.id === 'o4001008') givePass(b, d.item.q || 1);
     else if (MW.LPQ && MW.LPQ.botItem(d.item.id) && MW.LPQ.botKeep && MW.LPQ.botKeep(b, d.item.id)) { b.carry = b.carry || []; for (var ci = 0; ci < (d.item.q || 1); ci++) b.carry.push(d.item.id); }   // 玩具城第 7、9 關：自己拿去丟到箱子上
@@ -178,9 +179,10 @@
       [[p.x0, -1], [p.x1, 1]].forEach(function (E) { var ex = E[0], d = E[1], y = yAt(p, ex), sg = g.segAt(ex, y, 4);
         if (!(sg && g.wallUp && g.wallUp(sg, ex + d * 3))) { var lb = below(ex + d * 12, y - 2, p); if (lb) add(p, lb._p, 'walk', ex, ex + d * 14, 20 + (lb.y - y) * 0.3, { d: d }); }
         for (var gx = 20; gx <= 90; gx += 10) { var hit = null; S.forEach(function (s) { var x = ex + d * gx; if (!hit && s._p !== p && x >= s.x0 && x <= s.x1 && s.y >= y - 30 && s.y <= y + 40) hit = s; }); if (hit) { add(p, hit._p, 'gap', ex, ex + d * gx, 40 + gx, { d: d }); break; } } });
-      for (var x = p.x0 + 6; x <= p.x1 - 6; x += 20) { var y = yAt(p, x);
+      var XS = []; for (var x0 = p.x0 + 6; x0 <= p.x1 - 6; x0 += 20) XS.push(x0); XS.push(p.x0 + 2, p.x1 - 2);   // 平台兩端也試（從邊緣起跳，斜跳到旁邊比較高的平台）
+      XS.forEach(function (x) { var y = yAt(p, x);
         if (p.segs.some(function (s) { return !s.solid && x >= s.x0 && x <= s.x1; })) { var bd = below(x, y + 2, p); if (bd) add(p, bd._p, 'drop', x, x, 25 + (bd.y - y) * 0.3); }
-        S.forEach(function (s) { if (s._p === p || s.y >= y - 6 || s.y < y - 76) return; var mg = s.x1 - s.x0 > 24 ? 10 : 4, tx = Math.max(s.x0 + mg, Math.min(s.x1 - mg, x)), up = y - s.y, reach = WALK * (JUMP + Math.sqrt(Math.max(0, JUMP * JUMP - 2 * GRAV * up))) / GRAV - 6; if (Math.abs(tx - x) > reach) return; add(p, s._p, 'jump', x, tx, 45 + up + Math.abs(tx - x) * 0.5); }); }   // 原著跳躍最高約 77 像素；跳得越高，能往前跳的距離越短
+        S.forEach(function (s) { if (s._p === p || s.y >= y - 6 || s.y < y - 76) return; var mg = s.x1 - s.x0 > 24 ? 10 : 4, tx = Math.max(s.x0 + mg, Math.min(s.x1 - mg, x)); if (Math.abs(tx - x) > 30) tx = Math.max(s.x0 + 4, Math.min(s.x1 - 4, x)), up = y - s.y, reach = WALK * (JUMP + Math.sqrt(Math.max(0, JUMP * JUMP - 2 * GRAV * up))) / GRAV - 6; if (Math.abs(tx - x) > reach) return; add(p, s._p, 'jump', x, tx, 45 + up + Math.abs(tx - x) * 0.5); }); });   // 原著跳躍最高約 77 像素；跳得越高，能往前跳的距離越短
     });
     g.ropes.forEach(function (r) { var bot = below(r.x, r.y1 - 8, null), top = g.segAt(r.x, r.y0, 4), base = new Map();
       if (bot && bot.y - r.y1 <= 76) base.set(bot._p, [r.x, bot.y]);   // 跳起來抓得到（跳躍最高約 77 像素）
@@ -267,17 +269,19 @@
     var taken = function (m) { return bots().some(function (x) { return x !== b && x.tgt === m; }) ? 500 : 0; };   // 分散打不同的怪
     var bp = b.seg && platOf(b.seg), same = function (m) { var s = G().segAt(m.x, m.y, 6); return bp && s && s._p === bp ? 0 : 600; };   // 同一個平台上的怪優先（不用一直爬上爬下）
     var foc = B.focus && !B.focus.dead && L.indexOf(B.focus) >= 0 ? B.focus : null, pri = function (m) { return prio(m) + (foc ? 0 : taken(m)); };
-    var keep = b.tgt && L.indexOf(b.tgt) >= 0 && (b.tgtPT || 0) > G().t;   // 每 2 秒重新判斷一次優先目標
+    var keep = b.tgt && L.indexOf(b.tgt) >= 0 && ((b.tgtPT || 0) > G().t || (b.edge && G().t - (b.tgtW0 || 0) < 10));   // 每 2 秒重新判斷一次優先目標；正在照路線走過去（爬繩、跳台階）的目標最多跟 10 秒，不要一直換目標來回走
     var m = foc || (keep ? b.tgt : L.sort(function (a, c) { return (same(a) + Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3 + pri(a)) - (same(c) + Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3 + pri(c)); })[0]);
     if (!keep) b.tgtPT = G().t + 2;
-    if (m !== b.tgt) { b.tgt = m; b.stuck = 0; }
+    if (m !== b.tgt) { b.tgt = m; b.stuck = 0; b.tgtW0 = G().t; }
     var dx = m.x - b.x, dy = Math.abs(m.y - b.y), want = Math.min(J.rng * 0.7, 200);
     if (b.rng >= 250 && !reachable(b, m.x, m.y)) { var sp = shootSpot(b, m); if (sp) { if (b.seg && Math.abs(b.x - sp.x) < 12 && Math.abs(b.y - sp.y) < 10) { b.face = dx > 0 ? 1 : -1; b.stuck = 0; b.tgtT = G().t; return { atk: 1 }; } return goTo(b, sp, dt) || {}; } }   // 走不到的怪（例如對面的平台）：遠距離職業找打得到的位置
     if (b.style === 'archer') { var ar = archer(b, m, dx, dy, dt); if (ar) { if (ar.atk) { b.stuck = 0; b.tgtT = G().t; } return ar; } }   // 弓箭手：保持距離、站有利的位置
     if (b.style === 'kite') { var kt = kite(b, m, dx, dy); if (kt) { b.stuck = 0; b.tgtT = G().t; return kt; } }   // 標賊：左右跳投拉扯
     if (b.seg && dy < 50 && Math.abs(dx) < want) { b.stuck = 0; b.tgtT = G().t; if (Math.abs(dx) > 4) b.face = dx > 0 ? 1 : -1; return { atk: 1 }; }
     if (b.tgtT == null || b.tgt !== b.tgtW) { b.tgtW = b.tgt; b.tgtT = G().t; } if (G().t - b.tgtT > 30) { sk[m.id] = G().t + 15; b.tgt = null; b.edge = null; return {}; }   // 30 秒還打不到：這隻先不打，換別隻
-    var r = goTo(b, { x: m.x - (dx > 0 ? 1 : -1) * want * 0.6, y: m.y, tol: want * 0.4 }, dt);
+    var ax = m.x - (dx > 0 ? 1 : -1) * want * 0.6, ay = m.y, mseg = G().segAt(m.x, m.y, 8), mp = mseg && mseg._p;   // 站的位置要在怪物的平台上（窄平台：往後退的點會落到平台外，目標就變成下面的平台）
+    if (mp) { ax = Math.max(mp.x0 + 8, Math.min(mp.x1 - 8, ax)); ay = navMap().yAt(mp, ax); }
+    var r = goTo(b, { x: ax, y: ay, tol: mp ? Math.min(want * 0.4, Math.max(6, (mp.x1 - mp.x0) / 2 - 8)) : want * 0.4 }, dt);
     if (r && b.seg && !Object.keys(r).length) { b.idle = (b.idle || 0) + dt; if (b.idle > 2) { sk[m.id] = G().t + 10; b.tgt = null; b.idle = 0; } } else b.idle = 0;   // 找不到路、站著不動 2 秒：這隻先不打，換別隻
     return r || {};
   }
@@ -344,7 +348,7 @@
   function healTgt() { var H = humans(); if (H.length > 1) { var f = H.filter(function (h) { return h.g === 'f'; })[0]; if (f) return f; } return H[0]; }
   // 團隊合作：頭目出現就集中攻擊；隊長或隊員血量危險就集中保護；自己血量低就先退到隊長旁邊；一般地圖跟在隊長身邊、幫忙打隊長在打的怪
   function team(b, dt, md, st) { var g = G(), P = g.pl, au = bots().filter(function (x) { return x.mode === 'auto' && !x.dead && !x.ctrl; }), lead = au[0] === b;
-    var boss = mobsHere().filter(function (m) { return MW.MOBS[m.type].boss; })[0]; B.focus = boss || null;
+    var boss = g.mapId === 'pq5' ? null : mobsHere().filter(function (m) { return MW.MOBS[m.type].boss; })[0]; B.focus = boss || null;   // 第一次同行第 5 關（使用者要求）：不優先打超級綠水靈，沿著地圖路徑打
     if (boss && lead) B.say(b, 'boss' + boss.id, '頭目出現了！大家集中攻擊「' + MW.MOBS[boss.type].n + '」！', 60);
     if (!P.dead && g.me.hp / g.hpMax() < 0.35) { if (lead) B.say(b, 'pdanger', '隊長血量危險！大家過來保護隊長，先打隊長身邊的怪！', 20);
       var h0 = hunt(b, dt, P.x, 300, P.y); if (h0) return h0; return goTo(b, { x: P.x, y: P.y, tol: 50 }, dt) || {}; }
@@ -384,7 +388,7 @@
     if (md === 'wait') return {};
     var sv = support(b); if (sv) return sv;   // 有輔助技能的電腦隊員：補血、隊伍增益
     if (md === 'auto' && MW.LPQ && MW.LPQ.on()) { var lp = MW.LPQ.botThink(b, dt, { goTo: goTo, combos: combos, bots: bots, reachable: reachable, hunt: hunt }); if (lp) return lp;   // 玩具城組隊任務第 8 關站箱子
-      var dl = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && MW.LPQ.botItem(d.item.id) && !d.pending && !d.pd && reachable(b, d.x, d.y) && (!d.owner || d.owner === b.id || g.t - d.t0 > 15); }).sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
+      var dl = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && MW.LPQ.botItem(d.item.id) && !d.pending && !d.pd && reachable(b, d.x, d.y) && (!d.owner || d.owner === b.id || /^(bot:|party:)/.test(d.owner) || g.t - d.t0 > 15) && (nearestBot(d) === b || g.t - d.t0 > 8); })   /* 8 秒還沒人撿：大家都可以去撿 */.sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
       if (dl) return goTo(b, { x: dl.x, y: dl.y, tol: 14 }, dt) || {}; }
     if (md === 'spot') { var t0 = spotTarget(b.cmd); return t0 ? (goTo(b, t0, dt) || {}) : {}; }
     if (md === 'gather') { var w0 = b.who === me() ? g.pl : g.others[b.who]; if (!w0 || (w0.m && w0.m !== g.mapId)) return {}; return goTo(b, { x: w0.x + (B.list.indexOf(b) % 2 ? 1 : -1) * (30 + 18 * B.list.indexOf(b)), y: w0.y, tol: 14 }, dt) || {}; }

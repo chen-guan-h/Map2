@@ -40,7 +40,7 @@
       var tg = TAG[b.D.id], fg = Gg.g[String(tg[0])], bg = Gg.g[String(tg[1])], inner = w - l[3] - r[3], k = Math.max(0, Math.min(1, b.m.hp / b.m.hpMax)), n = Math.round(inner * k);
       drawAt(c, (n > 0 ? fg : bg)['0'], x + 3, y + 4); if (n > 0) drawAt(c, fg['1'], x + l[3], y + 4, n, 12); if (n < inner) drawAt(c, bg['1'], x + l[3] + n, y + 4, inner - n, 12); }
     function drawBuffs(c, top) { var me = G.me, now = G.t, L = (me.buffs || []).filter(function (b) { return b.until > now; }), right = Math.round(BS.W) - 3, n = L.length;
-      L.forEach(function (b, i) { var x = right - 32 * (n - i), y = top, S = MW.SKILLS[b.id], ic = X.img(MW.ICON.skill && MW.ICON.skill(S && S.sid || b.id)); if (!ic) return;
+      L.forEach(function (b, i) { var x = right - 32 * (n - i), y = top, S = MW.SKILLS[b.id], ic = X.img(MW.ICON.skill && (MW.ICON.skill(b.id) || MW.ICON.skill(S && S.sid || b.id)));   /* 用技能的 key 找圖示（二轉技能、別人放的增益也有圖示） */ if (!ic) return;
         var left = b.until - now, total = Math.max(0.001, b.dur || (b.dur = left)); c.save(); if (left <= 3) c.globalAlpha = Math.floor(now * 2) % 2 ? 64 / 255 : 210 / 255;
         c.drawImage(ic, x + Math.trunc((32 - ic.width) / 2), y + Math.trunc((32 - ic.height) / 2)); var st = Math.max(0, Math.min(15, Math.floor(left / (total / 16)))); if (A5.cool) drawAt(c, A5.cool[String(st)], x, y); c.restore(); }); }
     function drawGains(c) { if (!GAINS.length) return; var now = performance.now(); GAINS = GAINS.filter(function (g) { return now - g.at < (LIFE + FADE) * 1000; });
