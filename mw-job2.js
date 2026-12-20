@@ -384,7 +384,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   var lseq = 0;
   function localDrop(x, y, it) { var id = 'L' + (++lseq) + Date.now().toString(36); G.drops[id] = { id: id, x: x, y: y, owner: NET.me || 'me', t0: G.t, item: it, pop: 0, local: 1 }; }
   MW.J2.localDrop = localDrop;
-  var pk0 = G.pickDrop; G.pickDrop = function (d) { if (d && d.local) { if (G.pickCd > G.t || !G.canPick(d)) return; G.pickCd = G.t + 0.12; G.dropGone(d, NET.me || 'me'); delete G.drops[d.id]; G.gotDrop(d); return; } return pk0.apply(this, arguments); };
+  var pk0 = G.pickDrop; G.pickDrop = function (d) { if (d && d.local) { if (G.pickCd > G.t || !G.canPick(d)) return; G.pickCd = G.t + 0.12; if (d.item && !G.roomFor([[d.item.id, d.item.q || 1]])) { G.invFull(); return; } G.dropGone(d, NET.me || 'me'); delete G.drops[d.id]; G.gotDrop(d); return; } return pk0.apply(this, arguments); };
   // 技能使用（增益、範圍、瞬移、治癒……）
   var use0 = G.useSkill;
   G.useSkill = function (id) {

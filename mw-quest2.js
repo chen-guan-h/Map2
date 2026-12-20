@@ -221,7 +221,11 @@
   QD.selList = function (A) { var me = G().me; return ((A && A.it) || []).filter(function (x) { if (!(x[2] < 0)) return false; if (x[3] != null && x[3] !== 2 && x[3] !== (me.g === 'f' ? 1 : 0)) return false; if (x[4] > 0) { var jc = jobCode(), ok = false; [[1, 0], [2, 100], [4, 200], [8, 300], [16, 400], [32, 500]].forEach(function (b) { if ((x[4] & b[0]) && Math.floor(b[1] / 100) === Math.floor(jc / 100)) ok = true; }); if (!ok) return false; } return true; }); };
   // ---------- 接任務、交任務 ----------
   function startQ(id, quiet) { var D = QD.q[id]; st()[id] = { s: 1, k: {} }; act(D.a0); if (!quiet) G().sys('接受任務「' + D.n + '」', 'exp'); G().save(); QD.dirty = 1; }
-  function endQ(id, quiet, noTake) { var D = QD.q[id], g = G(); var S = st()[id] || (st()[id] = { s: 1, k: {} });
+  // 獎勵放得下嗎（原著 canHold）：固定給的、玩家選的一樣、隨機抽的（每一種都要放得下）
+  function roomOk(A) { var me = G().me, its = ((A && A.it) || []).filter(function (x) { return x[1] > 0 && (x[3] == null || x[3] === 2 || x[3] === (me.g === 'f' ? 1 : 0)); }); if (!its.length) return true;
+    var fix = its.filter(function (x) { return !x[2]; }), oth = its.filter(function (x) { return x[2]; }); return oth.length ? oth.every(function (o) { return G().roomFor(fix.concat([o])); }) : G().roomFor(fix); }
+  QD.roomOk = roomOk;
+  function endQ(id, quiet, noTake) { var D = QD.q[id], g = G(); if (!quiet && !noTake && !roomOk(D.a1)) { g.sys('請確認道具欄是否有足夠的空間。'); return false; } var S = st()[id] || (st()[id] = { s: 1, k: {} });
     if (!noTake) takePooled(id);
     var L = act(D.a1, 'noTake') || []; S.s = 2; S.t = Date.now();   // 要收回的道具已經在上面（或隊友那邊）扣過
     g.announce('任務完成「' + D.n + '」' + (L.length ? '：' + L.join('、') : '')); g.snd && g.snd('questClear'); MW.FX2 && MW.FX2.ready && MW.FX2.ready() && MW.FX2.mine && MW.FX2.mine('questClear');
@@ -271,6 +275,7 @@
       if (r === 'item' && S.lost && D.a0 && (D.a0.it || []).some(function (x) { return x[1] > 0 && count(x[0]) === 0; })) {
         return seq(c, lines(S.lost), function (t2) { return c.ok(t2); }).then(function () { (D.a0.it || []).forEach(function (x) { if (x[1] > 0 && count(x[0]) === 0) giveItem(x[0], x[1]); }); }); }
       return c.ok(t || ('#b' + D.n + '#k 還沒完成。\\n\\n' + progTxt(id))); }
+    if (!roomOk(D.a1)) return c.ok('請確認道具欄是否有足夠的空間。');   // 原著：獎勵放不下就不能完成任務
     var L = lines(S);
     if (S.ask) {   // 原著問答：第 0 頁是題目，答錯的選項在 stop 裡
       return c.menu(L[0]).then(function (sel) { var wrong = S.stop && S.stop['0'] && S.stop['0'][String(sel)]; if (wrong) return c.ok(typeof wrong === 'string' ? wrong : lines(wrong)[0]);

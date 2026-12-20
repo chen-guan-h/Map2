@@ -62,13 +62,15 @@
     tab.push(it); return true;
   };
   // 背包放得下嗎：L＝[[道具（編號或 key）, 數量], ...]；裝備一件一格，其他每種最多算一格（照背包 96 格）
-  G.roomFor = function (L) { var need = {}; L.forEach(function (x) { var k = typeof x[0] === 'number' ? (MW.QD && MW.QD.itemKey(x[0])) : x[0], D = k && MW.ITEMS[k]; if (!D) return; var t = D.type || 'etc'; need[t] = (need[t] || 0) + (D.type === 'equip' ? (x[1] || 1) : 1); });
+  G.roomFor = function (L) { var need = {}, add = {}; L.forEach(function (x) { var k = typeof x[0] === 'number' ? (MW.QD && MW.QD.itemKey(x[0])) : x[0], D = k && MW.ITEMS[k]; if (!D || !(x[1] > 0 || x[1] == null)) return; add[k] = (add[k] || 0) + (x[1] || 1); });   // 原著 canHold：同種道具先疊到現有的堆裡，不夠才佔新格子
+    Object.keys(add).forEach(function (k) { var D = MW.ITEMS[k], t = D.type || 'etc', tab = G.me.inv[t] || G.me.inv.etc, n = add[k], max = G.slotMax ? G.slotMax(D) : (D.max || 200), room = 0; if (D.type !== 'equip' && !D.rech) tab.forEach(function (x) { if (x.id === k && (x.q || 1) < max) room += max - (x.q || 1); }); need[t] = (need[t] || 0) + (D.type === 'equip' ? n : Math.ceil(Math.max(0, n - room) / max)); });
     return Object.keys(need).every(function (t) { return 96 - ((G.me.inv[t] || G.me.inv.etc).length) >= need[t]; }); };
   // 組隊任務獎勵（照使用者要求）：從禮物池抽 5 樣不同的；背包放不下就不給，請玩家整理後再找 NPC
   G.pqReward = function (c, pool) { var L = pool.filter(function (x) { return MW.QD && MW.QD.itemKey(x[0]); }).slice().sort(function () { return Math.random() - 0.5; }), seen = {}, pick = [];
     L.forEach(function (x) { if (pick.length < 5 && !seen[x[0]]) { seen[x[0]] = 1; pick.push(x); } });
     if (!G.roomFor(pick)) { c.ok('背包空間不夠放 5 樣獎勵。請把背包整理出空位後，再來跟我說話。'); return false; }
     pick.forEach(function (x) { c.gain(x[0], x[1]); }); return true; };
+  G.invFull = function () { if ((G._fullT || 0) > G.t) return; G._fullT = G.t + 2; G.sys('道具欄已滿，無法再撿取道具。'); G.snd('fail'); };
   G.itemName = function (it) { var D = MW.ITEMS[it.id]; return D ? D.n + (it.ok ? ' (+' + it.ok + ')' : '') : it.id; };
   // ---------- 角色數值 ----------
   G.total = function (k) { var me = G.me, v = me[k] || 0; Object.keys(me.eq).forEach(function (s) { var it = me.eq[s]; if (it && it.s && it.s[k]) v += it.s[k]; }); return v; };
@@ -396,7 +398,7 @@
   G.canPick = function (d) { var me = NET.me || 'me'; return !d.pending && (d.pop || 0) >= 1 && (d.owner === me || !d.owner || G.t - d.t0 > 15 || !G.others[d.owner] && d.owner !== me); };
   G.pickup = function () { var P = G.pl, d = Object.keys(G.drops).map(function (k) { return G.drops[k]; }).filter(function (d) { return Math.abs(d.x - P.x) < 40 && Math.abs(d.y - P.y) < 40 && G.canPick(d); })[0]; if (d) G.pickDrop(d); };
   G.pickDrop = function (d) {
-    if (G.pickCd > G.t || !G.canPick(d)) return; var me = NET.me || 'me'; G.pickCd = G.t + 0.12;
+    if (G.pickCd > G.t || !G.canPick(d)) return; var me = NET.me || 'me'; G.pickCd = G.t + 0.12; if (d.item && G.roomFor && !G.roomFor([[d.item.id, d.item.q || 1]])) { G.invFull(); return; }   /* 原著：道具欄滿了撿不起來，東西留在地上 */
     if (G.auth) { G.dropGone(d, me); delete G.drops[d.id]; NET.send('dr', { m: G.mapId, rm: [d.id], by: me }); G.gotDrop(d); }
     else { d.pending = G.t; NET.send('pk', { m: G.mapId, id: d.id }); setTimeout(function () { if (G.drops[d.id]) G.drops[d.id].pending = 0; }, 1500); }
   };
