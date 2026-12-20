@@ -110,7 +110,7 @@
   // 電腦隊員也會被怪物的招式打中（跟玩家一樣扣血、會倒下；mw-bot.js 的 BOT.hurt）
   function pow(L) { var a = L.a, o = L.o, p = a.magic ? (a.mad != null ? a.mad : o.mad) : (a.pad != null ? a.pad : o.pad); if (L.m.disT > G().t && !a.magic) p += L.m.disX || 0; return Math.max(1, p); }
   function botsIn(test) { var B = MW.BOT; if (!B || !B.hurt || !B.list) return []; return B.list.filter(function (b) { return !b.dead && test(body(b.x, b.y), b); }); }
-  function hurtBot(L, b) { if (MW.BOT.hurt(b, pow(L), L.m.x)) hitFx(L.o, L.a, { x: b.x, y: b.y, face: b.face }, L.m.x, null); }
+  function hurtBot(L, b) { if (MW.BOT.hurt(b, pow(L), L.m.x, L.a.magic)) hitFx(L.o, L.a, { x: b.x, y: b.y, face: b.face }, L.m.x, null); }
   function hitFx(o, a, P, mx, pid) {
     if (!a.hit) return; var knock = mx > P.x ? -1 : 1;
     if (a.attach) FX.push({ o: o, fr: a.hit, t0: G().t, pid: pid, flip: (P.face || P.f || 1) > 0 });

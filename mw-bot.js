@@ -111,7 +111,7 @@
     if (hx != null && X && X.hitFx) setTimeout(function () { X.hitFx(sk, hx, hy, f); }, 200); }
   // 傷害照原著公式（電腦隊員的能力值、裝備、技能等級；mw-botbuild.js）
   function attack(b) {
-    var g = G(); if (b.atkT > g.t || b.rope) return; var rg = b.rng || 80, m0 = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < rg && dy < 70 + m.h * 0.4; }).sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
+    var g = G(); if (b.atkT > g.t || b.rope || dis(b, 'seal') || dis(b, 'stun')) return; var rg = b.rng || 80, m0 = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < rg && dy < 70 + m.h * 0.4; }).sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
     var A = MW.BOTB.atk(b, m0); if (!A) return;   // 照面前的怪挑技能（屬性弱點）
     b.atkT = g.t + (A.S.delay || JOB[b.job].cd) * (MW.BOTB.boosted(b) ? 14 / 16 : 1);   /* 快速武器：攻速快 2 級 */ b.act = A.anim || botAct(b.job); b.actT = 0.55; b.hitT = g.t; var sk = A.k, n0 = A.S.hits || 1;
     var T = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < A.rng && dy < 70 + m.h * 0.4; })
@@ -130,10 +130,23 @@
     if (!(b.inv > 0 || g.map.safe)) Object.keys(g.mobs).forEach(function (k) { var m = g.mobs[k]; if (m.dead || b.inv > 0) return; var my = m.y + (m.yo || 0);
       if (Math.abs(m.x - b.x) < m.w * 0.4 + 12 && b.y > my - m.h * 0.85 && b.y - 60 < my) { var d = MW.BOTB.taken(b, MW.MOBS[m.type].atk, false, m); if (b.reflect) { var rf = b.reflect; b.reflect = null; g.dmgText(rf[0].x, rf[0].y - rf[0].h - 6, rf[1], 'other', 0.1); if (g.auth) g.hitMobs([[rf[0].id, [rf[1]]]], b.id); else NET().send('mh', { m: g.mapId, L: [[rf[0].id, [rf[1]]]], b: b.id }); } if (d > 0) hit(b, d, m.x); else { b.inv = 1.5; g.dmgText(b.x, b.y - 80, 0, 'hurt', 0); } } });
     die(b);
-    if (b.potT <= 0) { b.potT = 0.5; var boss = g.mapId === '922010900' && b.lv < 40, lvP = b.lv >= 35 ? 'o2000004' : b.lv >= 20 ? 'potO' : 'potR', pc = boss ? { on: 1, th: 70, id: 'c2022003' } : (g.me.pet && g.me.pet.hp) || { on: 1, th: 50, id: lvP }, PD = pc.id && MW.ITEMS[pc.id];   // 沒設定寵物喝藥時：照等級用適合的藥水（20 等橙色、35 等以上特殊藥水）；40 等以下打阿里沙：HP 低於 70% 就吃鰻魚（HP 1000，遊戲裡沒有章魚燒，用同等的；阿里沙一下約 500～650，低於 50% 才吃會被連打兩下打倒）
-      if (boss) { var pb = b.me.pbuffs || (b.me.pbuffs = []); if (!pb.some(function (x) { return x.f === 'acc' && x.until > g.t + 5; })) { var SP = MW.ITEMS.c2002008; b.me.pbuffs = pb.filter(function (x) { return x.until > g.t && (x.f !== 'acc' || x.v > SP.buff[1]); }); if (!b.me.pbuffs.some(function (x) { return x.f === 'acc'; })) b.me.pbuffs.push({ f: 'acc', v: SP.buff[1], until: g.t + SP.buff[2] }); } }   // 40 等以下打阿里沙：吃狙擊藥丸（命中 +10、10 分鐘）   // 自動喝藥：照寵物自動喝藥的設定（每 0.5 秒檢查、低於設定的 % 就喝設定的藥水），瓶數不限
-      if (pc.on && PD && b.hp / b.hm * 100 < pc.th) b.hp = Math.min(b.hm, b.hp + (PD.hp || 0) + Math.round(b.hm * (PD.hpR || 0) / 100)); }
+    if (b.potT <= 0) { b.potT = 0.5; var pc;
+      if (b.lv >= 35) pc = { on: 1, th: potTh(b), id: 'o2000004' };   // 使用者要求：35 等以上固定喝特殊藥水（不看寵物設定）；平常 HP 低於 70% 就喝，打困難的頭目照頭目一下的最大傷害往上調（最高 95%）
+      else pc = (g.me.pet && g.me.pet.hp) || { on: 1, th: 50, id: b.lv >= 20 ? 'potO' : 'potR' };   // 35 等以下沒設定寵物喝藥時：照等級（20 等橙色）
+      var PD = pc.id && MW.ITEMS[pc.id]; if (pc.on && PD && b.hp / b.hm * 100 < pc.th) b.hp = Math.min(b.hm, b.hp + (PD.hp || 0) + Math.round(b.hm * (PD.hpR || 0) / 100));
+      if (g.mapId === '922010900' && b.lv < 40) {   // 40 等以下打阿里沙：狙擊藥丸（命中 +10）、攻擊藥丸（法師魔法藥丸、其他戰士藥丸，+5），中了異常狀態就喝萬能藥水
+        pill(b, 'c2002008'); pill(b, b.job === 'arcane' ? 'c2002007' : 'c2002006');
+        var st = b.me.st, C = MW.ITEMS.c2050004, cu = 0; if (st && C && C.cure) C.cure.forEach(function (n) { if (st[n] && st[n].until > Date.now()) { delete st[n]; cu = 1; } }); } }
   }
+  // 藥丸：效果快沒了就再吃；已經有效果更好的就不吃（不會被更低的蓋掉）
+  function pill(b, key) { var g = G(), D = MW.ITEMS[key], f = D && D.buff && D.buff[0]; if (!f) return; var pb = b.me.pbuffs = (b.me.pbuffs || []).filter(function (x) { return x.until > g.t; });
+    if (pb.some(function (x) { return x.f === f && (x.v > D.buff[1] || x.until > g.t + 5); })) return; b.me.pbuffs = pb.filter(function (x) { return x.f !== f; }); b.me.pbuffs.push({ f: f, v: D.buff[1], until: g.t + D.buff[2] }); }
+  // 喝藥的 HP%：平常 70%；附近有頭目時，照頭目碰撞（物理）和招式（魔法）打這個電腦隊員一下的最大傷害，喝完前要留得住一下（×1.15）
+  function potTh(b) { var th = 70; mobsHere().forEach(function (m) { var D = MW.MOBS[m.type]; if (!D.boss || Math.abs(m.x - b.x) > 700) return; var c = b.thC || (b.thC = {}), k = m.type + ':' + b.lv;
+      if (c[k] == null) { var mx = 0; for (var i = 0; i < 40; i++) { mx = Math.max(mx, MW.BOTB.taken(b, D.atk || 0, false, null)); if (D.matk) mx = Math.max(mx, MW.BOTB.taken(b, D.matk, true, null)); } b.reflect = null; c[k] = mx; }
+      th = Math.max(th, Math.min(95, Math.ceil(c[k] * 1.15 / b.hm * 100))); }); return th; }
+  // 怪物技能造成的異常狀態（mw-mobskill.js；同原著，電腦隊員也會中）
+  function dis(b, n) { var s = b.me && b.me.st, d = s && s[n]; return d && d.until > Date.now() ? d : null; }
   function hit(b, d, mx) { var g = G(); b.hp -= d; b.inv = 1.5; b.hitT = g.t; g.dmgText(b.x, b.y - 80, d, 'hurt', 0); if (!b.rope) { b.vy = -230; b.vx = (b.x > mx ? 1 : -1) * 110; b.seg = null; b.knock = 1; b.act = null; } }
   // 電腦隊員的等級：在組隊任務裡＝那個組隊任務的最低等級（血量、攻擊、防禦照 Lv.21 的比例提高），其他地方 Lv.21
   function pqLv(id) { return /^pq\d$/.test(id || '') ? 21 : /^9220(10[1-9]|11[01])\d{2}$/.test(id || '') ? 35 : (+id >= 920010000 && +id <= 920011300 && +id !== 920011200) ? 51 : 0; }   /* 922010000＝出口（旅程的終點）不算 */   // 組隊任務的最低等級：第一次同行 21、次元的裂縫 35、女神之塔 51
@@ -148,7 +161,7 @@
   function retOf(g) { var M = g.map; return (M && M.ret) || (/^pq/.test(g.mapId) ? '103000000' : g.mapId); }
   function die(b) { if (b.hp > 0 || b.dead) return; var g = G(); b.hp = 0; b.dead = 1; b.deadT = g.t; b.deadRet = retOf(g); b.act = null; b.rope = null; g.sys(b.n + ' 倒下了'); }
   // 怪物的技能／遠距離攻擊打中電腦隊員（mw-mobatk.js 呼叫）：跟玩家一樣扣血、擊退、會倒下
-  B.hurt = function (b, d, mx) { var g = G(); if (!b || b.dead || b.inv > 0 || g.map.safe) return false; var v = MW.BOTB.taken(b, d, false, null); if (v <= 0) { b.inv = 1.5; return true; } hit(b, v, mx); die(b); return true;
+  B.hurt = function (b, d, mx, magic) { var g = G(); if (!b || b.dead || b.inv > 0 || g.map.safe) return false; var v = MW.BOTB.taken(b, d, !!magic, null);   /* 魔法招式照魔法防禦算（同原著） */ if (v <= 0) { b.inv = 1.5; return true; } hit(b, v, mx); die(b); return true;
   }
   // ---------- 撿通行券 ----------
   function pick(b) {
@@ -323,7 +336,7 @@
   var SUP = { cleric: ['k2301002', 'k2301004'], spearman: ['k1301007', 'k1301006'], fighter: ['k1101006'], fp: ['k2101001'], il: ['k2201001'], assassin: ['k4101004'], bandit: ['k4201003'] };
   function castFx(b, k) { var g = G(); b.act = 'raw:alert2'; b.actT = 0.6; b.hitT = g.t; if (MW.J2 && MW.J2.load && b.j2) MW.J2.load(MW.J2.list[b.j2][3]); var X = MW.MSFX; if (!(X && X.add && X.add(k, 'buff', b.x, b.y, b.face))) g.fxAdd('buff', b.x, b.y, 1, 0);
     NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, sb: k, a: b.act, x: Math.round(b.x), y: Math.round(b.y), f: b.face }); }
-  function support(b) { var g = G(), L = SUP[b.j2] || []; if (b.dead || b.rope || b.ctrl || (b.supT || 0) > g.t) return null;
+  function support(b) { var g = G(), L = SUP[b.j2] || []; if (b.dead || b.rope || b.ctrl || (b.supT || 0) > g.t || dis(b, 'seal') || dis(b, 'stun')) return null;
     var M = members().filter(function (x) { return !x.dead && nearXY(b, x, 260, 130); });
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || !l) continue; if (S.t !== 'heal' && l < Math.min(10, S.max || 20)) continue;   // 使用者要求：增益技能不到 10 點不放（時間太短）
       if (S.t === 'heal') { var hurt = M.filter(function (x) { return x.hm && x.hp / x.hm < (x.b ? 0.6 : 0.9); }); if (!hurt.length) continue;
@@ -447,11 +460,11 @@
       if (b.ctrl && b.ctrl !== me() && !NET().peers[b.ctrl]) { b.ctrl = null; delete B.inp[b.id]; }
       if (b.tgt && (b.tgt.dead || !g.mobs[b.tgt.id])) b.tgt = null; if (!b.dead && !b.away) scale(b);   // 組隊任務以外：等級跟著隊長
       if (!b.spdT || g.t > b.spdT) { b.spdT = g.t + 0.5; b.spd = MW.BOTB.spd(b); }   // 輕功
-      var I = b.ctrl ? (B.inp[b.id] || {}) : (b.dead ? {} : think(b, dt) || {});
+      var I = b.ctrl ? (B.inp[b.id] || {}) : (b.dead ? {} : think(b, dt) || {}); if (dis(b, 'stun')) I = {};   // 昏迷：不能動
       step(b, I, dt); hurtCheck(b, dt); if (!b.ctrl && !b.dead && b.mode !== 'wait' && (!b.gave || needCp(b))) pick(b);
       var o = g.others[b.id] || (g.others[b.id] = { id: b.id, bot: 1 });
       o.m = g.mapId; o.x = o.tx = b.x; o.y = o.ty = b.y; o.f = b.face; o.a = b.anim; o.n = b.n; o.g = b.g; o.j = b.j2 || b.job; o.l = b.lv || LV; o.hp = b.hp; o.hm = b.hm; o.w = MW.BOTB.wp(b); o.seen = g.t; o.c = b.cm ? 1 : 0; o.rp = b.rope && b.rope.kind !== 'ladder' ? 1 : 0; o.e = b.dead ? 'stunned' : (g.t - (b.hitT || -9) < 0.9 && b.inv > 0 ? 'hit' : '');
-      o.lk = o.lk || MW.BOTB.look(b); o.md = b.mode; o.ct = b.ctrl; o.cp = b.cp; o.ps = b.pass; o.ow = me();
+      o.lk = o.lk || MW.BOTB.look(b); if (b.me && b.me.st) { o.mdis = Object.keys(b.me.st).filter(function (n) { return dis(b, n) && n !== 'slow'; }).map(function (n) { return b.me.st[n].k; }); o.mdisT = g.t; } o.md = b.mode; o.ct = b.ctrl; o.cp = b.cp; o.ps = b.pass; o.ow = me();
       if (b.act) { o.act = b.act; o.actT = g.t - 0.5 + b.actT; }
     });
     if (B.list.length && g.t - lastBs > 0.12) { lastBs = g.t; NET().send('pt', { k: 'bs', L: B.list.map(function (b) { var o = g.others[b.id]; return [b.id, o.m, Math.round(o.x), Math.round(o.y), o.f, o.a, o.n, o.g, o.j, o.l, o.hp, o.hm, o.w, o.c, o.rp, o.e, o.md, o.ct, o.cp, o.ps, b.act ? 1 : 0]; }), lk: g.t - (B.lkT || 0) > 2 ? B.list.map(function (b) { return [b.id, g.others[b.id].lk]; }) : null }); if (g.t - (B.lkT || 0) > 2) B.lkT = g.t; }

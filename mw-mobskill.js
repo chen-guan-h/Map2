@@ -46,7 +46,10 @@
   function has(n) { var s = st(), d = s[n]; if (!d) return null; if (!d.until || d.until <= now()) { delete s[n]; return null; } return d; }
   function give(k) { var n = DIS[k.s]; if (!n) return; var s = st(), cnt = 0; Object.keys(DIS).forEach(function (i) { if (has(DIS[i])) cnt++; }); if (has(n) || cnt >= 2) return;
     s[n] = { until: now() + (k.time || 0) * 1000, x: k.x || 0, k: k.s + '_' + k.l }; if (MSG[k.s]) G().sys(MSG[k.s]); K.sendDis(); if (k.s === 123 && G().pl.rope) G().pl.rope = null; }
-  var K = MW.MOBSK = { data: SK, has: has, give: give, mist: [] };
+  // 電腦隊員（同原著：範圍內的人都會中；存在電腦隊員自己的 me.st，跟玩家一樣用真實時間）
+  function giveTo(me, k) { var n = DIS[k.s]; if (!n || !me) return; if (!me.st || typeof me.st !== 'object') me.st = {}; var s = me.st, t = now(), on = function (x) { return s[x] && s[x].until > t; }, cnt = 0;
+    Object.keys(DIS).forEach(function (i) { if (on(DIS[i])) cnt++; }); if (on(n) || cnt >= 2) return; s[n] = { until: t + (k.time || 0) * 1000, x: k.x || 0, k: k.s + '_' + k.l }; }
+  var K = MW.MOBSK = { data: SK, has: has, give: give, giveTo: giveTo, mist: [] };
   // ---------- 放技能（auth） ----------
   function canUse(m, k) { var D = MW.MOBS[m.type], cd = (m.skCd || {})[k.s + '_' + k.l]; if (cd && cd > G().t) return false; if ((k.mpCon || 0) > (m.mp == null ? D.mp || 0 : m.mp)) return false; if ((m.hp / (m.hpMax || D.hp)) * 100 > (k.hp || 100)) return false; if (k.s === 200) { var g = G(), al = Object.keys(g.mobs).filter(function (i) { var o = g.mobs[i]; return !o.dead && o.calledBy === m.id; }).length; if (al >= (k.limit || 0)) return false; } return true; }
   function tick() { var g = G(); if (g && g.mobs) need(); if (!g || !g.auth || !g.mobs || !g.me) return;
@@ -62,6 +65,7 @@
     if (BUF[k.s]) { var tg = (k.s === 110 || k.s === 111) ? Object.keys(g.mobs).map(function (i) { return g.mobs[i]; }).filter(function (o) { return !o.dead && B && o.x >= B.l && o.x <= B.r && o.y >= B.t && o.y <= B.b; }) : [m];
       tg.forEach(function (o) { (o.mbuf = o.mbuf || {})[BUF[k.s]] = { x: k.x, until: g.t + (k.time || 0) }; }); return; }
     if (k.s === 131) { K.mist.push({ m: g.mapId, mob: m, B: B, until: g.t + (k.time || 0), x: k.x, next: g.t + 1 }); return; }
+    if (DIS[k.s] && !g.map.safe && MW.BOT && MW.BOT.list) MW.BOT.list.forEach(function (b) { if (!b.dead && b.me && (!b.m || b.m === g.mapId) && inBox(B, b.x, b.y)) giveTo(b.me, k); });
     if (P.dead || g.map.safe || !inBox(B, P.x, P.y)) return;
     if (k.s === 129) { var bn = BAN[idOf(m)]; if (bn) { g.sys(bn.msg); g.enterMap(bn.map); } return; }
     give(k); }
@@ -77,6 +81,10 @@
     var c2 = MW.ITEMS.c2050002; if (c2 && c2.cure && c2.cure.indexOf('slow') < 0) c2.cure.push('slow');   // 原著萬能療傷藥也解緩慢
     var c4 = MW.ITEMS.c2050004; if (c4 && c4.cure) ['stun', 'slow'].forEach(function (x) { if (c4.cure.indexOf(x) < 0) c4.cure.push(x); });
   }, 100);
+  // 使用者要求：天空之城（艾德爾）、玩具城（米絲琪）的藥水商店加賣萬能藥水（原著 HeavenMS 商店價 400）
+  var hShop = setInterval(function () { var S = MW.SHOPS; if (!S || !MW.ITEMS.c2050004) return; var n = 0;
+    ['s2012005', 's2041006'].forEach(function (k) { var Sh = S[k]; if (!Sh || !Sh.items) return; n++; if (Sh.items.indexOf('c2050004') < 0) { var i = Sh.items.indexOf('c2050003'); if (i >= 0) Sh.items.splice(i + 1, 0, 'c2050004'); else { i = Sh.items.indexOf('c2030000'); Sh.items.splice(i >= 0 ? i : Sh.items.length, 0, 'c2050004'); } } (Sh.price = Sh.price || {}).c2050004 = 400; });
+    if (n === 2 && (hShop.n = (hShop.n || 0) + 1) > 100) clearInterval(hShop); }, 200);
   // 輸入：昏迷不能動、不能攻擊；虛弱不能跳（mw-game.js updatePlayer 呼叫）
   K.inp = function (I) { if (has('stun')) { I.l = I.r = I.u = I.d = I.j = I.atk = false; I.q = []; } else if (has('weakness')) I.j = false; };
 
