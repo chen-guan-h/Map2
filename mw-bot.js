@@ -127,11 +127,11 @@
   function hurtCheck(b, dt) {
     var g = G(); b.potT -= dt;
     if (b.dead) return;   // 跟玩家一樣：倒下就躺著，換地圖（隊長走到下一張地圖）才會回來
-    if (b.inv > 0 || g.map.safe) return;
-    Object.keys(g.mobs).forEach(function (k) { var m = g.mobs[k]; if (m.dead || b.inv > 0) return; var my = m.y + (m.yo || 0);
+    if (!(b.inv > 0 || g.map.safe)) Object.keys(g.mobs).forEach(function (k) { var m = g.mobs[k]; if (m.dead || b.inv > 0) return; var my = m.y + (m.yo || 0);
       if (Math.abs(m.x - b.x) < m.w * 0.4 + 12 && b.y > my - m.h * 0.85 && b.y - 60 < my) { var d = MW.BOTB.taken(b, MW.MOBS[m.type].atk, false, m); if (b.reflect) { var rf = b.reflect; b.reflect = null; g.dmgText(rf[0].x, rf[0].y - rf[0].h - 6, rf[1], 'other', 0.1); if (g.auth) g.hitMobs([[rf[0].id, [rf[1]]]], b.id); else NET().send('mh', { m: g.mapId, L: [[rf[0].id, [rf[1]]]], b: b.id }); } if (d > 0) hit(b, d, m.x); else { b.inv = 1.5; g.dmgText(b.x, b.y - 80, 0, 'hurt', 0); } } });
     die(b);
-    if (b.potT <= 0) { b.potT = 0.5; var lvP = b.lv >= 60 ? 'o2000004' : b.lv >= 35 ? 'potW' : b.lv >= 20 ? 'potO' : 'potR', pc = (g.me.pet && g.me.pet.hp) || { on: 1, th: 50, id: lvP }, PD = pc.id && MW.ITEMS[pc.id];   // 沒設定寵物喝藥時：照等級用適合的藥水（20 等橙色、35 等白色、60 等特殊藥水）   // 自動喝藥：照寵物自動喝藥的設定（每 0.5 秒檢查、低於設定的 % 就喝設定的藥水），瓶數不限
+    if (b.potT <= 0) { b.potT = 0.5; var boss = g.mapId === '922010900' && b.lv < 40, lvP = b.lv >= 35 ? 'o2000004' : b.lv >= 20 ? 'potO' : 'potR', pc = boss ? { on: 1, th: 70, id: 'c2022003' } : (g.me.pet && g.me.pet.hp) || { on: 1, th: 50, id: lvP }, PD = pc.id && MW.ITEMS[pc.id];   // 沒設定寵物喝藥時：照等級用適合的藥水（20 等橙色、35 等以上特殊藥水）；40 等以下打阿里沙：HP 低於 70% 就吃鰻魚（HP 1000，遊戲裡沒有章魚燒，用同等的；阿里沙一下約 500～650，低於 50% 才吃會被連打兩下打倒）
+      if (boss) { var pb = b.me.pbuffs || (b.me.pbuffs = []); if (!pb.some(function (x) { return x.f === 'acc' && x.until > g.t + 5; })) { var SP = MW.ITEMS.c2002008; b.me.pbuffs = pb.filter(function (x) { return x.until > g.t && (x.f !== 'acc' || x.v > SP.buff[1]); }); if (!b.me.pbuffs.some(function (x) { return x.f === 'acc'; })) b.me.pbuffs.push({ f: 'acc', v: SP.buff[1], until: g.t + SP.buff[2] }); } }   // 40 等以下打阿里沙：吃狙擊藥丸（命中 +10、10 分鐘）   // 自動喝藥：照寵物自動喝藥的設定（每 0.5 秒檢查、低於設定的 % 就喝設定的藥水），瓶數不限
       if (pc.on && PD && b.hp / b.hm * 100 < pc.th) b.hp = Math.min(b.hm, b.hp + (PD.hp || 0) + Math.round(b.hm * (PD.hpR || 0) / 100)); }
   }
   function hit(b, d, mx) { var g = G(); b.hp -= d; b.inv = 1.5; b.hitT = g.t; g.dmgText(b.x, b.y - 80, d, 'hurt', 0); if (!b.rope) { b.vy = -230; b.vx = (b.x > mx ? 1 : -1) * 110; b.seg = null; b.knock = 1; b.act = null; } }
@@ -325,7 +325,7 @@
     NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, sb: k, a: b.act, x: Math.round(b.x), y: Math.round(b.y), f: b.face }); }
   function support(b) { var g = G(), L = SUP[b.j2] || []; if (b.dead || b.rope || b.ctrl || (b.supT || 0) > g.t) return null;
     var M = members().filter(function (x) { return !x.dead && nearXY(b, x, 260, 130); });
-    for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || !l) continue;
+    for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || !l) continue; if (S.t !== 'heal' && l < Math.min(10, S.max || 20)) continue;   // 使用者要求：增益技能不到 10 點不放（時間太短）
       if (S.t === 'heal') { var hurt = M.filter(function (x) { return x.hm && x.hp / x.hm < (x.b ? 0.6 : 0.9); }); if (!hurt.length) continue;
         var V = MW.BOTB.int(b), amt = MW.J2.healAmt(V[0], V[1], V[2], S.hpP(l), Math.max(1, M.length));   // 原著群體治癒（同玩家的算法）
         M.forEach(function (x) { if (x.k === 'me') { if (NET().handlers.j2h) NET().handlers.j2h({ hp: amt, n: b.n }); } else if (x.hu) NET().send('j2h', { hp: amt, n: b.n }, x.k); else if (x.b) { x.b.hp = Math.min(x.b.hm, x.b.hp + amt); g.dmgText(x.b.x, x.b.y - 80, amt, 'heal', 0); } });
@@ -335,7 +335,7 @@
       M.forEach(function (x) { if (x.k === 'me') { if (NET().handlers.j2b) NET().handlers.j2b({ id: k, l: l, n: b.n }); } else if (x.hu) { NET().send('j2b', { id: k, l: l, n: b.n }, x.k); bf[k + x.k] = g.t + S.dur(l) - lf; } else if (x.b) { MW.BOTB.addBuff(x.b, k, l); if (x.b !== b) { var X = MW.MSFX; if (X && X.add) X.add(k, 'aff', x.b.x, x.b.y, x.b.face); } } });
       castFx(b, k); b.supT = g.t + 1.2; return {}; }
     var SL = MW.BOTB.selfBuffs(b);   // 只對自己有效的增益：沒有或快結束就放
-    for (var j = 0; j < SL.length; j++) { var k2 = SL[j], S2 = MW.SKILLS[k2], l2 = b.me.skills[k2]; if (MW.BOTB.hasBuff(b, k2, Math.min(10, S2.dur(l2) * 0.25))) continue; MW.BOTB.addBuff(b, k2, l2); castFx(b, k2); b.supT = g.t + 1.2; return {}; }
+    for (var j = 0; j < SL.length; j++) { var k2 = SL[j], S2 = MW.SKILLS[k2], l2 = b.me.skills[k2]; if (l2 < Math.min(10, S2.max || 20)) continue; if (MW.BOTB.hasBuff(b, k2, Math.min(10, S2.dur(l2) * 0.25))) continue; MW.BOTB.addBuff(b, k2, l2); castFx(b, k2); b.supT = g.t + 1.2; return {}; }
     return null; }
   // 有沒有人在打怪（使用者要求：玩家都沒在打怪時不主動招惹怪物，除非怪物攻擊玩家）：6 秒內真人隊員出手、被怪物打到，或有怪物盯上真人隊員
   function humans() { var g = G(), P = Q().party, L = [{ k: me(), x: g.pl.x, y: g.pl.y, f: g.pl.face, g: g.me.g, me: 1 }];

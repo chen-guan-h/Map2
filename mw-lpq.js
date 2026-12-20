@@ -177,7 +177,7 @@
       if (!start()) return c.ok('你們現在還不能開始組隊任務：可能是隊伍人數不在範圍內、有隊員不符合參加資格，或有隊員不在這張地圖。'); });
   }
   function stage6(c) { return c.ok('請找出正確的數字組合，爬到最上面。'); }
-  var W8MAX = 30;   // 第 8 關：錯 30 次後，第 31 次一定通過（電腦隊員每排一種約 8 秒，約 4 分鐘）
+  var W8MAX = 20;   // 第 8 關：錯 20 次後，第 21 次一定通過（使用者要求）
   function stage8(c) {
     var s = 8; if (!L) return c.ok('無對話'); if (cleared(s)) return c.next('快往下一關吧，傳送點已經開了！'); if (!isLdr()) return c.next('請讓#b隊長#k來跟我說話。');
     if (!L.st[s]) { L.st[s] = 1; return c.ok('你好，歡迎來到#b第 8 階段#k。在這一關，請讓 5 名隊員站到那些箱子上，排出正確的組合來打開下一關。每個要算進組合的箱子上只能站 1 個人。'); }

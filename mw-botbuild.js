@@ -53,9 +53,9 @@
   // ---------- 裝備 ----------
   function pickGear(j, lv, g) { var I = MW.ITEMS, X = (window.MW_MS || {}).idx || {}, b = BB.base(j), P = plan(j, lv), ok = [P[0], P[1]].concat(P[3]), best = {};
     Object.keys(I).forEach(function (k) { var D = I[k]; if (!/^e/.test(k) || D.type !== 'equip' || !D.req || !D.art || !X[D.art]) return; var r = D.req, sl = D.slot;
-      if ((r.lv || 0) > lv || (r.job && r.job !== b)) return; if (X[D.art][2] === (g === 'm' ? 'f' : 'm')) return;   var gc = /^10[456]([01])/.exec(String(D.art)); if (gc && gc[1] !== (g === 'm' ? '0' : '1')) return;   // 原著：衣服、褲子、套服 1040／1060／1050 男用、1041／1061／1051 女用
+      if ((r.lv || 0) > lv || (r.job && [].concat(r.job).indexOf(b) < 0)) return; if (X[D.art][2] === (g === 'm' ? 'f' : 'm')) return;   var gc = /^10[456]([01])/.exec(String(D.art)); if (gc && gc[1] !== (g === 'm' ? '0' : '1')) return;   // 原著：衣服、褲子、套服 1040／1060／1050 男用、1041／1061／1051 女用
       if (['str', 'dex', 'int', 'luk'].some(function (s) { return (r[s] || 0) > 4 && ok.indexOf(s) < 0; })) return;   // 要點到配點以外的屬性才能穿的不穿
-      if (sl === 'weapon') { if ((WT[j] || []).indexOf(D.wt) < 0) return; } else if (['hat', 'top', 'bottom', 'shoes', 'gloves'].indexOf(sl) < 0 && !(sl === 'shield' && SHIELD[j])) return;
+      if (sl === 'weapon') { if ((WT[j] || []).indexOf(D.wt) < 0) return; } else if (['hat', 'top', 'bottom', 'shoes', 'gloves', 'ear'].indexOf(sl) < 0 && !(sl === 'shield' && SHIELD[j])) return;
       var s = D.s || {}, sc = (r.lv || 0) * 1000 + (s.watk || 0) * 3 + (s.matk || 0) * 3 + (s.def || 0) + (s[P[0]] || 0) * 2 + (r.job ? 1 : 0);
       if (!best[sl] || sc > best[sl][1]) best[sl] = [k, sc]; });
     var eq = {}; Object.keys(best).forEach(function (sl) { eq[sl] = { id: best[sl][0], s: Object.assign({}, I[best[sl][0]].s || {}) }; });
