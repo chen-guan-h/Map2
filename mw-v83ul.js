@@ -36,11 +36,23 @@
       for (var i = BAL.length - 1; i >= 0; i--) { var b = BAL[i], p = bpos(i); if (x < p.x || x > p.x + 195 || y < p.y || y > p.y + 44) continue; hit = true;   // 疊在上面（後來的）先接
         if (!b.clicked && !b.closing && now - b.shown >= 1000 && x >= p.x + 160) b.clicked = y < p.y + 19 ? 'ok' : 'x'; break; }   // O／X（手機：右邊一整條都算，上半 O、下半 X）
       if (hit) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
-    MW.V83UL = { balloon: balloon };
+    // ---------- 使用者要求：好友、隊員互相傳送（用原著的確認對話框）：傳送到他身邊、或把他傳送到自己的地圖 ----------
+    //   組隊任務的地圖、搭船中的地圖不能傳進傳出（組隊任務是隊伍專用的場地；船程由時間表控制）
+    function noTp(id) { id = String(id || ''); var M = MW.MAPS[id]; return !M || M.pq != null || /^pq\d|^1030008|^9220[01]|^92001|^20009/.test(id) || (MW.LPQ && MW.LPQ.on()) && id === G.mapId || (MW.OPQ && MW.OPQ.on()) && id === G.mapId || !!(Q.pq && Q.pq()) && id === G.mapId; }
+    function goPos(m, x, y) { var P = G.pl; function put() { P.x = x; P.y = y - 4; P.vx = 0; P.vy = 0; var sg = G.groundBelow && G.groundBelow(x, y - 30); if (sg) { P.y = sg.y; } G.snd('portal'); }
+      if (G.mapId === m) { put(); return; } G.enterMap(m); var n = 0, h = setInterval(function () { var M = MW.MAPS[m], ms = M && M.ms; if (G.mapId === m && (!ms || (MW.MSMAP.data[ms] && MW.MSMAP.data[ms]._ok)) && G.pl) { clearInterval(h); setTimeout(put, 200); } else if (++n > 200) clearInterval(h); }, 100); }
+    function tpAsk(pid, nm) { var o = pid && G.others[pid]; if (!o || !o.m) { X.notice('現在找不到「' + nm + '」（不在線上或不在這個頻道）。'); return; } if (G.pl && G.pl.dead) return;
+      X.dialog('要傳送到 ' + nm + ' 身邊嗎？', null, function (ok) {
+        if (ok) { if (noTp(o.m) || noTp(G.mapId)) { X.notice('組隊任務或搭船中的地圖不能傳送。'); return; } goPos(o.m, Math.round(o.x), Math.round(o.y)); G.sys('傳送到 ' + nm + ' 身邊', 'exp'); return; }
+        X.dialog('要把 ' + nm + ' 傳送到你的地圖嗎？', null, function (ok2) { if (!ok2) return; if (noTp(o.m) || noTp(G.mapId)) { X.notice('組隊任務或搭船中的地圖不能傳送。'); return; }
+          if (/^bot:/.test(pid)) { var b = MW.BOT && MW.BOT.list.filter(function (x) { return x.id === pid; })[0]; if (!b) { X.notice('只有隊長可以把電腦隊員傳送過來。'); return; } b.m = G.mapId; b.x = G.pl.x; b.y = G.pl.y; b.seg = null; b.vx = b.vy = 0; b.goal = null; G.sys('把 ' + nm + ' 傳送過來了', 'exp'); return; }
+          N.send('pt', { k: 'tpme', m: G.mapId, x: Math.round(G.pl.x), y: Math.round(G.pl.y), nm: G.me.name }, pid); G.sys('把 ' + nm + ' 傳送到你的地圖', 'exp'); }); }); }
+    MW.V83UL = { balloon: balloon, tp: tpAsk };
     var h0 = N.handlers.pt; N.on('pt', function (d, from) {
       if (d && d.k === 'budreq') { if (!gopt('friends') || buds().length >= BUD_MAX) { N.send('pt', { k: 'budno', nm: G.me.name }, from); return; }
         if (buds().some(function (b) { return b.name === d.nm; })) { N.send('pt', { k: 'budok', nm: G.me.name }, from); return; }
         balloon('buddy', d.nm, function (ok) { if (ok) { add(d.nm); N.send('pt', { k: 'budok', nm: G.me.name }, from); G.sys('和 ' + d.nm + ' 成為好友了', 'exp'); } else N.send('pt', { k: 'budno', nm: G.me.name }, from); }); return; }
+      if (d && d.k === 'tpme') { var ok3 = buds().some(function (b) { return b.name === d.nm; }) || (Q.party && Q.party.mem.some(function (m) { return m[0] === from; })); if (!ok3 || (G.pl && G.pl.dead) || noTp(d.m) || noTp(G.mapId)) return; goPos(d.m, d.x, d.y); G.sys(d.nm + ' 把你傳送到他身邊', 'exp'); return; }
       if (d && d.k === 'budok') { add(d.nm); G.sys('和 ' + d.nm + ' 成為好友了', 'exp'); return; }
       if (d && d.k === 'budno') { G.sys(d.nm + ' 拒絕了好友邀請'); return; }
       if (d && (d.k === 'invack' || d.k === 'busy') && invW[from]) { clearTimeout(invW[from]); delete invW[from]; if (d.k === 'invack') return; }
@@ -128,7 +140,7 @@
         var v = V[o.tab]; if (lx >= 290 && lx < 305 && ly >= v.y && ly < v.y + v.h) { var M = model(), maxS = Math.max(0, Math.ceil((M.h - v.h) / 33)); o.first[o.tab] = Math.max(0, Math.min(maxS, Math.round((ly - v.y) / v.h * maxS))); return true; }
         if (lx < v.x || lx >= v.x + 283 || ly < v.y || ly >= v.y + v.h) return false;
         var yy = ly - v.y + o.sy, xx = lx - v.x; (o.rows || []).forEach(function (r) { if (yy < r.y || yy >= r.y + r.h) return; if (r.x != null && (xx < r.x || xx >= r.x + r.w)) return;
-          if (r.kind === 'group' && xx < 14) closed[GRP] = !closed[GRP]; else if (r.kind === 'buddy') o.sel = { b: r.b }; else if (r.kind === 'mem') o.sel = { m: r.m }; }); return true; };
+          if (r.kind === 'group' && xx < 14) closed[GRP] = !closed[GRP]; else if (r.kind === 'buddy') { if (o.sel && o.sel.b === r.b) tpAsk(findByName(r.b.name), r.b.name); o.sel = { b: r.b }; } else if (r.kind === 'mem') { if (o.sel && o.sel.m && o.sel.m[0] === r.m[0] && r.m[0] !== meId()) tpAsk(r.m[0], r.m[1]); o.sel = { m: r.m }; } }); return true; };   // 使用者要求：已選取的好友／隊員再點一次＝傳送
       o.wheel = function (d) { o.first[o.tab] = Math.max(0, o.first[o.tab] + d); };
       return o; }
     // 名稱輸入框（原著是 Basic 的輸入對話框）：用視窗管理的對話框加一個輸入欄

@@ -294,16 +294,20 @@
     if (m !== b.tgt) { b.tgt = m; b.stuck = 0; b.tgtW0 = G().t; }
     var dx = m.x - b.x, dy = Math.abs(m.y - b.y), want = Math.min(J.rng * 0.7, 200);
     if (b.rng >= 250 && !reachable(b, m.x, m.y)) { var sp = shootSpot(b, m); if (sp) { if (b.seg && Math.abs(b.x - sp.x) < 12 && Math.abs(b.y - sp.y) < 10) { b.face = dx > 0 ? 1 : -1; b.stuck = 0; b.tgtT = G().t; return { atk: 1 }; } return goTo(b, sp, dt) || {}; } }   // 走不到的怪（例如對面的平台）：遠距離職業找打得到的位置
+    var ps = b.ps = bossSide(b, m), wrong = ps && dx * ps > 0;   // 使用者要求：打組隊任務頭目時，盡量站在玩家同一邊（走不過去＝被拆散，就不勉強）
     if (b.style === 'archer') { var ar = archer(b, m, dx, dy, dt); if (ar) { if (ar.atk) { b.stuck = 0; b.tgtT = G().t; } return ar; } }   // 弓箭手：保持距離、站有利的位置
-    if (b.style === 'kite') { var kt = kite(b, m, dx, dy); if (kt) { b.stuck = 0; b.tgtT = G().t; return kt; } }   // 標賊：左右跳投拉扯
-    if (b.seg && dy < 50 && Math.abs(dx) < want) { b.stuck = 0; b.tgtT = G().t; if (Math.abs(dx) > 4) b.face = dx > 0 ? 1 : -1; return { atk: 1 }; }
+    if (b.style === 'kite' && !wrong) { var kt = kite(b, m, dx, dy); if (kt) { b.stuck = 0; b.tgtT = G().t; return kt; } }   // 標賊：左右跳投拉扯
+    if (b.seg && dy < 50 && Math.abs(dx) < want && !wrong) { b.stuck = 0; b.tgtT = G().t; if (Math.abs(dx) > 4) b.face = dx > 0 ? 1 : -1; return { atk: 1 }; }
     if (b.tgtT == null || b.tgt !== b.tgtW) { b.tgtW = b.tgt; b.tgtT = G().t; } if (G().t - b.tgtT > 30) { sk[m.id] = G().t + 15; b.tgt = null; b.edge = null; return {}; }   // 30 秒還打不到：這隻先不打，換別隻
-    var ax = m.x - (dx > 0 ? 1 : -1) * want * 0.6, ay = m.y, mseg = G().segAt(m.x, m.y, 8), mp = mseg && mseg._p;   // 站的位置要在怪物的平台上（窄平台：往後退的點會落到平台外，目標就變成下面的平台）
+    var ax = m.x - (ps ? -ps : dx > 0 ? 1 : -1) * want * 0.6, ay = m.y, mseg = G().segAt(m.x, m.y, 8), mp = mseg && mseg._p;   // 站的位置要在怪物的平台上（窄平台：往後退的點會落到平台外，目標就變成下面的平台）
     if (mp) { ax = Math.max(mp.x0 + 8, Math.min(mp.x1 - 8, ax)); ay = navMap().yAt(mp, ax); }
     var r = goTo(b, { x: ax, y: ay, tol: mp ? Math.min(want * 0.4, Math.max(6, (mp.x1 - mp.x0) / 2 - 8)) : want * 0.4 }, dt);
     if (r && b.seg && !Object.keys(r).length) { b.idle = (b.idle || 0) + dt; if (b.idle > 2) { sk[m.id] = G().t + 10; b.tgt = null; b.idle = 0; } } else b.idle = 0;   // 找不到路、站著不動 2 秒：這隻先不打，換別隻
     return r || {};
   }
+  // 頭目在玩家哪一邊：組隊任務地圖、打頭目、玩家活著；那一邊走得到才算（被意外拆散就不勉強）
+  function bossSide(b, m) { var g = G(), D = MW.MOBS[m.type], P = g.pl; if (!D || !D.boss || !pqLv(g.mapId) || !P || P.dead) return 0; var d = P.x - m.x, SD = B.side || (B.side = {}), s = SD[m.id] || (d > 0 ? 1 : -1); if (Math.abs(d) > 80) s = d > 0 ? 1 : -1; SD[m.id] = s;   /* 頭目走到玩家身上（80 以內）時維持原來那一邊，不要跟著來回跑 */
+    return reachable(b, m.x + s * 120, m.y) ? s : 0; }
   // 遠距離攻擊的站位：跟怪物差不多高、在射程內、走得到的平台位置（例如玩具城第 7 關隔著缺口打對面的拉茲鼠）
   function shootSpot(b, m) { var g = G(), c = b.ssC || (b.ssC = {}); if (c[m.id] && c[m.id].t > g.t) return c[m.id].s; var NV2 = navMap(), R = b.rng * 0.9, best = null, bs = 1e9, mh = m.h || 50, gm = g.groundBelow(m.x, m.y - 5), my0 = gm && gm.y - m.y < 120 ? gm.y : m.y;   /* 怪物跳起來時用牠站的平台算高度 */
     NV2.L.forEach(function (p) { [p.x0 + 8, p.x1 - 8, Math.max(p.x0 + 8, Math.min(p.x1 - 8, m.x))].forEach(function (x) { var y = NV2.yAt(p, x), d = Math.abs(x - m.x); if (d > R || d < 60) return; if (Math.abs((my0 - mh * 0.5) - (y - 35)) > 60 + mh * 0.3) return;
@@ -311,11 +315,11 @@
     c[m.id] = { t: g.t + 3, s: best }; return best; }
   // 弓箭手（使用者要求）：跟怪物保持距離（110 以內就退開），優先站到有利的位置：怪物少、跟怪物不同平台（怪物走不過來）、比怪物高一點
   function archer(b, m, dx, dy, dt) { var g = G(), R = Math.min(b.rng * 0.85, 330), adx = Math.abs(dx), tw = dx > 0 ? 1 : -1;
-    if (b.seg && dy < 50 && adx >= 110 && adx <= R) { b.face = tw; b.pos = null; return { atk: 1 }; }
+    if (b.seg && dy < 50 && adx >= 110 && adx <= R && !(b.ps && dx * b.ps > 0)) { b.face = tw; b.pos = null; return { atk: 1 }; }
     if (!b.pos || b.posM !== m || g.t > b.posT) { b.pos = spot(b, m, R); b.posM = m; b.posT = g.t + 1.2; }
     if (!b.pos) return null; var r = goTo(b, b.pos, dt); if (r) return r; b.face = tw; return dy < 60 && adx <= R ? { atk: 1 } : {}; }
   function spot(b, m, R) { var NV2 = navMap(), best = null, bs = 1e9, L = mobsHere(), ms = G().segAt(m.x, m.y, 8), mp = ms && ms._p;
-    NV2.L.forEach(function (p) { [-1, 1].forEach(function (sd) { [170, 230, 290].forEach(function (d) { if (d > R) return; var x = m.x + sd * d; if (x < p.x0 + 8 || x > p.x1 - 8) return; var y = NV2.yAt(p, x), h = m.y - y; if (h < -20 || h > 45) return;
+    NV2.L.forEach(function (p) { [-1, 1].filter(function (sd) { return !b.ps || sd === b.ps; }).forEach(function (sd) { [170, 230, 290].forEach(function (d) { if (d > R) return; var x = m.x + sd * d; if (x < p.x0 + 8 || x > p.x1 - 8) return; var y = NV2.yAt(p, x), h = m.y - y; if (h < -20 || h > 45) return;
       var near = L.filter(function (o) { return Math.abs(o.x - x) < 130 && Math.abs(o.y - y) < 60; }).length, sc = near * 400 + (p === mp ? 150 : 0) - (h > 8 ? 60 : 0) + Math.abs(x - b.x) * 0.6 + Math.abs(y - b.y) * 1.5;
       if (sc < bs && reachable(b, x, y)) { bs = sc; best = { x: x, y: y, tol: 12 }; } }); }); }); return best; }
   // 標賊（使用者要求）：以左右跳投拉扯怪物為主——在地上就起跳（太近往後跳、太遠往前跳、中間左右輪流），在空中面向怪物丟飛鏢；平台邊緣換方向
