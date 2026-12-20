@@ -50,7 +50,7 @@
   // 電腦隊員（同原著：範圍內的人都會中；存在電腦隊員自己的 me.st，跟玩家一樣用真實時間）
   function giveTo(me, k) { var n = DIS[k.s]; if (!n || !me) return; if (!me.st || typeof me.st !== 'object') me.st = {}; var s = me.st, t = now(), on = function (x) { return s[x] && s[x].until > t; }, cnt = 0;
     Object.keys(DIS).forEach(function (i) { if (on(DIS[i])) cnt++; }); if (on(n) || cnt >= 2) return; s[n] = { until: t + (k.time || 0) * 1000, x: k.x || 0, k: k.s + '_' + k.l }; }
-  var K = MW.MOBSK = { data: SK, act: ACT, key: keyOf, has: has, give: give, giveTo: giveTo, mist: [] };
+  var K = MW.MOBSK = { data: SK, act: ACT, key: keyOf, has: has, give: give, giveTo: giveTo, mist: [], art: mobArt, load: loadOnce };
   // ---------- 放技能（auth） ----------
   function canUse(m, k) { var D = MW.MOBS[m.type], cd = (m.skCd || {})[k.s + '_' + k.l]; if (cd && cd > G().t) return false; if ((k.mpCon || 0) > (m.mp == null ? D.mp || 0 : m.mp)) return false; if ((m.hp / (m.hpMax || D.hp)) * 100 > (k.hp || 100)) return false; if (k.s === 200) { var g = G(), al = Object.keys(g.mobs).filter(function (i) { var o = g.mobs[i]; return !o.dead && o.calledBy === m.id; }).length; if (al >= (k.limit || 0)) return false; } return true; }
   function tick() { var g = G(); if (g && g.mobs) need(); if (!g || !g.auth || !g.mobs || !g.me) return;
@@ -102,8 +102,8 @@
   function need() { var g = G(); if (!g || !g.mobs) return; var any = false;
     Object.keys(g.mobs).forEach(function (i) { var m = g.mobs[i], id = idOf(m), L = SK[String(id)]; if (!L || m.dead) return; any = true; if (!MA[id]) loadOnce('mw-mska-' + id + '.js?v=1');
       L.forEach(function (k) { if (k.s === 200) { loadOnce('mw-ms-snd3s.js?v=1'); k.summ.forEach(function (sid) { mobArt(sid); if (!MW.MOBATK || !MW.MOBATK.has || MW.MOBATK.has[sid]) loadOnce('mw-moba-' + sid + '.js?v=1'); });   /* 沒有攻擊動作的怪不用下載 */ } }); });
-    if (any) loadOnce('mw-ms-msksnd.js?v=2');
-    if (any && !FXD) loadOnce('mw-ms-mskfx.js?v=2').then(function () { if (window.MW_MSKFX) { FXD = window.MW_MSKFX; FXD.k = 'S'; } }); }
+    if (any) loadOnce('mw-ms-msksnd.js?v=3');
+    if (any && !FXD) loadOnce('mw-ms-mskfx.js?v=3').then(function () { if (window.MW_MSKFX) { FXD = window.MW_MSKFX; FXD.k = 'S'; } }); }
   var FXS = { cast: function (m, k) { var g = G(), id = idOf(m), key = k.s + '_' + k.l, a = (ACT[id] || {})[key] || [1, 0], P = MA[id], fr = P && P.A && P.A[a[0]];
       if (fr) { P.k = P.k || 'A' + id; m.skA = { fr: fr, pool: P, t0: g.t, end: g.t + dur(fr) / 1000 }; m.atk = { a: { fr: [] }, t0: g.t, end: m.skA.end, sk: 1 }; m.st = 'stand'; }
       var SN = MW.SND, se = window.MW_MSKSND && window.MW_MSKSND[id], P0 = g.pl; if (se && se['Skill' + a[0]] && Math.abs(P0.x - m.x) < 900 && Math.abs(P0.y - m.y) < 700) SN.play(se['Skill' + a[0]]);   // 原著放技能的聲音（Sound.wz Mob.img Skill1～4）

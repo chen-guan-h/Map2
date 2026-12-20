@@ -121,11 +121,11 @@
   function meId() { return NET().me || 'me'; }
   function bcast(k, d) { if (!Q.party) return; Q.party.mem.forEach(function (m) { if (m[0] !== meId()) NET().send('pt', Object.assign({ k: k }, d || {}), m[0]); }); }
   function setParty(p) { Q.party = p; MW.UI && MW.UI.st.win === 'party' && MW.UI.render(); }
-  // 使用者要求：組隊上限 12 人（含電腦隊員）
+  // 使用者要求：組隊上限 30 人（含電腦隊員；原本 12）。第一次同行、玩具城組隊任務各自仍限 12 人
   function humans(p) { return p ? p.mem.filter(function (m) { return !/^bot:/.test(m[0]); }).length : 0; }
   Q.humans = humans;
   Q.create = function () { if (Q.party) return; setParty({ id: meId() + '-' + Date.now().toString(36), ldr: meId(), mem: [[meId(), G().me.name]] }); G().sys('建立了隊伍', 'exp'); };
-  Q.invite = function (pid) { if (!Q.party) Q.create(); if (Q.party.ldr !== meId()) { G().sys('只有隊長可以邀請'); return; } if (Q.party.mem.length >= 12) { G().sys('隊伍已滿 12 人'); return; } NET().send('pt', { k: 'inv', id: Q.party.id, nm: G().me.name }, pid); G().sys('已邀請 ' + ((G().others[pid] || {}).n || '玩家')); };
+  Q.invite = function (pid) { if (!Q.party) Q.create(); if (Q.party.ldr !== meId()) { G().sys('只有隊長可以邀請'); return; } if (Q.party.mem.length >= 30) { G().sys('隊伍已滿 30 人'); return; } NET().send('pt', { k: 'inv', id: Q.party.id, nm: G().me.name }, pid); G().sys('已邀請 ' + ((G().others[pid] || {}).n || '玩家')); };
   Q.leave = function () { if (!Q.party) return; if (Q.party.ldr === meId()) bcast('dis'); else NET().send('pt', { k: 'lv' }, Q.party.ldr); setParty(null); G().sys('離開了隊伍'); };
   var inv = null;
   // 原著組隊視窗（mw-v83ul.js）用：收到的邀請、接受／拒絕、隊長踢人
@@ -137,7 +137,7 @@
     var p = Q.party;
     if (d.k === 'inv') { if (p) { NET().send('pt', { k: 'busy' }, from); return; } inv = { id: d.id, from: from, nm: d.nm }; G().sys(d.nm + ' 邀請你加入隊伍（開「組隊」視窗接受）', 'exp'); MW.UI && MW.UI.st.win === 'party' && MW.UI.render(); return; }
     if (d.k === 'busy') { G().sys('對方已經有隊伍了'); return; }
-    if (d.k === 'acc' && p && p.ldr === meId() && d.id === p.id && p.mem.length < 12 && !p.mem.some(function (m) { return m[0] === from; })) { p.mem.push([from, d.nm]); bcast('ros', { p: p }); setParty(p); G().sys(d.nm + ' 加入了隊伍', 'exp'); return; }
+    if (d.k === 'acc' && p && p.ldr === meId() && d.id === p.id && p.mem.length < 30 && !p.mem.some(function (m) { return m[0] === from; })) { p.mem.push([from, d.nm]); bcast('ros', { p: p }); setParty(p); G().sys(d.nm + ' 加入了隊伍', 'exp'); return; }
     if (d.k === 'ros') { if (d.p.mem.some(function (m) { return m[0] === meId(); })) setParty(d.p); else if (p && p.id === d.p.id) setParty(null); return; }
     if (d.k === 'lv' && p && p.ldr === meId()) { p.mem = p.mem.filter(function (m) { return m[0] !== from; }); bcast('ros', { p: p }); NET().send('pt', { k: 'ros', p: p }, from); setParty(p); return; }
     if (d.k === 'dis' && p && p.ldr === from) { setParty(null); G().sys('隊伍解散了'); if (pq) pqEnd(); return; }
@@ -238,7 +238,7 @@
   // ---------- 開始、結束 ----------
   function pqStart() { var p = Q.party, me = G().me, gm = false; try { gm = localStorage.getItem('mw_gm') === '1'; } catch (e) { }
     var lv = 0, here = 0; p.mem.forEach(function (m) { var o = m[0] === meId() ? { l: me.lv, m: G().mapId } : G().others[m[0]]; if (!o) return; if ((o.l || 1) >= PQ_LV) lv++; if (o.m === G().mapId) here++; });
-    if (!gm && (p.mem.length < PQ_MIN || lv < p.mem.length || here < p.mem.length)) return { lv: lv, here: here };
+    if (!gm && p.mem.length > 12) return { big: 1 };   /* 隊伍上限改 30 人，第一次同行照舊最多 12 人 */ if (!gm && (p.mem.length < PQ_MIN || lv < p.mem.length || here < p.mem.length)) return { lv: lv, here: here };
     pq = { t0: Date.now(), n: p.mem.length, combo: { 2: pick(4), 3: pick(5), 4: pick(6) }, tries: 0, clr: {}, done: 0, told: {} };
     pqSend({ k: 'go', t0: pq.t0, n: pq.n }); enterPq(); return null; }
   function enterPq() { take2('o4001007', 999); take2('o4001008', 999); if (MW.MSMAP) MW.MSMAP.env = {}; kpqAssets(); G().enterMap('pq1'); }
@@ -266,7 +266,7 @@
   function lakelis(c) {
     if (!Q.party) return c.ok('要不要和隊友一起挑戰任務？這裡有許多不靠團隊合作就無法通過的障礙和難題。想挑戰的話，請讓#b隊長#k來跟我說話。');
     if (!isLdr()) return c.ok('想挑戰任務的話，請讓#b隊長#k來跟我說話。');
-    var r = pqStart(); if (r) return c.ok('你的隊伍不是 ' + PQ_MIN + ' 人以上的隊伍。請確認所有隊員都在這裡，而且都符合參加資格。我看到等級符合的隊員有 #b' + r.lv + '#k 人，在墮落城市的有 #b' + r.here + '#k 人。如果你覺得不對，請#b重新登入#k，或重新組隊。');
+    var r = pqStart(); if (r && r.big) return c.ok('第一次同行最多 12 人（含電腦隊員）。請先減少隊伍人數。'); if (r) return c.ok('你的隊伍不是 ' + PQ_MIN + ' 人以上的隊伍。請確認所有隊員都在這裡，而且都符合參加資格。我看到等級符合的隊員有 #b' + r.lv + '#k 人，在墮落城市的有 #b' + r.here + '#k 人。如果你覺得不對，請#b重新登入#k，或重新組隊。');
   }
   // 克羅特（第 1～5 關）
   var NTH = { 2: ['第二關', '繩子', '抓', '抓得太低'], 3: ['第三關', '平台', '站', '站得太靠近邊緣'], 4: ['第四關', '木桶', '站', '站得太靠近邊緣'] };
@@ -319,7 +319,7 @@
     }
     var p = Q.party;
     if (inv && !p) H += '<div class="det" style="margin:4px 0">' + esc(inv.nm) + ' 邀請你加入隊伍<br><button class="btn" data-q="acc">加入</button><button class="btn g" data-q="dec">拒絕</button></div>';
-    if (p) { H += '<b>隊伍成員（' + p.mem.length + '/12）</b>' + p.mem.filter(function (m) { return !/^bot:/.test(m[0]); }).map(function (m) { var o = m[0] === meId() ? { l: me.lv, m: G().mapId, hp: me.hp, hm: G().hpMax() } : G().others[m[0]] || {}; return '<div class="row"><div class="f">' + (m[0] === p.ldr ? '★ ' : '') + esc(m[1]) + ' Lv.' + (o.l || '?') + '　<small>' + esc(MW.MAPS[o.m] ? MW.MAPS[o.m].n : '不在線上') + (o.hm ? '　HP ' + o.hp + '/' + o.hm : '') + '</small></div></div>'; }).join('') + (MW.BOT ? MW.BOT.partyHtml() : '') + '<button class="btn g" data-q="leave">' + (p.ldr === meId() ? '解散隊伍' : '離開隊伍') + '</button>'; }
+    if (p) { H += '<b>隊伍成員（' + p.mem.length + '/30）</b>' + p.mem.filter(function (m) { return !/^bot:/.test(m[0]); }).map(function (m) { var o = m[0] === meId() ? { l: me.lv, m: G().mapId, hp: me.hp, hm: G().hpMax() } : G().others[m[0]] || {}; return '<div class="row"><div class="f">' + (m[0] === p.ldr ? '★ ' : '') + esc(m[1]) + ' Lv.' + (o.l || '?') + '　<small>' + esc(MW.MAPS[o.m] ? MW.MAPS[o.m].n : '不在線上') + (o.hm ? '　HP ' + o.hp + '/' + o.hm : '') + '</small></div></div>'; }).join('') + (MW.BOT ? MW.BOT.partyHtml() : '') + '<button class="btn g" data-q="leave">' + (p.ldr === meId() ? '解散隊伍' : '離開隊伍') + '</button>'; }
     else H += '<button class="btn" data-q="create">建立隊伍</button>' + (MW.BOT ? MW.BOT.partyHtml() : '');
     var cand = Object.keys(G().others).filter(function (k) { return !/^bot:/.test(k) && !(p && p.mem.some(function (m) { return m[0] === k; })); });
     if (!p || p.ldr === meId()) H += '<div style="margin-top:8px"><b>房間裡的玩家</b>' + (cand.length ? cand.map(function (k) { var o = G().others[k]; return '<div class="row"><div class="f">' + esc(o.n || '玩家') + ' Lv.' + (o.l || 1) + '</div><button class="btn g" data-q="inv" data-id="' + k + '">邀請</button></div>'; }).join('') : '<div class="det">目前沒有其他玩家</div>') + '</div>';

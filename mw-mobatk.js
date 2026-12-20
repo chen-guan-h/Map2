@@ -63,7 +63,7 @@
   }
   K._pick = function (m, tid) { var o = dataOf(m); return o ? pick(m, o, tid) : "nodata"; };
   function tryAttack(m, dt) {
-    var g = G(), o = dataOf(m); if (!o || m.dead || m.atk || o.notAttack) return;
+    var g = G(), o = dataOf(m); if (!o || m.dead || m.atk || o.notAttack || m.flee) return;   /* m.flee：頭目組隊任務特殊召喚逃離中，不停下來出招 */
     if ((m.atkCd = (m.atkCd == null ? 1 : m.atkCd) - dt) > 0) return;
     var tid = m.aggro && m.aggroT > g.t ? m.aggro : null;
     if (!tid && o.first) { var P = g.pl; if (!P.dead && Math.abs(P.x - m.x) < 400 && Math.abs(P.y - m.y) < 200) tid = me(); }

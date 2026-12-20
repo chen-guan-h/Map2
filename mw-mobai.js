@@ -92,7 +92,7 @@
       if (!m.seg) { var s0 = grp(g.segAt(m.x, m.y, 3) || g.groundBelow(m.x, m.y - 5)); if (s0) { m.seg = s0; if (!m.home) m.home = s0; } }
       if (!m.home) m.home = m.seg;
       if (fly && !m.flyInit) { m.flyInit = 1; var B = bounds(); m.x0 = B.x0; m.x1 = B.x1; m.y -= 30; }
-      var t = tgtPos(tgt); if (!t) m.chase = 0;
+      var t = tgtPos(tgt); if (t && m.flee) t = { x: m.x + (m.x >= t.x ? 200 : -200), y: t.y, seg: m.seg }; if (!t) m.chase = 0;   /* m.flee：往目標的反方向走（頭目組隊任務的特殊召喚） */
       m.aiAcc = (m.aiAcc || 0) + dt; if (m.aiT == null) m.aiT = 0;
       while (m.aiAcc >= STEP) { m.aiAcc -= STEP; if (fly) stepFly(m, D, t); else if (!m.air) stepWalk(m, D, t, canJump); }
       if (fly) { moveFly(m, dt); return true; }

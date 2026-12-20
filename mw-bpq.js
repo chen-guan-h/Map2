@@ -1,7 +1,7 @@
 // ==========================================================================
 // 頭目組隊任務（原著 v83 地圖 970030000～970032700，Boss Rush）：流程照 HeavenMS／Cosmic 腳本
 //   （event/BossRushPQ.js、npc/9000021、9000037、9000038、portal/raid_stage、raid_rest、raidout）
-//   入口：城鎮裡的「嘎嘎」→ 特別訓練中心（大廳）；隊長找喵喵探員報名（使用者要求 1～12 人，不限等級，電腦隊員也算人數）
+//   入口：城鎮裡的「嘎嘎」→ 特別訓練中心（大廳）；隊長找喵喵探員報名（使用者要求 1～30 人，不限等級，電腦隊員也算人數）
 //   27 關，每關一隻頭目；打倒全部怪物才能走傳送點；每 5 關到一個休息處（共 5 個）
 //   時間：進場 5 分鐘；隊長在休息處確認繼續時，時間重設為「休息處編號 × 4 分鐘」；時間到全隊回大廳（沒有獎勵）
 //   休息處：走傳送點離開＝領該休息處等級的獎勵（隊長要等其他人先離開）；打倒第 27 關找喵喵探員＝最高等級獎勵
@@ -10,7 +10,7 @@
 // ==========================================================================
 (function () {
   var MW = window.MW;
-  var LOBBY = '970030000', FIRST = '970030100', LASTM = '970032700', MIN = 1, MAX = 12, T0 = 5 * 60;
+  var LOBBY = '970030000', FIRST = '970030100', LASTM = '970032700', MIN = 1, MAX = 30, T0 = 5 * 60;
   // 原著獎勵（BossRushPQ.js setEventRewards；1～5＝休息處 I～V，6＝全部通關）：[道具, 數量]
   var REW = {
     1: [[1122004, 1], [1012078, 1], [1432008, 1], [1432009, 1], [1032040, 1], [1032009, 1], [1102166, 1], [2070001, 1], [2040002, 1], [2040310, 1], [2040400, 1], [2040600, 1], [2040825, 1], [2040902, 1],
@@ -114,7 +114,22 @@
     var REV = { 9500340: [210100, 210100, 210100, 210100, 210100, 210100, 210100, 210100, 210100, 210100, 210100] };
     var km0 = g.killMob; g.killMob = function (m) { var r = km0.apply(this, arguments); var D = m && MW.MOBS[m.type], L = D && REV[D.id];
       if (L && g.auth && inEvent(g.mapId)) { var x = m.x, y = m.y; L.forEach(function (sid, i) { var o = null; try { o = g.spawnMob(MW.MOBSK && MW.MOBSK.key ? MW.MOBSK.key(sid) : 'm' + sid, x + (i - (L.length - 1) / 2) * 18, y - 5); } catch (e) { } if (o) o.calledBy = m.id; }); } return r; };
-    var sndL = 0; setInterval(function () { if (!sndL && inEvent(g.mapId)) { sndL = 1; var e = document.createElement('script'); e.src = 'mw-ms-sndbpq.js?v=1'; document.head.appendChild(e); } }, 2000);   // 頭目、召喚怪的原著聲音
+    // 自訂：每個頭目血量到 50% 時發動特殊召喚，持續 5 分鐘——每 2 秒叫一次原著召喚怪，同時往目標的反方向移動；第 0～5 分鐘再各叫 12 隻外型相似、等級較低的小怪
+    var LOOK = { 9500337: 130101, 9500338: 1130100, 9500339: 2100104, 9500340: 210100, 9500341: 4230101, 9500342: 4230104, 9500343: 9300015, 9500344: 4230113, 9500345: 1210102, 9500346: 5130103, 9500347: 4230121, 9500348: 5100004, 9500349: 9500334, 9500350: 5120500, 9500351: 5120000, 9500352: 6130209, 9500353: 6400008, 9500354: 5110301, 9500355: 8140001, 9500356: 8110300, 9500357: 6300000, 9500358: 8130100, 9500359: 8150300, 9500360: 8150301, 9500361: 8150302, 9500362: 8140300, 9500363: 8150100 };
+    function rageL(id) { var S = (MW.MOBSK.data[id] || []).filter(function (k) { return k.s === 200; }), L = [], lim = 0; S.forEach(function (k) { L = L.concat(k.summ); lim = Math.max(lim, k.limit || 0); }); return L.length ? { L: L, lim: lim } : { L: [LOOK[id], LOOK[id], LOOK[id]], lim: 30 }; }
+    function prep(id) { var R = rageL(id); R.L.concat([LOOK[id]]).forEach(function (sid) { MW.MOBSK.art(sid); if (!MW.MOBATK || !MW.MOBATK.has || MW.MOBATK.has[sid]) MW.MOBSK.load('mw-moba-' + sid + '.js?v=1'); }); }
+    function cnt(f) { return Object.keys(g.mobs).filter(function (i) { var o = g.mobs[i]; return !o.dead && (!f || f(o)); }).length; }
+    function put(m, sid, n, tag) { n = Math.min(n, 80 - cnt()); for (var i = 0; i < n; i++) { var o = null; try { o = g.spawnMob(MW.MOBSK.key(sid), m.x + (i - (n - 1) / 2) * 14, m.y - 5) || g.spawnMob(MW.MOBSK.key(sid), m.x, m.y - 5) || g.spawnMob(MW.MOBSK.key(sid), g.pl.x + (i - (n - 1) / 2) * 14, g.pl.y - 5);   /* 頭目被逼到牆邊時，叫在頭目腳下 */ } catch (e) { } if (o) { o[tag] = m.id; o.regenT = g.t; } } }
+    setInterval(function () { if (!g.auth || !inEvent(g.mapId) || !MW.MOBSK || !MW.MOBSK.art) return;
+      Object.keys(g.mobs).forEach(function (i) { var m = g.mobs[i], D = m && MW.MOBS[m.type], id = D && D.id; if (!LOOK[id] || m.calledBy) return;
+        if (!m._rp) { m._rp = 1; prep(id); }
+        if (m.dead) { m.flee = 0; return; }
+        if (!m.rage) { if (m.hp / (m.hpMax || D.hp) > 0.5) return; m.rage = { t0: g.t, s: -9, w: -1 }; }
+        var R = m.rage, e = g.t - R.t0; if (e > 300) { m.flee = 0; return; }
+        m.flee = 1; if (!m.aggro || !(m.aggroT > g.t)) { m.aggro = meId(); m.aggroT = g.t + 3; }
+        if (g.t - R.s >= 2) { R.s = g.t; var Q = rageL(id), n = Q.lim - cnt(function (o) { return o.calledBy === m.id; }); if (n > 0) Q.L.slice().sort(function () { return Math.random() - 0.5; }).slice(0, n).forEach(function (sid) { put(m, sid, 1, 'calledBy'); }); }
+        var w = Math.min(5, Math.floor(e / 60)); while (R.w < w) { R.w++; put(m, LOOK[id], 12, 'rageBy'); } }); }, 250);
+    var sndL = 0; setInterval(function () { if (!sndL && inEvent(g.mapId)) { sndL = 1; var e = document.createElement('script'); e.src = 'mw-ms-sndbpq.js?v=2'; document.head.appendChild(e); } }, 2000);   // 頭目、召喚怪的原著聲音
     var ld = MW.MSMAP.load; MW.MSMAP.load = function (id) { return ld.apply(this, arguments).then(function (r) { if (inEvent(id) || String(id) === LOBBY) patch(String(id)); return r; }); };
   }, 100);
 })();

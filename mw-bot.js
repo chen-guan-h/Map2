@@ -34,7 +34,7 @@
   B.add = function (job) {
     if (!isLdr()) { G().sys('只有隊長可以加入電腦隊員'); return; }
     if (!Q().party) Q().create();
-    var p = Q().party; if (p && p.mem.length >= 12) { G().sys('隊伍最多 12 人（含電腦隊員）'); return; }   // 使用者要求：隊伍上限 12 人（含電腦隊員）
+    var p = Q().party; if (p && p.mem.length >= 30) { G().sys('隊伍最多 30 人（含電腦隊員）'); return; }   // 使用者要求：隊伍上限 30 人（含電腦隊員）
     var J = MW.JOBS[job], base = MW.BOTB.base(job); if (!J || MW.BOTB.jobs(lvNow()).indexOf(job) < 0) { G().sys('現在還不能選這個職業'); return; }
     var g = MW.BOTB.gender(job), n = bots().filter(function (b) { return (b.j2 || b.job) === job; }).length + 1;   // 使用者要求：一轉法師女、其他男；二轉僧侶、刺客、狂戰士、打手女，其他男
     var P = G().pl, b = { id: 'bot:' + String(me()).slice(0, 6) + ':' + (++seq), n: '電腦' + J.n + n, job: base, j2: base !== job ? job : null, g: g, spd: 1, look: randLook(g), x: P.x - 30 * (bots().length + 1), y: P.y, vx: 0, vy: 0, seg: null, rope: null, face: 1, anim: 'stand',
@@ -502,7 +502,7 @@
     H += L.length ? L.map(function (x) { var o = x[2], c = o.ct; return '<div class="row"><div class="f">' + esc(x[1]) + '　<small>HP ' + (o.hp || 0) + '/' + (o.hm || 0) + '・' + (MODE[o.md] || '自主') + (c ? '・' + (c === me() ? '你在控制' : '有人在控制') : '') + '</small></div>' +
       '<button class="btn g" data-b="win" data-id="' + x[0] + '">指令</button><button class="btn' + (B.myCtrl === x[0] ? '' : ' g') + '" data-b="' + (B.myCtrl === x[0] ? 'rel' : 'take') + '" data-id="' + x[0] + '">' + (B.myCtrl === x[0] ? '交還' : '遠端控制') + '</button></div>'; }).join('') : '<div class="det">目前沒有電腦隊員</div>';
     H += allHtml();
-    if (isLdr()) H += '<div style="margin-top:4px"><small>加入電腦隊員（隊伍最多 12 人，含電腦隊員）：</small><br>' + MW.BOTB.jobs(lvNow()).map(function (j) { return '<button class="btn g" data-b="add" data-id="' + j + '">' + MW.JOBS[j].n + '</button>'; }).join('') + '</div>';
+    if (isLdr()) H += '<div style="margin-top:4px"><small>加入電腦隊員（隊伍最多 30 人，含電腦隊員）：</small><br>' + MW.BOTB.jobs(lvNow()).map(function (j) { return '<button class="btn g" data-b="add" data-id="' + j + '">' + MW.JOBS[j].n + '</button>'; }).join('') + '</div>';
     return H + '</div>';
   };
   function botWin() {
@@ -525,7 +525,7 @@
     L.forEach(function (x, i) { var o = x[2]; t += '#L' + i + '##b' + x[1] + '#k　Lv.' + (o.l || '') + '　HP ' + (o.hp || 0) + '/' + (o.hm || 0) + '・' + (MODE[o.md] || '自主') + (o.ct ? '・' + (o.ct === me() ? '你在控制' : '有人在控制') : '') + '#l\r\n'; });
     if (L.length) t += '#L100##b全體指令#k#l\r\n'; if (isLdr()) t += '#L101##b加入電腦隊員#k#l';
     ask(face(null), t).then(function (v) { if (v >= 0 && v < L.length) return B.talk(L[v][0]); if (v === 100) return allMenu(); if (v === 101) return addMenu(); done(); }); };
-  function addMenu() { var J = MW.BOTB.jobs(lvNow()), t = '要加入哪個職業的電腦隊員？（隊伍最多 12 人，含電腦隊員' + (lvNow() >= 30 ? '' : '；Lv.30 以上可以選二轉職業') + '）\r\n';
+  function addMenu() { var J = MW.BOTB.jobs(lvNow()), t = '要加入哪個職業的電腦隊員？（隊伍最多 30 人，含電腦隊員' + (lvNow() >= 30 ? '' : '；Lv.30 以上可以選二轉職業') + '）\r\n';
     J.forEach(function (j, i) { t += '#L' + i + '##b' + MW.JOBS[j].n + '#k#l\r\n'; }); ask(NID, t).then(function (v) { done(); if (v >= 0 && J[v]) B.add(J[v]); }); }
   function allMenu() { var t = '對所有電腦隊員下指令：\r\n'; ALL.forEach(function (x, i) { t += '#L' + i + '##b' + x[1] + '#k#l\r\n'; }); ask(NID, t).then(function (v) { done(); if (v >= 0 && ALL[v]) B.cmdAll(ALL[v][0]); }); }
   B.talk = function (id) { var o = G().others[id]; if (!o) return; var mid = G().mapId, nSpot = /^pq[234]$/.test(mid) ? Q().areaOf(+mid.slice(2)).length : 0, mine = B.myCtrl === id;
