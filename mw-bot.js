@@ -46,7 +46,7 @@
   // ---------- 指令 ----------
   function apply(id, c, i, from) {
     var b = find(id); if (!b) return;
-    if (c === 'take') { if (b.ctrl && b.ctrl !== from) { msg(from, '已經有人在控制 ' + b.n); return; } b.ctrl = from; msg(from, '開始控制 ' + b.n + '（方向鍵、跳躍、攻擊都會讓它動；再按一次「交還」恢復電腦控制）'); if (from === me()) B.myCtrl = id; else NET().send('pt', { k: 'bk', b: id, on: 1 }, from); return; }
+    if (c === 'take') return;   /* 使用者要求取消玩家控制電腦隊員 */ if (c === 'take_') { if (b.ctrl && b.ctrl !== from) { msg(from, '已經有人在控制 ' + b.n); return; } b.ctrl = from; msg(from, '開始控制 ' + b.n + '（方向鍵、跳躍、攻擊都會讓它動；再按一次「交還」恢復電腦控制）'); if (from === me()) B.myCtrl = id; else NET().send('pt', { k: 'bk', b: id, on: 1 }, from); return; }
     if (c === 'rel') { if (b.ctrl === from || isLdr()) { if (b.ctrl && b.ctrl !== me()) NET().send('pt', { k: 'bk', b: id, on: 0 }, b.ctrl); if (b.ctrl === me()) B.myCtrl = null; b.ctrl = null; delete B.inp[id]; msg(from, b.n + ' 回到電腦控制（' + MODE[b.mode] + '）'); } return; }
     if (c === 'pass') { if (b.pass) givePass(b); else if (b.gave) msg(from, b.n + '：通行證已經交給隊長了'); else msg(from, b.n + '：我還沒有通行證（通行券 ' + b.cp + '/' + (b.need || '?') + '）'); return; }
     if (c === 'del') { if (from === me()) B.remove(id); return; }
@@ -367,6 +367,17 @@
     if (t - (B.fT || -99) < 30 && mobsHere().some(function (m) { return m.aggro && /^bot:/.test(m.aggro) && m.aggroT > t; })) return true;   // 打到一半：盯上電腦隊員的怪也打完
     if (H.some(function (h) { ids[h.k] = 1; return h.o && t - (h.o.hitFaceT || -99) < 6; })) return true;
     return mobsHere().some(function (m) { return m.aggro && ids[m.aggro] && m.aggroT > t; }); }
+  // 使用者要求：電腦隊員隨時注意真人隊員（隊長自己看得到實際狀態；其他真人用施放時間推算）的隊伍增益，沒了就走過去補（站位關卡、站箱子時不離開）
+  function rebuff(b, dt) { var g = G(), L = SUP[b.j2] || []; if (b.dead || b.rope || b.ctrl || b.mode === 'wait' || b.mode === 'spot' || (b.supT || 0) > g.t || /^pq[234]$/.test(g.mapId) || g.mapId === '922010800' || dis(b, 'seal') || dis(b, 'stun')) return null;
+    // 使用者要求：僧侶的第一任務是保護玩家——真人隊員受傷就馬上過去補血；平常（含組隊任務）都跟在玩家身邊，只打玩家附近的怪
+    if (b.j2 === 'cleric' && b.mode === 'auto') { var hurt = members().filter(function (x) { return (x.k === 'me' || x.hu) && !x.dead && x.hm && x.hp / x.hm < 0.9 && reachable(b, x.x, x.y); }).sort(function (x, y) { return x.hp / x.hm - y.hp / y.hm; })[0], w0 = hurt || healTgt();
+      if (w0 && !nearXY(b, w0, 200, 100)) { if (hurt) B.say(b, 'hl' + b.id, '我來幫你補血！', 20); return goTo(b, { x: w0.x, y: w0.y, tol: 50 }, dt) || {}; }
+      if (w0 && (MW.LPQ && MW.LPQ.on() || Q().pq())) { var hc0 = hunt(b, dt, w0.x, 220, w0.y); return hc0 && hc0.atk ? hc0 : {}; } }
+    for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || S.t === 'heal' || l < Math.min(10, S.max || 20)) continue; var lf = Math.min(10, S.dur(l) * 0.25), bf = b.bf || (b.bf = {});
+      var w = members().filter(function (x) { if (x.hu && !(x.hp > 0)) { delete bf[k + x.k]; return false; } if (x.dead || !(x.k === 'me' || x.hu) || nearXY(b, x, 240, 120) || !reachable(b, x.x, x.y)) return false; return x.k === 'me' ? !(g.me.buffs || []).some(function (y) { return y.id === k && y.until > g.t + lf; }) : !((bf[k + x.k] || 0) > g.t); })[0];
+      if (!w || bots().some(function (o) { return o !== b && o.rbK === k && o.rbT > g.t; })) continue; b.rbK = k; b.rbT = g.t + 1;
+      B.say(b, 'rb' + b.id + k, '幫你補「' + S.n + '」！', 30); return goTo(b, { x: w.x, y: w.y, tol: 60 }, dt) || {}; }
+    return null; }
   // 僧侶跟著誰：同地圖有兩名以上的真人隊員時優先跟女生玩家，其他情況跟隊長
   function healTgt() { var H = humans(); if (H.length > 1) { var f = H.filter(function (h) { return h.g === 'f'; })[0]; if (f) return f; } return H[0]; }
   // 團隊合作：頭目出現就集中攻擊；隊長或隊員血量危險就集中保護；自己血量低就先退到隊長旁邊；一般地圖跟在隊長身邊、幫忙打隊長在打的怪
@@ -410,6 +421,7 @@
     var g = G(), pq = Q().pq(), st = /^pq\d$/.test(g.mapId) && pq ? +g.mapId.slice(2) : 0, md = b.mode;
     if (md === 'wait') return {};
     var sv = support(b); if (sv) return sv;   // 有輔助技能的電腦隊員：補血、隊伍增益
+    var rv = rebuff(b, dt); if (rv) return rv;
     if (md === 'auto' && MW.LPQ && MW.LPQ.on()) { var lp = MW.LPQ.botThink(b, dt, { goTo: goTo, combos: combos, bots: bots, reachable: reachable, hunt: hunt }); if (lp) return lp;   // 玩具城組隊任務第 8 關站箱子
       var dl = Object.keys(g.drops).map(function (k) { return g.drops[k]; }).filter(function (d) { return d.item && MW.LPQ.botItem(d.item.id) && !d.pending && !d.pd && reachable(b, d.x, d.y) && (!d.owner || d.owner === b.id || /^(bot:|party:)/.test(d.owner) || g.t - d.t0 > 15) && (nearestBot(d) === b || g.t - d.t0 > 8); })   /* 8 秒還沒人撿：大家都可以去撿 */.sort(function (a, c) { return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3) - (Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3); })[0];
       if (dl) return goTo(b, { x: dl.x, y: dl.y, tol: 14 }, dt) || {}; }
@@ -500,7 +512,7 @@
   B.partyHtml = function () {
     var p = Q().party, H = '<div style="margin-top:8px"><b>電腦隊員（Lv.' + lvNow() + '）</b>', L = botsShown();
     H += L.length ? L.map(function (x) { var o = x[2], c = o.ct; return '<div class="row"><div class="f">' + esc(x[1]) + '　<small>HP ' + (o.hp || 0) + '/' + (o.hm || 0) + '・' + (MODE[o.md] || '自主') + (c ? '・' + (c === me() ? '你在控制' : '有人在控制') : '') + '</small></div>' +
-      '<button class="btn g" data-b="win" data-id="' + x[0] + '">指令</button><button class="btn' + (B.myCtrl === x[0] ? '' : ' g') + '" data-b="' + (B.myCtrl === x[0] ? 'rel' : 'take') + '" data-id="' + x[0] + '">' + (B.myCtrl === x[0] ? '交還' : '遠端控制') + '</button></div>'; }).join('') : '<div class="det">目前沒有電腦隊員</div>';
+      '<button class="btn g" data-b="win" data-id="' + x[0] + '">指令</button></div>'; }).join('') : '<div class="det">目前沒有電腦隊員</div>';
     H += allHtml();
     if (isLdr()) H += '<div style="margin-top:4px"><small>加入電腦隊員（隊伍最多 30 人，含電腦隊員）：</small><br>' + MW.BOTB.jobs(lvNow()).map(function (j) { return '<button class="btn g" data-b="add" data-id="' + j + '">' + MW.JOBS[j].n + '</button>'; }).join('') + '</div>';
     return H + '</div>';
@@ -512,8 +524,8 @@
     H += '<div style="margin:6px 0">' + [['auto', '自主'], ['hunt', '自主打怪'], ['follow', '跟隨護駕'], ['wait', '待命'], ['pass', '丟出通行證']].map(function (x) { return '<button class="btn' + (o.md === x[0] ? '' : ' g') + '" data-b="' + x[0] + '" data-id="' + id + '">' + x[1] + '</button>'; }).join('') + '</div>';
     if (nSpot) H += '<div style="margin:6px 0"><small>站到第幾個' + spotName() + '：</small><br>' + Array.apply(null, Array(nSpot)).map(function (_, i) { return '<button class="btn g" data-b="spot" data-i="' + i + '" data-id="' + id + '">' + (i + 1) + '</button>'; }).join('') + '</div>';
     H += allHtml();
-    H += '<button class="btn" data-b="' + (mine ? 'rel' : 'take') + '" data-id="' + id + '">' + (mine ? '交還電腦控制' : '手動控制（用你的方向鍵）') + '</button>' + (isLdr() && find(id) ? '<button class="btn g" data-b="del" data-id="' + id + '">移除</button>' : '');
-    H += '<div class="det" style="margin-top:6px;font-size:11px;opacity:.75">自主：自己判斷要做什麼。自主打怪：只打怪。跟隨護駕：跟在下指令的人旁邊，打他附近的怪。待命：站著不動。控制中你的角色不會動，畫面跟著電腦隊員。</div>';
+    H += (isLdr() && find(id) ? '<button class="btn g" data-b="del" data-id="' + id + '">移除</button>' : '');
+    H += '<div class="det" style="margin-top:6px;font-size:11px;opacity:.75">自主：自己判斷要做什麼。自主打怪：只打怪。跟隨護駕：跟在下指令的人旁邊，打他附近的怪。待命：站著不動。</div>';
     return '<div class="win" style="width:min(96vw,420px)"><h3><span>電腦隊員指令</span><button data-a="close">✕</button></h3><div class="wb">' + H + '</div></div>';
   }
   // ---------- 指令視窗：用原著的 NPC 對話視窗（UtilDlgEx：頭像、名字、藍色選項） ----------
@@ -531,7 +543,7 @@
   B.talk = function (id) { var o = G().others[id]; if (!o) return; var mid = G().mapId, nSpot = /^pq[234]$/.test(mid) ? Q().areaOf(+mid.slice(2)).length : 0, mine = B.myCtrl === id;
     var t = o.n + '（' + (MW.JOBS[o.j] || {}).n + ' Lv.' + o.l + '）　HP ' + o.hp + '/' + o.hm + '\r\n目前：' + (MODE[o.md] || '自主') + (o.ct ? '・' + (o.ct === me() ? '你在控制' : '有人在控制') : '') + (mid === 'pq1' ? '\r\n通行券 ' + (o.cp || 0) + ' 張' + (o.ps ? '・有通行證' : '') : '') + '\r\n';
     var C = [['auto', '自主（自己判斷要做什麼）'], ['hunt', '自主打怪'], ['follow', '跟隨護駕（跟在你旁邊，打你附近的怪）'], ['wait', '待命'], ['pass', '丟出通行證']];
-    if (nSpot) C.push(['spot', '站到第幾個' + spotName()]); C.push([mine ? 'rel' : 'take', mine ? '交還電腦控制' : '手動控制（用你的方向鍵）']); if (isLdr() && find(id)) C.push(['del', '移除']); C.push(['all', '全體指令']);
+    if (nSpot) C.push(['spot', '站到第幾個' + spotName()]); if (isLdr() && find(id)) C.push(['del', '移除']); C.push(['all', '全體指令']);
     C.forEach(function (x, i) { t += '#L' + i + '##b' + x[1] + '#k#l\r\n'; });
     ask(face(id), t).then(function (v) { var c = C[v]; if (!c) { done(); return; } if (c[0] === 'all') return allMenu();
       if (c[0] === 'spot') { var t2 = '站到第幾個' + spotName() + '？\r\n'; for (var i = 0; i < nSpot; i++) t2 += '#L' + i + '##b' + (i + 1) + '#k#l　'; return ask(face(id), t2).then(function (k) { done(); if (k >= 0) B.cmd(id, 'spot', k); }); }

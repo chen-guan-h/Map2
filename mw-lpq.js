@@ -165,8 +165,17 @@
     if (!L.st[s]) { L.st[s] = 1; return c.ok(T[s]); }
     var n = NEED[s]; return ask(PASS).then(function (have) {
       if (have >= n) { takeAll(PASS, n); clearStage(s); return c.ok('做得好！你們收集了全部 ' + n + ' 張#b#t4001022##k。'); }
+      if (s === 2 && isLdr() && fix2(n - have)) return c.next('很抱歉，你們還沒有收集到全部 ' + n + ' 張#b#t4001022##k。\r\n……咦？塔裡好像又出現了一些箱子，再找找看吧。');
       return c.next('很抱歉，你們還沒有收集到全部 ' + n + ' 張#b#t4001022##k。'); });
   }
+  // 自訂（防卡關）：第 2 關原著剛好 15 個通行證箱子（第 2 階段 11 個＋陷阱房 4 個），掉的通行證過期、離開地圖沒撿、陷阱房沒打完就出來，都會永遠過不了；
+  //   箱子都打完、地上也沒有通行證時，隊長找橙色氣球就把缺的箱子補回來（陷阱房還有箱子就先讓陷阱箱子再出現）
+  function fix2(miss) { var g = G(), A = '922010200', B = '922010201', RA = L.R[A] = L.R[A] || [], RB = L.R[B] = L.R[B] || [];
+    var open = function (mid, R) { return rlist(mid).filter(function (x, i) { return x[0] === '2202003' && (R[i] || 0) < rlast(x[0]); }).length; };
+    if (open(A, RA) || Object.keys(g.drops).some(function (k) { var d = g.drops[k]; return d.item && d.item.id === PASS; })) return false;
+    var tl = open(B, RB), ti = -1, ch = 0; rlist(A).forEach(function (x, i) { if (x[0] === '2200002') ti = i; }); if (ti >= 0 && (RA[ti] || 0) < rlast('2200002')) return false;   /* 陷阱箱子還沒打：照原著先去打 */ if (ti >= 0 && tl > 0) { ch = 1; RA[ti] = 0; send({ k: 'lrs', m: A, i: ti, s: 0, by: meId(), a: 0 }); }
+    var k = Math.max(0, miss - tl); rlist(A).forEach(function (x, i) { if (k > 0 && x[0] === '2202003' && (RA[i] || 0) >= rlast(x[0])) { RA[i] = 0; send({ k: 'lrs', m: A, i: i, s: 0, by: meId(), a: 0 }); k--; ch = 1; } });
+    return !!ch; }
   function balloon(s) { return function (c) { return stageTalk(c, s); }; }
   function redSign(c) {
     return c.menu('#e#b<組隊任務：次元的裂縫>#k#n\\r\\n    人數：' + MIN + '～' + MAX + ' 人\\r\\n    等級：' + LV0 + '～' + LV1 + '\\r\\n    時間限制：' + (TIME / 60) + ' 分鐘\\r\\n\\r\\n上面有非常危險的怪物，沒辦法再往上走了。要不要和隊員一起合作完成任務？要的話，請讓#b隊長#k來跟我說話。#b\\r\\n#L0#我要參加組隊任務。#l\\r\\n#L1#我想聽更詳細的說明。#l').then(function (v) {

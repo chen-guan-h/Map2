@@ -170,7 +170,7 @@
     function setPad(e) { var r = pad.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - 0.5, dy = (e.clientY - r.top) / r.height - 0.5, t = G.touch;
       // 手機觸控（參考市售手機遊戲）：判定範圍比圖示大（上、左、右各往外多約一半；圖示不變），手指滑出範圍也繼續算；
       //   左右以水平距離為主，往上要明顯往上才算（避免按左右時手指偏上就誤觸「上」）；下面不加大，避免誤趴下、誤下跳
-      t.l = dx < -0.17; t.r = dx > 0.17; t.u = dy < -0.2 && -dy > Math.abs(dx) * 0.45; t.d = dy > 0.17 && dy > Math.abs(dx) * 0.45;
+      var up = dy < -0.17 && -dy >= Math.abs(dx); t.u = up; t.l = !up && dx < -0.17; t.r = !up && dx > 0.17; t.d = dy > 0.17 && dy > Math.abs(dx) * 0.45;   /* 使用者要求：拿掉左上、右上（7、9）斜角，那塊空間以 45 度線平分給上、左、右；下面與左下、右下（1、3）不變 */
       Object.keys(arms).forEach(function (k) { arms[k].classList.toggle('on', !!t[k]); });
       if (t.u && !t._u) { var n = nearNpc(); if (n && !nearPortalOrRope()) UI.talk(n[0]); } t._u = t.u; }
     function endPad() { pid = null; var t = G.touch; t.l = t.r = t.u = t.d = t._u = false; Object.keys(arms).forEach(function (k) { arms[k].classList.remove('on'); }); }

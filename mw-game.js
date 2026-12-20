@@ -166,13 +166,14 @@
       P.anim = 'climb'; P.climbMove = I.u || I.d;
       if (P.y <= R.y0) { var s = G.segAt(R.x, R.y0, 3); if (s) { P.y = s.y; P.seg = s; P.rope = null; } else P.y = R.y0; }
       if (P.y >= R.y1) { P.rope = null; var g2 = G.groundBelow(P.x, P.y - 2); if (g2 && Math.abs(g2.y - P.y) < 6) { P.y = g2.y; P.seg = g2; } }
-      if (I.j && (I.l || I.r) && !P.jHeld) { P.rope = null; P.vy = -JUMP * 0.5; P.vx = (I.l ? -1 : 1) * WALK * G.speedK() * 1.3; G.lastJumpDir = I.l ? -1 : 1; P.face = I.l ? -1 : 1; P.jHeld = 1; G.snd('jump'); }   // 原著：繩上跳要按方向，跳一半高、1.3 倍走路速度
+      if (I.j && (I.l || I.r) && !P.jHeld) { P.offR = P.rope; P.offT = G.t; P.rope = null; P.vy = -JUMP * 0.5; P.vx = (I.l ? -1 : 1) * WALK * G.speedK() * 1.3; G.lastJumpDir = I.l ? -1 : 1; P.face = I.l ? -1 : 1; P.jHeld = 1; G.snd('jump'); }   // 原著：繩上跳要按方向，跳一半高、1.3 倍走路速度
       if (!I.j) P.jHeld = 0; return;
     }
     var onG = !!P.seg;
     // 抓繩：按上（地面在繩子底部）或在繩頂按下
-    if ((I.u || (I.d && onG)) && !P.act) {
-      for (var i = 0; i < G.ropes.length; i++) { var r = G.ropes[i]; if (Math.abs(P.x - r.x) < 16 && ((I.u && (onG || P.vy > 0) && P.y > r.y0 + 4 && P.y <= r.y1 + (onG ? 20 : 6)) || (I.d && onG && P.y <= r.y0 + 1 && r.y0 - P.y <= 10))) { P.rope = r; P.x = r.x; P.seg = null; P.sit = false; P.vx = P.vy = 0; if (I.d) P.y = r.y0 + 6; else P.y = Math.min(P.y, r.y1); return; }   /* 原著：地上按上可抓腳上方 20 內的繩底；空中要往下掉時才抓得到；按下抓腳下 10 內的繩頂 */ }
+    if (I.u) P.upT = G.t; var au = I.u || (!onG && G.t - (P.upT || -9) < 0.2);   /* 抓繩輔助（參考市售手機遊戲）：空中按上 0.2 秒內碰到繩子都算、上升中也能抓、判定範圍放寬；剛從繩子跳開 0.35 秒內不會再抓回同一條 */
+    if ((au || (I.d && onG)) && !P.act) {
+      for (var i = 0; i < G.ropes.length; i++) { var r = G.ropes[i]; if (Math.abs(P.x - r.x) < (onG ? 16 : 24) && !(r === P.offR && G.t - P.offT < 0.35) && ((au && P.y > r.y0 + 4 && P.y <= r.y1 + (onG ? 20 : 24)) || (I.d && onG && P.y <= r.y0 + 1 && r.y0 - P.y <= 10))) { P.rope = r; P.x = r.x; P.seg = null; P.sit = false; P.vx = P.vy = 0; if (I.d && onG) P.y = r.y0 + 6; else P.y = Math.min(P.y, r.y1); return; }   /* 原著：地上按上可抓腳上方 20 內的繩底；按下抓腳下 10 內的繩頂 */ }
     }
     // 傳送點
     if (I.u && onG && !P.portalHeld) { var po = (G.map.portals || []).filter(function (p) { return MW.PORTAL ? MW.PORTAL.near(p, P) : Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; })[0]; if (po) { P.portalHeld = 1; if (!/^__sc:lpq/.test(po.to)) G.snd('portal'); G.enterMap(po.to, po.tp); return; } }
