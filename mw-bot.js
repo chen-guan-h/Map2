@@ -111,18 +111,21 @@
     if (hx != null && X && X.hitFx) setTimeout(function () { X.hitFx(sk, hx, hy, f); }, 200); }
   // 傷害照原著公式（電腦隊員的能力值、裝備、技能等級；mw-botbuild.js）
   function attack(b) {
-    var g = G(); if (b.atkT > g.t || b.rope || dis(b, 'seal') || dis(b, 'stun')) return; var rg = b.rng || 80, m0 = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < rg && dy < 70 + m.h * 0.4; }).sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
-    var A = MW.BOTB.atk(b, m0); if (!A) return;   // 照面前的怪挑技能（屬性弱點）
-    b.atkT = g.t + (A.S.delay || JOB[b.job].cd) * (MW.BOTB.boosted(b) ? 14 / 16 : 1);   /* 快速武器：攻速快 2 級 */ b.act = A.anim || botAct(b.job); b.actT = 0.55; b.hitT = g.t; var sk = A.k, n0 = A.S.hits || 1;
+    var g = G(); if (b.atkT > g.t || b.rope || dis(b, 'stun')) return; var seal = dis(b, 'seal'), BA = seal ? basicA(b) : null, rg = BA ? BA.rng : b.rng || 80, m0 = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < rg && dy < 70 + m.h * 0.4; }).sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
+    var A = BA || MW.BOTB.atk(b, m0); if (!A) return;   // 中封印：同原著只能用普通攻擊   // 照面前的怪挑技能（屬性弱點）
+    b.atkT = g.t + ((A.S ? A.S.delay : A.delay) || JOB[b.job].cd) * (MW.BOTB.boosted(b) ? 14 / 16 : 1);   /* 快速武器：攻速快 2 級 */ b.act = A.anim || botAct(b.job); b.actT = 0.55; b.hitT = g.t; var sk = A.k, n0 = A.S ? A.S.hits || 1 : 1;
     var T = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < A.rng && dy < 70 + m.h * 0.4; })
       .sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); }).slice(0, A.mobs), m = T[0];
     var tx = m ? m.x : b.x + b.face * A.rng, hx = m ? Math.round(m.x) : null, hy = m ? Math.round(m.y - m.h * 0.5) : null;
     botFx(sk, A.fx, b.x, b.y, b.face, tx, hx, hy, n0); NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, sk: sk, fx: A.fx, a: b.act, x: Math.round(b.x), y: Math.round(b.y), f: b.face, tx: Math.round(tx), hx: hx, hy: hy, n: n0 });
     if (MW.LPQ && MW.LPQ.botHit) MW.LPQ.botHit(b, A.rng);   // 玩具城組隊任務：打到面前的箱子
     if (!m) return;
-    var out = []; T.forEach(function (t) { var vs = MW.BOTB.hits(b, t, A); vs.forEach(function (v, j) { g.dmgText(t.x, t.y - t.h - 6 - j * 24, v, v ? 'other' : 'miss', 0.2 + j * 0.08); }); t.hitT = g.t + 0.2; out.push([t.id, vs]); });
+    var out = []; T.forEach(function (t) { var vs = A.basic ? basicHits(b, t) : MW.BOTB.hits(b, t, A); vs.forEach(function (v, j) { g.dmgText(t.x, t.y - t.h - 6 - j * 24, v, v ? 'other' : 'miss', 0.2 + j * 0.08); }); t.hitT = g.t + 0.2; out.push([t.id, vs]); });
     if (g.auth) g.hitMobs(out, b.id); else NET().send('mh', { m: g.mapId, L: out, b: b.id });
   }
+  // 普通攻擊（同玩家沒選技能時：職業的射程、攻擊力 100%、物理命中；射擊類會爆擊）
+  function basicA(b) { return MW.BOTB.withMe(b, function () { var g = G(), J = g.job(), r = J.range || 80; if (r > 150) r += g.passive('rangeAdd') || 0; return { k: null, S: null, l: 0, anim: null, rng: r, fx: J.fx || 'slash', mobs: 1, basic: 1, delay: J.delay, close: J.close }; }); }
+  function basicHits(b, m) { return MW.BOTB.withMe(b, function () { var g = G(), J = g.job(), r = g.atkRange(null), crit = (J.range || 0) > 150 && !J.close ? [g.critRate(), g.passive('critD') || 0] : null, v = g.dmgLine(m, null, 0, r, 100, crit).v; if (Math.random() > g.hitChance(MW.MOBS[m.type], false)) v = 0; if (g.gm && g.gm.oneHit) v = m.hp + 1; return [v]; }); }
   // ---------- 被怪物碰到、喝藥、倒下 ----------
   function hurtCheck(b, dt) {
     var g = G(); b.potT -= dt;
@@ -134,9 +137,12 @@
       if (b.lv >= 35) pc = { on: 1, th: potTh(b), id: 'o2000004' };   // 使用者要求：35 等以上固定喝特殊藥水（不看寵物設定）；平常 HP 低於 70% 就喝，打困難的頭目照頭目一下的最大傷害往上調（最高 95%）
       else pc = (g.me.pet && g.me.pet.hp) || { on: 1, th: 50, id: b.lv >= 20 ? 'potO' : 'potR' };   // 35 等以下沒設定寵物喝藥時：照等級（20 等橙色）
       var PD = pc.id && MW.ITEMS[pc.id]; if (pc.on && PD && b.hp / b.hm * 100 < pc.th) b.hp = Math.min(b.hm, b.hp + (PD.hp || 0) + Math.round(b.hm * (PD.hpR || 0) / 100));
-      if (g.mapId === '922010900' && b.lv < 40) {   // 40 等以下打阿里沙：狙擊藥丸（命中 +10）、攻擊藥丸（法師魔法藥丸、其他戰士藥丸，+5），中了異常狀態就喝萬能藥水
+      if (g.mapId === '922010900' && b.lv < 40) {   // 40 等以下打阿里沙：狙擊藥丸（命中 +10）、攻擊藥丸（法師魔法藥丸、其他戰士藥丸，+5），
         pill(b, 'c2002008'); pill(b, b.job === 'arcane' ? 'c2002007' : 'c2002006');
-        var st = b.me.st, C = MW.ITEMS.c2050004, cu = 0; if (st && C && C.cure) C.cure.forEach(function (n) { if (st[n] && st[n].until > Date.now()) { delete st[n]; cu = 1; } }); } }
+      }
+      // 使用者要求：到哪裡都會喝萬能藥水；照玩家的反應時間，中了以後過 1～2.5 秒才解掉
+      var st = b.me.st, C = MW.ITEMS.c2050004, on = st && C && C.cure ? C.cure.filter(function (n) { return st[n] && st[n].until > Date.now(); }) : [];
+      if (!on.length) b.cureAt = 0; else if (!b.cureAt) b.cureAt = g.t + 1 + Math.random() * 1.5; else if (g.t >= b.cureAt) { on.forEach(function (n) { delete st[n]; }); b.cureAt = 0; } }
   }
   // 藥丸：效果快沒了就再吃；已經有效果更好的就不吃（不會被更低的蓋掉）
   function pill(b, key) { var g = G(), D = MW.ITEMS[key], f = D && D.buff && D.buff[0]; if (!f) return; var pb = b.me.pbuffs = (b.me.pbuffs || []).filter(function (x) { return x.until > g.t; });

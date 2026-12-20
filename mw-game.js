@@ -119,7 +119,7 @@
   // 打中或打空（原著用戶端，每一下各擲一次，回傳 1 打中、0 打空）：物理＝命中×100/(255＋10×怪物比你高的等級)×(0.7～1.3) 小於怪物迴避就打空；
   //   魔法＝(INT/10＋LUK/10)×5×100/(255＋10×等級差)×(0.5～1.2) 小於怪物迴避就打空
   G.hitChance = function (D, magic) { var A = MW.MOBACC && MW.MOBACC[D.id], eva = Math.min(999, A ? A[1] || 0 : 0); if (!eva) return 1; var over = Math.max(0, (D.lv || 0) - G.me.lv), den = over * 10 + 255;
-    if (magic == null ? G.job().magic : magic) { var ma = (Math.floor(G.total('int') / 10) + Math.floor(G.total('luk') / 10)) * 5 * 100 / den; return ma * (0.5 + Math.random() * 0.7) < eva ? 0 : 1; }
+    if (magic == null ? G.job().magic : magic) { var ma = (Math.floor(G.total('int') / 10) * 2 + Math.floor(G.total('luk') / 10)) * 5 * 100 / den;   /* 使用者要求：法師靠智力撐命中（INT 權重 ×2；原著 INT、LUK 一樣重） */ return ma * (0.5 + Math.random() * 0.7) < eva ? 0 : 1; }
     return Math.min(999, G.acc()) * 100 / den * (0.7 + Math.random() * 0.6) < eva ? 0 : 1; };
   G.speedK = function () { return Math.min(1.4, Math.max(0.8, 1 + (G.buff('speed') + G.total('speed')) / 100)) + (G.gm.speed || 0) / 100; };   // 原著：移動速度 80～140%
   G.jumpK = function () { return Math.min(1.23, Math.max(0.8, 1 + (G.buff('jump') + G.total('jump')) / 100)); };   // 原著：跳躍力 80～123%
