@@ -43,7 +43,7 @@
     infighter: [['k5100001', 20], ['k5101006', 20], ['k5101003', 20], ['k5101004', 20], ['k5100000', 10], ['k5101002', 20], ['k5101005', 10]],
     gunslinger: [['k5200000', 20], ['k5201003', 20], ['k5201001', 20], ['k5201002', 20], ['k5201004', 20], ['k5201005', 10], ['k5201006', 20]] };
   // 攻擊用的技能（依序：學了、武器對就用）
-  var ATK = { sword: ['w_power'], fighter: ['w_power'], page: ['w_power'], spearman: ['w_power'], arcane: ['m_claw', 'm_bolt'], fp: ['k2101004', 'm_claw'], il: ['k2201004', 'm_claw'], cleric: ['k2301005', 'm_claw'],
+  var ATK = { sword: ['w_power', 'w_slash'], fighter: ['w_power', 'w_slash'], page: ['w_power', 'w_slash'], spearman: ['w_power', 'w_slash'], arcane: ['m_claw', 'm_bolt'], fp: ['k2101004', 'm_claw'], il: ['k2201004', 'k2201005', 'm_claw'],   /* 使用者要求：會用範圍技能（群體攻擊、雷電術） */ cleric: ['k2301005', 'm_claw'],
     ranger: ['r_double', 'r_blow'], hunter: ['k3101005', 'r_double'], xbowman: ['k3201005', 'r_double'], shade: ['t_lucky'], assassin: ['t_lucky'], bandit: ['k4201005', 't_dstab'],
     brawler: ['p_flash'], infighter: ['k5101003', 'p_flash'], gunslinger: ['k5201001', 'p_double'] };
   // 武器動作（技能本身沒有指定原著動作時）
@@ -96,11 +96,12 @@
   BB.hm = function (b) { return withMe(b, function () { return Math.max(1, G().hpMax()); }); };
   BB.spd = function (b) { return withMe(b, function () { return 1 + (G().buff('speed') || 0) / 100; }); };
   // 這次攻擊用的技能
-  BB.atk = function (b, mob) { var j = b.j2 || b.job, L = ATK[j] || ATK[b.job]; return withMe(b, function () {
+  BB.atk = function (b, mob, cnt) { var j = b.j2 || b.job, L = ATK[j] || ATK[b.job]; return withMe(b, function () {
     var best = null, bv = -1;   // 學了的攻擊技能裡，挑一次傷害（期望值）最高的
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = b.me.skills[k] || 0; if (!S || !l || (S.w && !S.w())) continue;
       var Sx = Object.assign({ id: k }, S), r = G().atkRange(Sx), ev = (r[0] + r[1]) / 2 * (S.magic ? 1 : (S.dmg ? S.dmg(l) : 100) / 100) * (S.hitsT ? +S.hitsT(l) || S.hits || 1 : S.hits || 1) / (S.delay || 0.8);
       var el = mob && S.magic && MW.SKELEM[S.o || S.sid], ea = el && MW.MOBELEM[MW.MOBS[mob.type].id], dg = ea ? +((new RegExp(el + '(\\d)').exec(ea) || [])[1] || 0) : 0; if (dg === 1) ev = 0; else if (dg === 2) ev *= 0.5; else if (dg === 3) ev *= 1.5;   // 看怪物的屬性（弱點、抗性、無效）
+      if (cnt) { var rg3 = S.rangeT ? S.rangeT(l) || S.range : S.range || 80, nm = cnt(rg3), mx = S.splash ? 6 : S.mobsT ? S.mobsT(l) : S.mobs || 1; ev = nm ? ev * Math.min(nm, mx) : ev * 0.01; }   // 一次期望傷害 × 打得到的怪數（射程內沒有怪的技能幾乎不選）
       if (ev > bv) { bv = ev; best = [k, S, l]; } }
     if (!best) return null; return (function (k, S, l) {
       var w = (WT[j] || [])[0], an = S.anim && S.anim.indexOf('raw:') === 0 ? S.anim : WACT[w] ? 'raw:' + WACT[w][Math.floor(Math.random() * WACT[w].length)] : null;

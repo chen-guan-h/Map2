@@ -424,6 +424,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   function heal(id, S2, l) { var m = G.me, P = G.pl, MAD = Math.min(1999, G.total('matk') + G.total('int')), b0 = box(S2.box, l), bx = [[Math.trunc(b0[0][0] * 0.6), Math.trunc(b0[0][1] * 0.6)], [Math.trunc(b0[1][0] * 0.6), Math.trunc(b0[1][1] * 0.6)]];
     var Q = MW.QUEST, p = Q && Q.party, mem = [];
     if (p) p.mem.forEach(function (x) { if (x[0] === (NET.me || 'me')) return; var o = G.others[x[0]]; if (!o || o.m !== G.mapId || o.dead) return; var dx = (o.x - P.x) * P.face; if (dx < bx[0][0] || dx > bx[1][0] || o.y - P.y < bx[0][1] - 40 || o.y - P.y > bx[1][1] + 40) return; mem.push(x[0]); });
+    mem = mem.map(function (k) { var o = G.others[k]; return [k, o && o.bot ? 1 : 0, o && o.hm ? o.hp / o.hm : 1]; }).sort(function (a, c) { return (a[1] - c[1]) || (a[2] - c[2]); }).slice(0, 5).map(function (x) { return x[0]; });   // 原著：治癒最多 6 人（自己＋5 名隊員）；真人優先，其次血量少的
     var mc = (S2.mc && S2.mc(l)) || 6, T = mobsIn(P.x, P.y, bx, P.face).filter(function (mb) { return MW.J2.undead[mb.type]; }).sort(function (a, c) { return (+a.id.replace(/\D/g, '') || 0) - (+c.id.replace(/\D/g, '') || 0); }).slice(0, Math.max(1, Math.min(15, mc) - (mem.length + 1)));
     var n = mem.length + 1 + T.length, hp = S2.hpP(l), INT = G.total('int'), LUK = G.total('luk'), amt = MW.J2.healAmt(INT, LUK, MAD, hp, n);
     m.hp = Math.min(G.hpMax(), m.hp + amt); G.dmgText(P.x, P.y - 80, amt, 'heal', 0);

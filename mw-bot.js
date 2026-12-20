@@ -112,10 +112,10 @@
   // 傷害照原著公式（電腦隊員的能力值、裝備、技能等級；mw-botbuild.js）
   function attack(b) {
     var g = G(); if (b.atkT > g.t || b.rope || dis(b, 'stun')) return; var seal = dis(b, 'seal'), BA = seal ? basicA(b) : null, rg = BA ? BA.rng : b.rng || 80, m0 = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < rg && dy < 70 + m.h * 0.4; }).sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
-    var A = BA || MW.BOTB.atk(b, m0); if (!A) return;   // 中封印：同原著只能用普通攻擊   // 照面前的怪挑技能（屬性弱點）
+    var A = BA || MW.BOTB.atk(b, m0, function (r2) { return mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < r2 && dy < 70 + m.h * 0.4; }).length; }); if (!A) return;   /* 使用者要求：看射程內有幾隻怪挑技能，怪多時用範圍技能 */   // 中封印：同原著只能用普通攻擊   // 照面前的怪挑技能（屬性弱點）
     b.atkT = g.t + ((A.S ? A.S.delay : A.delay) || JOB[b.job].cd) * (MW.BOTB.boosted(b) ? 14 / 16 : 1);   /* 快速武器：攻速快 2 級 */ b.act = A.anim || botAct(b.job); b.actT = 0.55; b.hitT = g.t; var sk = A.k, n0 = A.S ? A.S.hits || 1 : 1;
     var T = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < A.rng && dy < 70 + m.h * 0.4; })
-      .sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); }).slice(0, A.mobs), m = T[0];
+      .sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); }).slice(0, A.mobs), m = T[0]; if (m && A.S && A.S.splash) T = T.concat(mobsHere().filter(function (o) { return o !== m && Math.abs(o.x - m.x) < 100 && Math.abs(o.y - m.y) < 60; }).slice(0, 5));   /* 爆裂箭：打中的那隻周圍一起爆 */
     var tx = m ? m.x : b.x + b.face * A.rng, hx = m ? Math.round(m.x) : null, hy = m ? Math.round(m.y - m.h * 0.5) : null;
     botFx(sk, A.fx, b.x, b.y, b.face, tx, hx, hy, n0); NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, sk: sk, fx: A.fx, a: b.act, x: Math.round(b.x), y: Math.round(b.y), f: b.face, tx: Math.round(tx), hx: hx, hy: hy, n: n0 });
     if (MW.LPQ && MW.LPQ.botHit) MW.LPQ.botHit(b, A.rng);   // 玩具城組隊任務：打到面前的箱子
@@ -349,11 +349,11 @@
   function support(b) { var g = G(), L = SUP[b.j2] || []; if (b.dead || b.rope || b.ctrl || (b.supT || 0) > g.t || dis(b, 'seal') || dis(b, 'stun')) return null;
     var M = members().filter(function (x) { return !x.dead && nearXY(b, x, 260, 130); });
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || !l) continue; if (S.t !== 'heal' && l < Math.min(10, S.max || 20)) continue;   // 使用者要求：增益技能不到 10 點不放（時間太短）
-      if (S.t === 'heal') { var hurt = M.filter(function (x) { return x.hm && x.hp / x.hm < (x.b ? 0.6 : 0.9); }); if (!hurt.length) continue;
+      if (S.t === 'heal') { var hurt = M.filter(function (x) { return x.hm && (x.b ? x.hp / x.hm < 0.6 : x.hp < x.hm); }); if (!hurt.length) continue;   // 使用者要求：真人隊員只要沒滿血就補，以補滿為優先
         var M6 = M.filter(function (x) { return x.b === b; }).concat(M.filter(function (x) { return x.b !== b; }).sort(function (x, y) { return ((x.b ? 1 : 0) - (y.b ? 1 : 0)) || (x.hp / (x.hm || 1) - y.hp / (y.hm || 1)); }).slice(0, 5));   // 原著：治癒最多 6 人（自己＋5 名隊員）；真人隊員優先，其次血量最少的
         var V = MW.BOTB.int(b), amt = MW.J2.healAmt(V[0], V[1], V[2], S.hpP(l), Math.max(1, M6.length));   // 原著群體治癒（同玩家的算法）
         M6.forEach(function (x) { if (x.k === 'me') { if (NET().handlers.j2h) NET().handlers.j2h({ hp: amt, n: b.n }); } else if (x.hu) NET().send('j2h', { hp: amt, n: b.n }, x.k); else if (x.b) { x.b.hp = Math.min(x.b.hm, x.b.hp + amt); g.dmgText(x.b.x, x.b.y - 80, amt, 'heal', 0); } });
-        castFx(b, k); b.supT = g.t + 1.5; return {}; }
+        castFx(b, k); b.supT = g.t + (S.delay || 0.6) + 0.1; return {}; }   // 一次治癒的動作時間到了就能再補
       var bf = b.bf || (b.bf = {}), lf = Math.min(10, S.dur(l) * 0.25), need = M.filter(function (x) { if (x.k === 'me') return !(g.me.buffs || []).some(function (y) { return y.id === k && y.until > g.t + lf; }); if (x.b) return !MW.BOTB.hasBuff(x.b, k, lf); return !((bf[k + x.k] || 0) > g.t); });
       if (!need.length) continue;
       M.forEach(function (x) { if (x.k === 'me') { if (NET().handlers.j2b) NET().handlers.j2b({ id: k, l: l, n: b.n }); } else if (x.hu) { NET().send('j2b', { id: k, l: l, n: b.n }, x.k); bf[k + x.k] = g.t + S.dur(l) - lf; } else if (x.b) { MW.BOTB.addBuff(x.b, k, l); if (x.b !== b) { var X = MW.MSFX; if (X && X.add) X.add(k, 'aff', x.b.x, x.b.y, x.b.face); } } });
@@ -371,7 +371,7 @@
   // 使用者要求：電腦隊員隨時注意真人隊員（隊長自己看得到實際狀態；其他真人用施放時間推算）的隊伍增益，沒了就走過去補（站位關卡、站箱子時不離開）
   function rebuff(b, dt) { var g = G(), L = SUP[b.j2] || []; if (b.dead || b.rope || b.ctrl || b.mode === 'wait' || b.mode === 'spot' || (b.supT || 0) > g.t || /^pq[234]$/.test(g.mapId) || g.mapId === '922010800' || dis(b, 'seal') || dis(b, 'stun')) return null;
     // 使用者要求：僧侶的第一任務是保護玩家——真人隊員受傷就馬上過去補血；平常（含組隊任務）都跟在玩家身邊，只打玩家附近的怪
-    if (b.j2 === 'cleric' && b.mode === 'auto') { var hurt = members().filter(function (x) { return (x.k === 'me' || x.hu) && !x.dead && x.hm && x.hp / x.hm < 0.9 && reachable(b, x.x, x.y); }).sort(function (x, y) { return x.hp / x.hm - y.hp / y.hm; })[0], w0 = hurt || healTgt();
+    if (b.j2 === 'cleric' && b.mode === 'auto') { var hurt = members().filter(function (x) { return (x.k === 'me' || x.hu) && !x.dead && x.hm && x.hp < x.hm && reachable(b, x.x, x.y); }).sort(function (x, y) { return x.hp / x.hm - y.hp / y.hm; })[0], w0 = hurt || healTgt();
       if (w0 && !nearXY(b, w0, 200, 100)) { if (hurt) B.say(b, 'hl' + b.id, '我來幫你補血！', 20); return goTo(b, { x: w0.x, y: w0.y, tol: 50 }, dt) || {}; }
       if (w0 && (MW.LPQ && MW.LPQ.on() || Q().pq())) { var hc0 = hunt(b, dt, w0.x, 220, w0.y); return hc0 && hc0.atk ? hc0 : {}; } }
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || S.t === 'heal' || l < Math.min(10, S.max || 20)) continue; var lf = Math.min(10, S.dur(l) * 0.25), bf = b.bf || (b.bf = {});
