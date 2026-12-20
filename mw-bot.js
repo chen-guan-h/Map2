@@ -131,7 +131,7 @@
     Object.keys(g.mobs).forEach(function (k) { var m = g.mobs[k]; if (m.dead || b.inv > 0) return; var my = m.y + (m.yo || 0);
       if (Math.abs(m.x - b.x) < m.w * 0.4 + 12 && b.y > my - m.h * 0.85 && b.y - 60 < my) { var d = MW.BOTB.taken(b, MW.MOBS[m.type].atk, false, m); if (b.reflect) { var rf = b.reflect; b.reflect = null; g.dmgText(rf[0].x, rf[0].y - rf[0].h - 6, rf[1], 'other', 0.1); if (g.auth) g.hitMobs([[rf[0].id, [rf[1]]]], b.id); else NET().send('mh', { m: g.mapId, L: [[rf[0].id, [rf[1]]]], b: b.id }); } if (d > 0) hit(b, d, m.x); else { b.inv = 1.5; g.dmgText(b.x, b.y - 80, 0, 'hurt', 0); } } });
     die(b);
-    if (b.potT <= 0) { b.potT = 0.5; var pc = (g.me.pet && g.me.pet.hp) || { on: 1, th: 50, id: 'potR' }, PD = pc.id && MW.ITEMS[pc.id];   // 自動喝藥：照寵物自動喝藥的設定（每 0.5 秒檢查、低於設定的 % 就喝設定的藥水），瓶數不限
+    if (b.potT <= 0) { b.potT = 0.5; var lvP = b.lv >= 60 ? 'o2000004' : b.lv >= 35 ? 'potW' : b.lv >= 20 ? 'potO' : 'potR', pc = (g.me.pet && g.me.pet.hp) || { on: 1, th: 50, id: lvP }, PD = pc.id && MW.ITEMS[pc.id];   // 沒設定寵物喝藥時：照等級用適合的藥水（20 等橙色、35 等白色、60 等特殊藥水）   // 自動喝藥：照寵物自動喝藥的設定（每 0.5 秒檢查、低於設定的 % 就喝設定的藥水），瓶數不限
       if (pc.on && PD && b.hp / b.hm * 100 < pc.th) b.hp = Math.min(b.hm, b.hp + (PD.hp || 0) + Math.round(b.hm * (PD.hpR || 0) / 100)); }
   }
   function hit(b, d, mx) { var g = G(); b.hp -= d; b.inv = 1.5; b.hitT = g.t; g.dmgText(b.x, b.y - 80, d, 'hurt', 0); if (!b.rope) { b.vy = -230; b.vx = (b.x > mx ? 1 : -1) * 110; b.seg = null; b.knock = 1; b.act = null; } }
@@ -268,7 +268,7 @@
     var J = { rng: b.rng || JOB[b.job].rng }, sk = b.skip || (b.skip = {}), L = mobsHere().filter(function (m) { return (cx == null || Math.abs(m.x - cx) < cr) && (cy == null || Math.abs(m.y - cy) < 160) && !(sk[m.id] > G().t) && (m === b.tgt || reachable(b, m.x, m.y) || (b.rng >= 250 && shootSpot(b, m)) || Math.abs(m.x - b.x) < J.rng * 0.7 && Math.abs(m.y - b.y) < 50); }); if (!L.length) return null;
     var taken = function (m) { return bots().some(function (x) { return x !== b && x.tgt === m; }) ? 500 : 0; };   // 分散打不同的怪
     var bp = b.seg && platOf(b.seg), same = function (m) { var s = G().segAt(m.x, m.y, 6); return bp && s && s._p === bp ? 0 : 600; };   // 同一個平台上的怪優先（不用一直爬上爬下）
-    var foc = B.focus && !B.focus.dead && L.indexOf(B.focus) >= 0 ? B.focus : null, pri = function (m) { return prio(m) + (foc ? 0 : taken(m)); };
+    var foc = B.focus && !B.focus.dead && L.indexOf(B.focus) >= 0 ? B.focus : null, pri = function (m) { return prio(m) + (foc ? 0 : taken(m)) - (b.rng >= 400 && !reachable(b, m.x, m.y) ? 3000 : 0); };   // 走不到、只有遠距離打得到的怪（例如玩具城第 7 關對面平台的拉茲鼠）：射程遠的電腦隊員優先負責
     var keep = b.tgt && L.indexOf(b.tgt) >= 0 && ((b.tgtPT || 0) > G().t || (b.edge && G().t - (b.tgtW0 || 0) < 10));   // 每 2 秒重新判斷一次優先目標；正在照路線走過去（爬繩、跳台階）的目標最多跟 10 秒，不要一直換目標來回走
     var m = foc || (keep ? b.tgt : L.sort(function (a, c) { return (same(a) + Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3 + pri(a)) - (same(c) + Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3 + pri(c)); })[0]);
     if (!keep) b.tgtPT = G().t + 2;
@@ -286,8 +286,8 @@
     return r || {};
   }
   // 遠距離攻擊的站位：跟怪物差不多高、在射程內、走得到的平台位置（例如玩具城第 7 關隔著缺口打對面的拉茲鼠）
-  function shootSpot(b, m) { var g = G(), c = b.ssC || (b.ssC = {}); if (c[m.id] && c[m.id].t > g.t) return c[m.id].s; var NV2 = navMap(), R = b.rng * 0.9, best = null, bs = 1e9, mh = m.h || 50;
-    NV2.L.forEach(function (p) { [p.x0 + 8, p.x1 - 8, Math.max(p.x0 + 8, Math.min(p.x1 - 8, m.x))].forEach(function (x) { var y = NV2.yAt(p, x), d = Math.abs(x - m.x); if (d > R || d < 60) return; if (Math.abs((m.y - mh * 0.5) - (y - 35)) > 60 + mh * 0.3) return;
+  function shootSpot(b, m) { var g = G(), c = b.ssC || (b.ssC = {}); if (c[m.id] && c[m.id].t > g.t) return c[m.id].s; var NV2 = navMap(), R = b.rng * 0.9, best = null, bs = 1e9, mh = m.h || 50, gm = g.groundBelow(m.x, m.y - 5), my0 = gm && gm.y - m.y < 120 ? gm.y : m.y;   /* 怪物跳起來時用牠站的平台算高度 */
+    NV2.L.forEach(function (p) { [p.x0 + 8, p.x1 - 8, Math.max(p.x0 + 8, Math.min(p.x1 - 8, m.x))].forEach(function (x) { var y = NV2.yAt(p, x), d = Math.abs(x - m.x); if (d > R || d < 60) return; if (Math.abs((my0 - mh * 0.5) - (y - 35)) > 60 + mh * 0.3) return;
       var sc = d * 0.2 + Math.abs(x - b.x) + Math.abs(y - b.y) * 2; if (sc < bs && reachable(b, x, y)) { bs = sc; best = { x: x, y: y, tol: 8 }; } }); });
     c[m.id] = { t: g.t + 3, s: best }; return best; }
   // 弓箭手（使用者要求）：跟怪物保持距離（110 以內就退開），優先站到有利的位置：怪物少、跟怪物不同平台（怪物走不過來）、比怪物高一點

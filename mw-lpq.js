@@ -177,12 +177,14 @@
       if (!start()) return c.ok('你們現在還不能開始組隊任務：可能是隊伍人數不在範圍內、有隊員不符合參加資格，或有隊員不在這張地圖。'); });
   }
   function stage6(c) { return c.ok('請找出正確的數字組合，爬到最上面。'); }
+  var W8MAX = 30;   // 第 8 關：錯 30 次後，第 31 次一定通過（電腦隊員每排一種約 8 秒，約 4 分鐘）
   function stage8(c) {
     var s = 8; if (!L) return c.ok('無對話'); if (cleared(s)) return c.next('快往下一關吧，傳送點已經開了！'); if (!isLdr()) return c.next('請讓#b隊長#k來跟我說話。');
     if (!L.st[s]) { L.st[s] = 1; return c.ok('你好，歡迎來到#b第 8 階段#k。在這一關，請讓 5 名隊員站到那些箱子上，排出正確的組合來打開下一關。每個要算進組合的箱子上只能站 1 個人。'); }
     var B = onBox();
     if (B.n === 5) { var ok = L.combo.every(function (v, i) { return v === (B.on[i] ? 1 : 0); }) && B.on.every(function (v) { return v <= 1; });
-      if (ok) { clearStage(s); return; } if (!MW.BOT || !MW.BOT.settled || MW.BOT.settled()) { L.tries = (L.tries || 0) + 1; L.w8 = 1; } wrong(s); return; }
+      L.w8n = (L.w8n || 0) + 1;   // 使用者要求：錯了 30 次（約 4 分鐘的量）就算通過
+      if (ok || L.w8n > W8MAX) { if (!ok) G().sys('你們已經試了很多次，箱子終於有了反應……通往下一關的門打開了。'); clearStage(s); return; } if (!MW.BOT || !MW.BOT.settled || MW.BOT.settled()) { L.tries = (L.tries || 0) + 1; L.w8 = 1; } wrong(s); return; }
     return c.next('看來你們還沒找到那 5 個箱子。請想想別的組合。只能有 5 個人站在箱子上，而且如果移動了可能就不算答案，請記住這點。加油！');
   }
   function stage9(c) {
