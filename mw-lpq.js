@@ -245,13 +245,15 @@
   function sync4(mid) { var g = G(); if (!ROOMS[mid] || !MW.MSMAP.data[mid] || !MW.MSMAP.data[mid]._ok) return; var v = vr4(mid), A = Object.keys(g.mobs).map(function (k) { return g.mobs[k]; }).filter(function (m) { return !m.dead && MW.MOBS[m.type].id === ROOMS[mid][0]; });
     if (!v.seen && A.length) { v.seen = 1; while (A.length > v.left) { var m = A.pop(); delete g.mobs[m.id]; } return; }
     if (v.seen && A.length < v.left) v.left = A.length; }
+  var TRAP = '922010201'; function trapOpen() { var A = '922010200', R = L.R[A] || [], ok = false; rlist(A).forEach(function (x, i) { if (x[0] === '2200002' && (R[i] || 0) >= rlast(x[0])) ok = true; }); return ok && left5(TRAP) > 0; }
   K.room = function (b, dt, T) { var g = G(), mid = g.mapId, st = stageOf(mid);
-    if (!L || !isLdr() || (st !== 4 && st !== 5) || cleared(st) || b.dead || b.away || b.mode !== 'auto') { if (b.rm) { b.rm = null; b.dps4 = null; } return false; }
-    if (st === 4) sync4(mid); else if (b.rm && ROOMS5.indexOf(b.rm) < 0) b.rm = null; if (st === 4 && b.rm && !ROOMS[b.rm]) b.rm = null;
-    if (!b.rm || (st === 4 ? vr4(b.rm).left <= 0 : left5(b.rm) <= 0)) { b.rm = null; assign(T, st); }
+    var s2 = st === 2 && mid === '922010200';   /* 使用者要求：陷阱房沒打完隊長就出來，電腦隊員自己留在陷阱房打完、撿完交給隊長 */
+    if (!L || !isLdr() || (st !== 4 && st !== 5 && !s2) || cleared(st) || b.dead || b.away || b.mode !== 'auto') { if (b.rm) { b.rm = null; b.dps4 = null; } return false; }
+    if (st === 4) sync4(mid); else if (s2) { if (b.rm && b.rm !== TRAP) b.rm = null; } else if (b.rm && ROOMS5.indexOf(b.rm) < 0) b.rm = null; if (st === 4 && b.rm && !ROOMS[b.rm]) b.rm = null;
+    if (!b.rm || (st === 4 ? vr4(b.rm).left <= 0 : left5(b.rm) <= 0)) { b.rm = null; if (s2) { if (trapOpen() && T.bots().filter(function (x) { return x.rm === TRAP; }).length < Math.min(2, left5(TRAP))) { b.rm = TRAP; g.sys(b.n + ' 留在塔的陷阱，把剩下的箱子打完', 'exp'); } } else assign(T, st); }
     if (!b.rm || b.rm === mid) return false;   // 隊長在同一間（或沒有房間可去）：實際出現在這裡
     var o = g.others[b.id]; if (o) { o.m = b.rm; o.seen = g.t; o.hp = b.hp; }
-    if (st === 5) { if ((MW.QD && MW.QD.count ? MW.QD.count(4001022) : 0) >= NEED[5]) return true;   // 已經夠交了：不用再打
+    if (st === 5 || s2) { if ((MW.QD && MW.QD.count ? MW.QD.count(4001022) : 0) >= NEED[st]) return true;   // 已經夠交了：不用再打
       b.vt = (b.vt || 0) + dt * (b.spd || 1); if (b.vt >= 30) { b.vt = 0; var r5 = b.rm, R = (L.R[r5] = L.R[r5] || []); rlist(r5).some(function (x, i) { if (x[0] === '2202003' && (R[i] || 0) < rlast(x[0])) { R[i] = rlast(x[0]); send({ k: 'lrs', m: r5, i: i, s: R[i], by: meId(), a: 0 }); return true; } return false; });
         give1(b, '在' + ((MW.MAPS[r5] || {}).n || '房間') + '打破了箱子'); } return true; }   // 原著的房間是很高的塔：爬上去、打 4 下、撿卡片，一個箱子約 30 秒
     var R4 = ROOMS[b.rm], D = MW.MOBS[mobKey(R4[0])], v = vr4(b.rm);

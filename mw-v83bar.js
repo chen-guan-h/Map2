@@ -87,12 +87,12 @@
     // 下方：左快捷欄（左下角）｜狀態列｜右快捷欄（右下角），剛好接滿整個寬度；狀態列多出來的寬度給聊天長條
     function layout() { var LW = Math.max(LPW * LK, NAME_W), RW = RPW * QK, need = BAR_W + LW + RW;   // 左邊留給原著等級、名字面板（左方向鍵是透明的，疊在上面）
       S.U = Math.max(0.6, Math.min(R.vw / need, 2)); S.W = R.vw / S.U; S.H = R.vh / S.U; S.y = Math.ceil(S.H) - BAR_H;
-      S.ox = LW; S.bw = Math.max(BAR_W, S.W - LW - RW); S.sw = S.bw - 190; BAND_W = S.sw; CHAT.w = S.sw - 84 - 32; TABS_X = S.sw + 6;
+      S.ox = LW; S.bw = Math.max(BAR_W, S.W - LW - RW); S.sw = S.bw - 190; BAND_W = S.sw; CHAT.x = 84 - NAME_W; CHAT.w = S.sw - 84 - 32 + NAME_W; TABS_X = S.sw + 6;   /* 聊天列照原著從等級面板上方開始 */
       big[0].x = S.sw + 11; big[1].x = S.sw + 65; big[2].x = S.sw + 119; tabs.forEach(function (b, i) { b.x = TABS_X + 30 * i; }); quickBt.x = quickBtD.x = TABS_X + 150; maxBt.x = minBt.x = S.sw - 30;
       var mb = MW.V83MINI && MW.V83MINI.box(); S.nx = mb && mb.x < 10 && mb.y < 10 ? mb.x + mb.w : 0; S.ny = 0; }   /* 表情列接在原著小地圖右邊 */
     function quickBox() { var w = RPW * QK, h = RPH * QK; return { x: S.W - w, y: S.H - h, w: w, h: h }; }
     function leftBox() { var w = LPW * LK, h = LPH * LK; return { x: 0, y: S.H - h, w: w, h: h }; }   // 左方向鍵：左下角
-    function bandX() { return 0; }
+    function bandX() { return -NAME_W; }   // 原著：聊天列和等級名字面板同寬起頭
     function emoBt() { var n = A.bt.QuickSlot.normal; return { x: S.nx + 2, y: 2, w: n[3], h: n[4] }; }   // 表情列接在小地圖右邊
     function emoBox() { var w = 291 * EK, h = 47 * EK, b = emoBt(); return { x: b.x + b.w + 2, y: 0, w: w, h: h }; }
     function panelAt(q, x, y, P, K) { if (x < q.x || y < q.y || x >= q.x + q.w || y >= q.y + q.h) return -1; var lx = (x - q.x) / K, ly = (y - q.y) / K, g = Math.floor((P === L9 ? LG : RG) / 2) + 1;
@@ -131,8 +131,8 @@
       var B2 = A.base.backgrnd2, sw = S.sw;
       part(c, A.base.backgrnd, 0, 0, Math.min(800, S.bw), BAR_H, 0, Y, S.bw, BAR_H);
       // 原著底圖 backgrnd2 拆開：上排聊天長條（左段原樣、中段拉長、右端收邊）；下排只留 HP／MP／EXP 面板（等級、名字面板移到左上）
-      part(c, B2, 0, 0, 90, 30, 0, Y); part(c, B2, 90, 0, 473, 30, 90, Y, sw - 7 - 90, 30); part(c, B2, 563, 0, 7, 30, sw - 7, Y); part(c, B2, 209, 30, 361, 41, 0, Y + 30);
-      if (S.chat === 1) chatLog(c); else { draw(c, A.base.chatTarget, 1, Y + 8); text(c, '全體', 5, Y + 11); }
+      part(c, B2, 0, 0, 90, 30, -NAME_W, Y); part(c, B2, 90, 0, 473, 30, 90 - NAME_W, Y, sw - 7 - 90 + NAME_W, 30); part(c, B2, 563, 0, 7, 30, sw - 7, Y); part(c, B2, 209, 30, 361, 41, 0, Y + 30);
+      if (S.chat === 1) chatLog(c); else { draw(c, A.base.chatTarget, 1 - NAME_W, Y + 8); text(c, '全體', 5 - NAME_W, Y + 11); }
       var gx = GAUGE.x, gy = Y + GAUGE.y, hm = G.hpMax(), mm = G.mpMax(), need = MW.expNeed(me.lv) || 1;
       draw(c, A.gauge.bar, gx, gy);
       var gw = { hp: slide('hp', FILLS.hp.w - Math.floor(FILLS.hp.w * Math.max(0, me.hp) / Math.max(1, hm))), mp: slide('mp', FILLS.mp.w - Math.floor(FILLS.mp.w * Math.max(0, me.mp) / Math.max(1, mm))),
@@ -203,10 +203,9 @@
     function namePanel(c, me) { var x = S.ox - NAME_W, y = S.y + 36; part(c, A.base.backgrnd, 0, 0, NAME_W, BAR_H, x, S.y); part(c, A.base.backgrnd2, 0, 36, 209, 35, x, y);
       var lv = String(me.lv), lx = x + (me.lv < 10 ? 50 : me.lv < 100 ? 44 : 38); for (var i = 0; i < lv.length; i++) { var d = A.levelNo[lv[i]]; draw(c, d, lx, y + 11, d[3], d[4]); lx += 11; }
       text(c, G.job().n, x + 87, y + 3); text(c, me.name, x + 87, y + 17); }
-    // 原著倒數計時器（Map.wz Obj/etc.img timer＋clock/fontTime）：畫面上方中間；一小時以上顯示時、分。組隊任務設定 MW.V83BAR.clockEnd（圖在 mw-ms-kpq.js）
+    // 原著倒數計時器（Map.wz Obj/etc.img timer＋clock/fontTime）：畫面最上面、表情列右邊（使用者要求的固定位置）；一小時以上顯示時、分。組隊任務設定 MW.V83BAR.clockEnd（圖在 mw-ms-kpq.js）
     function clockDraw(c) { var end = MW.V83BAR && MW.V83BAR.clockEnd, K = window.MW_KPQ && window.MW_KPQ.clock; if (!end || !K) return;
-      var left = Math.max(0, Math.ceil((end - Date.now()) / 1000)), hr = left >= 3600, bg = hr ? K.bgh : K.bg, bx = Math.round((S.W - bg[3]) / 2), by = 22;
-      var e = S.emo ? emoBox() : null; if (e && e.x < bx + bg[3] && e.x + e.w > bx && by < e.y + e.h) by = Math.ceil(e.y + e.h) + 2;   // 不要蓋到表情列
+      var left = Math.max(0, Math.ceil((end - Date.now()) / 1000)), hr = left >= 3600, bg = hr ? K.bgh : K.bg, e = S.emo ? emoBox() : emoBt(), bx = Math.round(e.x + e.w + 2), by = 0;   // 使用者要求：固定在最上面、表情列右邊
       draw(c, bg, bx, by, bg[3], bg[4]); function two(n) { return (n < 10 ? '0' : '') + n; } function put(ch, x) { var d = K.d[ch]; if (d) draw(c, d, bx + x, by + 11, d[3], d[4]); return d ? d[3] : 0; }
       if (hr) { var h = two(Math.min(99, Math.floor(left / 3600))), m = two(Math.floor(left / 60) % 60); put(h[0], 98); put(h[1], 124); put(m[0], 176); put(m[1], 202); }
       else { var mm = two(Math.floor(left / 60)), ss = two(left % 60), x = 105; [mm[0], mm[1], 'comma', ss[0], ss[1]].forEach(function (ch) { x += put(ch, x); }); } }
@@ -235,7 +234,7 @@
       var nearP = ((G.map && G.map.portals) || []).some(function (p) { return MW.PORTAL ? MW.PORTAL.near(p, P) : Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; });
       var nearR = (G.ropes || []).some(function (r) { return Math.abs(P.x - r.x) < 16 && P.y > r.y0 + 4 && P.y <= r.y1 + 20; }); return nearP || nearR ? 'u' : 'j'; }
     function releaseSlot(pid) { var h = holds[pid]; if (!h) return; delete holds[pid];
-      if (!h.cancel && h.arr === G.me.quick && Date.now() - h.t0 < 250) { if (h.pend) UI.useItemId(h.sl.id); else if (h.sl.t === 'skill' && !h.cast && !G.pl.dead) G.useSkill(h.sl.id); }   // 點一下：用道具／放技能；長按 0.25 秒以上不用
+      if (!h.cancel && h.arr === G.me.quick && Date.now() - h.t0 < 250) { if (h.pend) UI.useItemId(h.sl.id); else if (h.sl.t === 'skill' && !h.cast && !G.pl.dead && !G.pl.act) G.useSkill(h.sl.id); }   /* 原著：上一招的動作還沒做完，快速連點不會再出招（以前會打斷重來、特效疊在一起） */   // 點一下：用道具／放技能；長按 0.25 秒以上不用
       var k = hk(h); if (!k) return;
       var still = Object.keys(holds).some(function (p) { return hk(holds[p]) === k; }); if (!still) setTimeout(function () { if (!Object.keys(holds).some(function (p) { return hk(holds[p]) === k; })) G.touch[k] = false; }, Math.max(0, 80 - (Date.now() - h.t0))); }   // 至少按住幾個畫面，快速點一下也有效
     function dropHolds() { holds = {}; pad = {}; Object.keys(HOLD).forEach(function (k) { G.touch[HOLD[k]] = false; }); }
@@ -251,7 +250,7 @@
       if (S.menu && bx >= S.menu.x && bx < S.menu.x + A.menu[S.menu.name].bg[3] && p.y >= S.y + S.menu.y && p.y < S.y) return 'bar';
       var sa = slotRef(p.x, p.y); if (typeof sa === 'object') return 'slot'; if (sa === -2) return 'quickpanel';
       if (sHit(bx, p.y) != null) return 'cscroll';
-      if (by >= 0 && bx >= 0 && bx < S.bw) return 'bar';
+      if (by >= 0 && bx >= (by < 30 ? -NAME_W : 0) && bx < S.bw) return 'bar';
       if (S.chat === 3) { var b = logBox(); if (bx >= bandX() && bx < BAND_W && p.y >= b.top - 6 && p.y < S.y) return Math.abs(p.y - b.top) <= 6 ? 'edge' : 'log'; }
       return null; }
     var drag = null, idrag = null;

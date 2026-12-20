@@ -84,7 +84,7 @@
       if (I.j && !b.jh && !b.act && !b.knock) { b.jh = 1; if (I.d && !b.seg.solid) { b.dropIg = b.seg; b.dropT = 0.35; b.seg = null; b.vy = 30; } else { b.vy = -JUMP; b.seg = null; } }
     } else if (dir) b.vx = Math.max(-WALK * (b.spd || 1), Math.min(WALK * (b.spd || 1), b.vx + dir * 110 * dt));
     if (!I.j) b.jh = 0;
-    var py = b.y, px = b.x; b.x += b.vx * dt; b.x = Math.max(20, Math.min(g.map.w - 20, b.x));
+    var py = b.y, px = b.x; b.x += b.vx * dt; b.x = Math.max(20, Math.min(g.map.w - 20, b.x)); var WD = MW.MSMAP.wallX && g.map && g.map.ms && MW.MSMAP.data[g.map.ms], wbx = WD && WD.wall ? MW.MSMAP.wallX(WD, px, py, b.x, b.y, b.seg) : null; if (wbx != null) { b.x = wbx; b.vx = 0; }   /* 原著的牆：電腦隊員也不能穿過（以前會從地圖邊緣跳進牆外的夾層出不來） */
     if (b.dropT > 0) { b.dropT -= dt; if (b.dropT <= 0) b.dropIg = null; }
     if (b.seg) { if (b.x < b.seg.x0 || b.x > b.seg.x1) { var nx = g.segAt(b.x, b.seg.y, 2); if (nx) b.seg = nx; else if (!g.groundBelow(b.x, b.seg.y - 60)) { b.x = px; b.vx = 0; } else { b.seg = null; b.vy = 0; } } else b.y = b.seg.y; }   // 下面什麼都沒有（地圖邊緣）就當成牆，不走出去
     if (!b.seg) {
@@ -350,8 +350,9 @@
     var M = members().filter(function (x) { return !x.dead && nearXY(b, x, 260, 130); });
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || !l) continue; if (S.t !== 'heal' && l < Math.min(10, S.max || 20)) continue;   // 使用者要求：增益技能不到 10 點不放（時間太短）
       if (S.t === 'heal') { var hurt = M.filter(function (x) { return x.hm && x.hp / x.hm < (x.b ? 0.6 : 0.9); }); if (!hurt.length) continue;
-        var V = MW.BOTB.int(b), amt = MW.J2.healAmt(V[0], V[1], V[2], S.hpP(l), Math.max(1, M.length));   // 原著群體治癒（同玩家的算法）
-        M.forEach(function (x) { if (x.k === 'me') { if (NET().handlers.j2h) NET().handlers.j2h({ hp: amt, n: b.n }); } else if (x.hu) NET().send('j2h', { hp: amt, n: b.n }, x.k); else if (x.b) { x.b.hp = Math.min(x.b.hm, x.b.hp + amt); g.dmgText(x.b.x, x.b.y - 80, amt, 'heal', 0); } });
+        var M6 = M.filter(function (x) { return x.b === b; }).concat(M.filter(function (x) { return x.b !== b; }).sort(function (x, y) { return ((x.b ? 1 : 0) - (y.b ? 1 : 0)) || (x.hp / (x.hm || 1) - y.hp / (y.hm || 1)); }).slice(0, 5));   // 原著：治癒最多 6 人（自己＋5 名隊員）；真人隊員優先，其次血量最少的
+        var V = MW.BOTB.int(b), amt = MW.J2.healAmt(V[0], V[1], V[2], S.hpP(l), Math.max(1, M6.length));   // 原著群體治癒（同玩家的算法）
+        M6.forEach(function (x) { if (x.k === 'me') { if (NET().handlers.j2h) NET().handlers.j2h({ hp: amt, n: b.n }); } else if (x.hu) NET().send('j2h', { hp: amt, n: b.n }, x.k); else if (x.b) { x.b.hp = Math.min(x.b.hm, x.b.hp + amt); g.dmgText(x.b.x, x.b.y - 80, amt, 'heal', 0); } });
         castFx(b, k); b.supT = g.t + 1.5; return {}; }
       var bf = b.bf || (b.bf = {}), lf = Math.min(10, S.dur(l) * 0.25), need = M.filter(function (x) { if (x.k === 'me') return !(g.me.buffs || []).some(function (y) { return y.id === k && y.until > g.t + lf; }); if (x.b) return !MW.BOTB.hasBuff(x.b, k, lf); return !((bf[k + x.k] || 0) > g.t); });
       if (!need.length) continue;
@@ -390,10 +391,10 @@
     if (weak && md !== 'wait') { var h1 = hunt(b, dt, weak.x, 220, weak.y); if (h1) return h1; }   // 隊員快倒下：先清掉他身邊的怪
     if (b.hp / b.hm < 0.3) { var mm = mobsHere().filter(function (m) { return nearXY(b, m, 140, 70); })[0];
       if (mm) { B.say(b, 'low' + b.id, '我快撐不住了，先退後喝藥！', 15); var away = mm.x > b.x ? -1 : 1, tx = Math.abs(P.x - mm.x) > 150 ? P.x : b.x + away * 200; return goTo(b, { x: tx, y: Math.abs(P.x - mm.x) > 150 ? P.y : b.y, tol: 30 }, dt) || (away > 0 ? { r: 1 } : { l: 1 }); } }
-    if (md === 'auto' && !st && !(MW.LPQ && MW.LPQ.on())) { var fg = fighting();
+    if (md === 'auto' && !st && !(MW.LPQ && MW.LPQ.on())) { var bq = !!(MW.BPQ && MW.BPQ.on && MW.BPQ.on() && MW.BPQ.inEvent && MW.BPQ.inEvent(g.mapId)), fg = fighting() || bq;   /* 使用者要求：頭目組隊任務裡電腦隊員自主行動、主動攻擊（整張地圖的怪） */
       if (b.j2 === 'cleric') { var w = healTgt(); if (fg) { var hc = hunt(b, dt, w.x, 220, w.y); if (hc && hc.atk) return hc; }   // 僧侶：輔助型，不離開玩家太遠
         return Math.abs(b.x - w.x) > 60 || Math.abs(b.y - w.y) > 40 ? (goTo(b, { x: w.x - (w.f || 1) * 35, y: w.y, tol: 25 }, dt) || {}) : {}; }
-      if (fg) { var h2 = hunt(b, dt, P.x, 450, P.y); if (h2) return h2; }   // 一般地圖：有人在打怪（或怪物攻擊玩家）才在隊長附近幫忙打怪
+      if (fg) { var h2 = hunt(b, dt, P.x, bq ? 5000 : 450, P.y); if (h2) return h2; }   // 一般地圖：有人在打怪（或怪物攻擊玩家）才在隊長附近幫忙打怪
       var k = bots().indexOf(b), fx = P.x - P.face * (50 + 28 * k); if (Math.abs(b.x - fx) > 60 || Math.abs(b.y - P.y) > 60) return goTo(b, { x: fx, y: P.y, tol: 30 }, dt) || {}; return {}; }
     return null; }
   // 第 2～4 關站位：電腦隊員依序試組合，隊長檢查密碼失敗就換下一組（3 個以上的自主電腦隊員一定試得出來）

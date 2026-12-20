@@ -35,7 +35,7 @@
   MW.MOBACC = MW.MOBACC || {};
   Object.keys(W.mobs).forEach(function (id) { var x = W.mobs[id], k = mobKey(+id);
     if (!MW.MOBS[k]) MW.MOBS[k] = { n: x[0], id: +id, lv: x[1], hp: x[2], exp: x[3], atk: x[4], def: x[5], speed: x[6], ai: 'walk', art: 'ms_' + id, resp: 7, boss: x[10] ? 1 : 0, mp: x[14], matk: x[12], mdef: x[13], undead: x[9], fly: x[11] };
-    else MW.MOBS[k].n = x[0];
+    else { var O = MW.MOBS[k]; O.n = x[0]; if (O.mdef == null) O.mdef = x[13]; if (O.mp == null) O.mp = x[14]; if (O.matk == null) O.matk = x[12]; }   /* 舊版就有的怪（嫩寶、紅寶、菇菇仔等）缺的原著魔防、MP、魔攻補上 */
     MW.MOBACC[id] = [x[7], x[8]]; });
   // 新加的原著怪物：掉寶照原著（遊戲裡有的道具才掉；倍率在遊戲設定裡另外乘）
   // 掉寶全部照原著（HeavenMS v83 掉寶資料）：每隻怪的楓幣與道具、機率；任務道具由任務模組在接了任務時才掉（mw-quest2.js）
@@ -176,13 +176,15 @@
       if (G.segs.length && G.xr !== G.segs) { G.xr = G.segs; G.xlo = Math.min.apply(null, G.segs.map(function (s) { return s.x0; })); G.xhi = Math.max.apply(null, G.segs.map(function (s) { return s.x1; })); }
       if (P.x < G.xlo + 10) { P.x = G.xlo + 10; P.vx = Math.max(0, P.vx); } else if (P.x > G.xhi - 10) { P.x = G.xhi - 10; P.vx = Math.min(0, P.vx); }
       if (P.rope || P.x === ox) return;
-      var W = walls(D);
-      for (var i = 0; i < W.length; i++) { var w = W[i], wx = w[0], top = w[1], bot = w[2]; if ((ox - wx) * (P.x - wx) > 0) continue;
-        // 原著：走在地上只會被「從腳下這層地面往上長」的牆擋住；在空中只會被牆的正面擋住（從背面可以穿過），這一步的起點或終點在牆的高度內就算撞到
-        var inY = function (y) { return y > top + 1 && y < bot - 1; };
-        var hit = P.seg ? Math.abs(bot - P.y) <= 3 && top < P.y - 3 : (inY(P.y) || inY(oy)) && (!w[3] || Math.sign(ox - wx) === w[3]);
-        if (hit && P.seg && P.seg.x0 < wx - 2 && P.seg.x1 > wx + 2) hit = false;
-        if (hit) { P.x = wx - Math.sign(P.x - ox); P.vx = 0; break; } } }; G._wh = 1; }, 50);
+      var bx = MS.wallX(D, ox, oy, P.x, P.y, P.seg); if (bx != null) { P.x = bx; P.vx = 0; } }; G._wh = 1; }, 50);
+  // 牆的判定（玩家、電腦隊員共用）：撞到就回傳停下來的 x，沒撞到回傳 null
+  MS.wallX = function (D, ox, oy, x, y, seg) { var W = walls(D);
+    for (var i = 0; i < W.length; i++) { var w = W[i], wx = w[0], top = w[1], bot = w[2]; if (x === ox || (ox - wx) * (x - wx) > 0) continue;
+      // 原著：走在地上只會被「從腳下這層地面往上長」的牆擋住；在空中只會被牆的正面擋住（從背面可以穿過），這一步的起點或終點在牆的高度內就算撞到；剛好站在牆線上（走到牆邊被擋住）往背面跳也算撞到
+      var inY = function (v) { return v > top + 1 && v < bot - 1; };
+      var hit = seg ? Math.abs(bot - y) <= 3 && top < y - 3 : (inY(y) || inY(oy)) && (!w[3] || Math.sign(ox - wx) === w[3] || ox === wx);
+      if (hit && seg && seg.x0 < wx - 2 && seg.x1 > wx + 2) hit = false;
+      if (hit) return wx - Math.sign(x - ox); } return null; };
   // 原著：落地是用「這一格移動的路線」和踏板線段求交點；斜坡被切成小台階後，斜著落下可能從台階的縫穿過去 → 用原著的踏板線再檢查一次
   var hook4 = setInterval(function () { var G = MW.G; if (!G || !G._wh) return; clearInterval(hook4); var u1 = G.update, LN = null, LD = null;
     function lines(D) { if (LD === D) return LN; LD = D; LN = D.fh.filter(function (f) { return f[0] !== f[2]; }).map(function (f) { return f[0] < f[2] ? f : [f[2], f[3], f[0], f[1]]; }); return LN; }
