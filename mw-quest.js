@@ -143,7 +143,9 @@
     if (d.k === 'dis' && p && p.ldr === from) { setParty(null); G().sys('隊伍解散了'); if (pq) pqEnd(); return; }
     if (d.k === 'xp' && p) { G().gainExp(d.e, true); return; }
   }
-  function onLeave(pid) { var p = Q.party; if (!p) return; if (p.ldr === pid) { setParty(null); G().sys('隊長離線，隊伍解散'); if (pq) pqEnd(); } else if (p.ldr === meId() && p.mem.some(function (m) { return m[0] === pid; })) { p.mem = p.mem.filter(function (m) { return m[0] !== pid; }); bcast('ros', { p: p }); setParty(p); } }
+  function onLeave(pid) { var p = Q.party; if (!p) return; if (p.ldr === pid) { p.mem = p.mem.filter(function (m) { return m[0] !== pid; }); var nl = p.mem.filter(function (m) { return !/^bot:/.test(m[0]); })[0];   /* 使用者選 A：隊長斷線，隊長交給名單上下一位真人，電腦隊員由新隊長接手 */
+    if (!nl) { setParty(null); G().sys('隊長離線，隊伍解散'); if (pq) pqEnd(); return; } p.ldr = nl[0]; G().sys('隊長離線，' + nl[1] + ' 成為新的隊長', 'exp');
+    if (nl[0] === meId()) { var got = MW.BOT && MW.BOT.adopt ? MW.BOT.adopt() : {}; p.mem = p.mem.filter(function (m) { return !/^bot:/.test(m[0]) || got[m[0]]; }); bcast('ros', { p: p }); } setParty(p); } else if (p.ldr === meId() && p.mem.some(function (m) { return m[0] === pid; })) { p.mem = p.mem.filter(function (m) { return m[0] !== pid; }); bcast('ros', { p: p }); setParty(p); } }
   // 組隊經驗：自己擊倒的怪，同地圖的隊員另外得到 30%（原著組隊有額外經驗）
   Q.partyExp = function (e) { var p = Q.party; if (!p) return; p.mem.forEach(function (m) { if (m[0] === meId()) return; var o = G().others[m[0]]; if (o && o.m === G().mapId) NET().send('pt', { k: 'xp', e: Math.max(1, Math.round(e * 0.3)) }, m[0]); }); };
   // ---------- 組隊任務：照原著墮落城市組隊任務（Cosmic scripts：event/KerningPQ.js、npc/9020000.js 拉克里斯、9020001.js 克羅特、9020002.js 妮拉、portal/kpq0～3.js）

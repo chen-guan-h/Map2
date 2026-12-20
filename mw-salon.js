@@ -62,7 +62,7 @@
     function draw() { if (!run) return; var t = (performance.now() - t0) / 1000; c.clearRect(0, 0, 419, 306); c.imageSmoothingEnabled = false;
       var bg = im(U.bg); if (bg) c.drawImage(bg, 0, 0);
       if (pf && pf.width > 1) c.drawImage(pf, Math.round(55 - pf.width / 2), Math.round(106 - pf.height));
-      var bar = window.MW_UI5 && MW_UI5.dlg && MW_UI5.dlg.bar && im(MW_UI5.dlg.bar); if (npcName) { if (bar) c.drawImage(bar, 55 - Math.trunc(bar.width / 2), 108); c.font = '12px PMingLiU,MingLiU,sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(npcName, 55, 110); }
+      var bar = window.MW_UI5 && MW_UI5.dlg && MW_UI5.dlg.bar && im([].concat(MW_UI5.dlg.bar)[0]);   /* 資料是 [圖, x, y]：之前整個陣列當網址，名字底圖畫不出來 */ if (npcName) { if (bar) c.drawImage(bar, 55 - Math.trunc(bar.width / 2), 108); c.font = '12px PMingLiU,MingLiU,sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(npcName, 55, 110); }
       var sh = im(U.shadow); if (sh) c.drawImage(sh, 182, 241);
       var l = L(); MW.AV.need(l); try { c.save(); c.translate(207, 245); MW.DOLL.draw(c, { g: G().me.g, anim: 'stand', t: t, look: l, ex: '', blinkT: t % 4.3 }); c.restore(); } catch (e) { c.restore(); }
       if (kind !== 'skin') { var tg = im(U.nameTag); if (tg) c.drawImage(tg, 123, 246); c.font = '12px PMingLiU,MingLiU,sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(styleName(ids[i]), 210, 248); }

@@ -49,6 +49,7 @@
   // ---------- 過關效果、經驗 ----------
   function fx(k) { if (Q().showFx) Q().showFx(k); }
   function onClr(s) { if (!L) return; (L.clr = L.clr || {})[s] = 1; L.tries = 0; var e = EXP[s - 1] * (Q().EXP_K || 1); if (e) G().gainExp(e / (G().rates ? G().rates.exp : 1), false);
+    if (MW.MSMAP && MW.MSMAP.env) MW.MSMAP.env[String(922010000 + s * 100) + '/gate'] = G().t;   // 原著 showClearEffect(true)：environmentChange("gate", 2)，門打開的動畫
     if (stageOf() === s) fx('clear'); G().save(); }
   function clearStage(s) { if (!L || cleared(s)) return; send({ k: 'lclr', s: s }); onClr(s); }
   function wrong(s) { send({ k: 'lwrong', s: s }); fx('wrong'); }
@@ -65,7 +66,7 @@
     L = { t0: Date.now(), clr: {}, st: {}, R: {}, combo: pick5(), tries: 0, done: 0 }; VR = {}; send({ k: 'lgo', t0: L.t0 }); enter(); return true; }
   function pick5() { var a = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(function () { return Math.random() - 0.5; }).slice(0, 5); return [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return a.indexOf(i) >= 0 ? 1 : 0; }); }
   function clean() { [PASS, KEY, PASS7].forEach(function (k) { take(k, 9999); }); }   // 原著：組隊任務專用道具（setEventExclusives）離開就消失
-  function enter() { clean(); if (Q().kpqAssets) Q().kpqAssets(); G().enterMap(ENTRY, 'st00'); }
+  function enter() { clean(); if (MW.MSMAP) MW.MSMAP.env = {}; if (Q().kpqAssets) Q().kpqAssets(); G().enterMap(ENTRY, 'st00'); }   // 新的一場：門都關回去
   function leave() { if (!L) return; if (isLdr() && !L.done) send({ k: 'lend' }); clean(); L = null; G().save(); }
   function end() { clean(); L = null; if (inEvent(G().mapId) && G().mapId !== LAST) G().enterMap(EXIT, 'st00'); G().save(); }
   function bonusEnd() { if (!L) return; L.bonusEnd = 1; if (G().mapId === BONUSM) G().enterMap(LAST, 'st00'); }
@@ -203,7 +204,7 @@
   // ---------- 傳送點：過關才能進下一關（原著 lpq0～lpq7） ----------
   var NEXT = { 922010100: [1, '922010200'], 922010200: [2, '922010300'], 922010300: [3, '922010400'], 922010400: [4, '922010500'], 922010500: [5, '922010600'], 922010600: [5, '922010700', 6], 922010700: [7, '922010800'], 922010800: [8, '922010900'] };
   function portal(mid) { return function () { var X = NEXT[mid]; if (!L || !cleared(X[0])) { G().sys('有某種封印擋住了這扇門。'); return; }
-    if (X[2] && !cleared(X[2])) { if (isLdr()) clearStage(X[2]); else { L.clr[X[2]] = 1; send({ k: 'lclr6' }); } } G().enterMap(X[1], 'st00'); }; }
+    if (X[2] && !cleared(X[2])) { if (isLdr()) clearStage(X[2]); else { L.clr[X[2]] = 1; send({ k: 'lclr6' }); } } G().snd('portal'); G().enterMap(X[1], 'st00'); }; }   // 原著 playPortalSound：過得去才有傳送音效
   // ---------- 地圖：通往下一關的門改成原著腳本；只出現一次的怪物（mobTime −1）不重生；打不倒的怪物 ----------
   function patch(mid) { var M = MW.MAPS[mid], D = MW.MSMAP.data[mid]; if (!M || !D || M._lpq) return; M._lpq = 1; M.noResp = 1;   /* 原著 LudiPQ.js：關卡地圖都不重生（respawnStages 是空的） */
     if (mid === '922010700') mobArt('m9300010'); if (mid === '922010900') mobArt('m9300012');

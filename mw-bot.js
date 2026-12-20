@@ -482,6 +482,7 @@
       d.L.forEach(function (q) { var o = g.others[q[0]] || (g.others[q[0]] = { id: q[0], bot: 1, x: q[2], y: q[3] }); o.m = q[1]; o.tx = q[2]; o.ty = q[3]; o.f = q[4]; o.a = q[5]; o.n = q[6]; o.g = q[7]; o.j = q[8]; o.l = q[9]; o.hp = q[10]; o.hm = q[11]; o.w = q[12]; o.c = q[13]; o.rp = q[14]; o.e = q[15]; o.md = q[16]; o.ct = q[17]; o.cp = q[18]; o.ps = q[19]; o.ow = from; o.seen = g.t;
         if (q[20] && o.a) { o.act = o.act || q[5]; } if (L[q[0]]) { var lk = MW.AV.fix(L[q[0]], o.g); if (!o.lk || MW.AV.key(o.lk) !== MW.AV.key(lk)) MW.AV.preload(lk, o.g); o.lk = lk; } });
       if (B.myCtrl && !g.others[B.myCtrl]) B.myCtrl = null; return true; }
+    if (d.k === 'bh') { var hp0 = Q().party; if (hp0 && from === hp0.ldr) HS = d; return true; }
     if (d.k === 'bx') { d.L.forEach(function (id) { delete g.others[id]; if (B.myCtrl === id) B.myCtrl = null; }); return true; }
     if (d.k === 'bf') { if (d.m === g.mapId) { if (d.sb) { var X2 = MW.MSFX; if (MW.J2 && MW.J2.load) MW.J2.load(MW.J2.bun(Math.floor(+d.sb.slice(1) / 10000))); if (!(X2 && X2.add && X2.add(d.sb, 'buff', d.x, d.y, d.f))) g.fxAdd('buff', d.x, d.y, 1, 0); } else if (d.sk) botFx(d.sk, d.fx, d.x, d.y, d.f, d.tx, d.hx, d.hy, d.n); else g.fxAdd(d.fx, d.x, d.y, d.f, 0, d.tx); var o2 = g.others[d.b]; if (o2) { o2.act = d.a; o2.actT = g.t; } } return true; }
     if (d.k === 'bc') { var p = Q().party; if (p && p.ldr === me() && p.mem.some(function (m) { return m[0] === from; })) apply(d.b, d.c, d.i, from); return true; }
@@ -537,6 +538,23 @@
     else B.cmd(id, a, a === 'spot' ? +t.getAttribute('data-i') : null);
     MW.UI.render();
   });
+  // ---------- 隊長斷線交接（使用者選 A：電腦隊員交給新隊長，從原本的位置、狀態繼續打） ----------
+  //   隊長每 2 秒把電腦隊員和組隊任務的狀態送給其他真人隊員；隊長斷線時，新隊長（隊伍名單裡下一位真人）照最後一份接手
+  var HS = null, TF = ['atkT', 'cureAt', 'deadT', 'hitT', 'posT', 'replan', 'spdT', 'supT', 'tgtPT', 'tgtT', 'tgtW0', 'wanT', 'rxT0'];   // 這些是遊戲時間（每台電腦不同），接手時要換算
+  function snapB(b) { var o = {}; Object.keys(b).forEach(function (k) { var v = b[k]; if (v === null || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') o[k] = v; }); o.look = b.look; if (b.me) { o.buffs = b.me.buffs; o.pbuffs = b.me.pbuffs; o.st = b.me.st; } return o; }
+  setInterval(function () { var p = Q().party, g = G(); if (!p || !g || !isLdr() || !B.list.length || Q().humans(p) < 2) return;
+    var d = { k: 'bh', gt: g.t, L: B.list.map(snapB), pq: Q().pq ? Q().pq() : null, lpq: MW.LPQ ? MW.LPQ.state() : null, opq: MW.OPQ ? MW.OPQ.state() : null };
+    p.mem.forEach(function (m) { if (m[0] !== me() && !/^bot:/.test(m[0])) NET().send('pt', d, m[0]); }); }, 2000);
+  B.adopt = function () { var g = G(), dt = HS ? g.t - HS.gt : 0, got = {}; if (!HS) return got;
+    [['pq', Q().pq && Q().pq()], ['lpq', MW.LPQ && MW.LPQ.state()], ['opq', MW.OPQ && MW.OPQ.state()]].forEach(function (x) { var S = HS[x[0]], T = x[1]; if (!S || !T) return;
+      Object.keys(S).forEach(function (k) { if (k === 'clr' && T.clr) Object.keys(S.clr || {}).forEach(function (s) { T.clr[s] = T.clr[s] || S.clr[s]; }); else if (k !== 'in') T[k] = S[k]; }); });   // 只有隊長知道的答案、箱子狀態也接過來
+    (HS.L || []).forEach(function (s) { if (find(s.id)) { got[s.id] = 1; return; } var b = Object.assign({}, s), hp = s.hp; delete b.buffs; delete b.pbuffs; delete b.st;
+      b.me = null; b.lv = 0; b.hm = 1; b.seg = null; b.rope = null; b.goal = null; b.ctrl = null; b.act = null; b.vx = 0; b.vy = 0; b.potT = 0; b.stuck = 0; TF.forEach(function (k) { if (typeof b[k] === 'number' && b[k] > 0) b[k] += dt; });
+      scale(b); b.hp = Math.max(1, Math.min(b.hm, hp)); var sh = function (L) { return (L || []).map(function (x) { return Object.assign({}, x, typeof x.until === 'number' && x.until < 1e11 ? { until: x.until + dt } : {}); }); };
+      if (s.buffs) b.me.buffs = sh(s.buffs); if (s.pbuffs) b.me.pbuffs = sh(s.pbuffs); if (s.st) b.me.st = s.st;
+      if (b.m === 'pq1') { b.role = null; if (!b.pass) b.gave = 0; }   // 第 1 關：交給舊隊長的通行證跟著他離開了，重新分工收集
+      if (b.m === g.mapId) { b.seg = g.groundBelow(b.x, b.y - 4); if (b.seg) b.y = b.seg.y; } B.list.push(b); got[b.id] = 1; });
+    HS = null; return got; };
   // ---------- 掛上遊戲 ----------
   var hook = setInterval(function () {
     var g = G(), N = NET(), U = MW.UI; if (!g || !g.update || !N || !N.handlers || !N.handlers.pt || !N.handlers.mh || !N.handlers.pk || !N.handlers.pg || !U || !U.render || !MW.R || !MW.R.cv || !document.getElementById('mb_party')) return; clearInterval(hook);

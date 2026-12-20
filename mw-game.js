@@ -175,7 +175,7 @@
       for (var i = 0; i < G.ropes.length; i++) { var r = G.ropes[i]; if (Math.abs(P.x - r.x) < 16 && ((I.u && (onG || P.vy > 0) && P.y > r.y0 + 4 && P.y <= r.y1 + (onG ? 20 : 6)) || (I.d && onG && P.y <= r.y0 + 1 && r.y0 - P.y <= 10))) { P.rope = r; P.x = r.x; P.seg = null; P.sit = false; P.vx = P.vy = 0; if (I.d) P.y = r.y0 + 6; else P.y = Math.min(P.y, r.y1); return; }   /* 原著：地上按上可抓腳上方 20 內的繩底；空中要往下掉時才抓得到；按下抓腳下 10 內的繩頂 */ }
     }
     // 傳送點
-    if (I.u && onG && !P.portalHeld) { var po = (G.map.portals || []).filter(function (p) { return MW.PORTAL ? MW.PORTAL.near(p, P) : Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; })[0]; if (po) { P.portalHeld = 1; G.snd('portal'); G.enterMap(po.to, po.tp); return; } }
+    if (I.u && onG && !P.portalHeld) { var po = (G.map.portals || []).filter(function (p) { return MW.PORTAL ? MW.PORTAL.near(p, P) : Math.abs(p.x - P.x) < 34 && Math.abs(p.y - P.y) < 40; })[0]; if (po) { P.portalHeld = 1; if (!/^__sc:lpq/.test(po.to)) G.snd('portal'); G.enterMap(po.to, po.tp); return; } }
     if (!I.u) P.portalHeld = 0;
     var dir = P.knock ? 0 : (I.r ? 1 : 0) - (I.l ? 1 : 0);
     P.prone = onG && I.d && !dir && !I.j && !P.act;   // 原著：按住下又按左右是走路，不是趴下
