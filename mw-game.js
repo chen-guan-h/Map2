@@ -369,7 +369,7 @@
     if (!G.auth) { NET.send('mh', { m: G.mapId, L: list }); list.forEach(function (h) { var m = G.mobs[h[0]]; if (m && G.pushOK(m, h[1])) m.hitT = G.t; }); return; }
     list.forEach(function (h) {
       var m = G.mobs[h[0]]; if (!m || m.dead) return; var tot = 0; h[1].forEach(function (v) { tot += Math.abs(v); });
-      m.hp -= tot; m.dmgBy[from] = (m.dmgBy[from] || 0) + tot; m.aggro = from; m.aggroT = G.t + 180 + Math.random() * 60; m.aiT = 0; if (m.fly) m.fly.has = 0;   /* 原著：被打後 AI 重新決定 */   /* 原著：被打後追 3～4 分鐘 */ var pk = G.pushOK(m, h[1]); if (pk) { m.hitT = G.t; if (pk === 2) { m.knock = G.mobHitMs ? G.mobHitMs(m) / 1000 : 0.25; m.kv = 130; } }
+      m.hp -= tot; m.dmgBy[from] = (m.dmgBy[from] || 0) + tot; if (MW.AGGRO) MW.AGGRO.hit(m, from, tot); else { m.aggro = from; m.aggroT = G.t + 180 + Math.random() * 60; } m.aiT = 0;   /* 仇恨照原著：近期累積傷害最高的人（mw-aggro.js） */ if (m.fly) m.fly.has = 0;   /* 原著：被打後 AI 重新決定 */   /* 原著：被打後追 3～4 分鐘 */ var pk = G.pushOK(m, h[1]); if (pk) { m.hitT = G.t; if (pk === 2) { m.knock = G.mobHitMs ? G.mobHitMs(m) / 1000 : 0.25; m.kv = 130; } }
       var ax = from === (NET.me || 'me') ? G.pl.x : (G.others[from] ? G.others[from].x : m.x); m.kdir = m.x > ax ? 1 : -1;
       if (from !== (NET.me || 'me') && !G.others[from]) h[1].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6, Math.abs(v), 'other', i * 0.12); });
       if (m.hp <= 0) G.killMob(m);
