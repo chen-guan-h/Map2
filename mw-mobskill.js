@@ -29,14 +29,15 @@
   function mobArt(id) { var A = window.MWA && window.MWA.mobs, k = 'ms_' + id; if (A && A[k]) return Promise.resolve(A[k]._p); return loadOnce('mw-mob-' + id + '.js?v=29').then(function () { return A && A[k] && A[k]._p; }); }
   function summon(m, k) { var g = G(); if (!g.auth) return; var alive = Object.keys(g.mobs).filter(function (i) { var o = g.mobs[i]; return !o.dead && o.calledBy === m.id; }).length, total = Object.keys(g.mobs).filter(function (i) { return !g.mobs[i].dead; }).length;
     var n = Math.min(k.summ.length, (k.limit || 0) - alive); if (n < 1 || total >= 80) return false; var L = k.summ.slice().sort(function () { return Math.random() - 0.5; }).slice(0, n), mid = g.mapId;
-    Promise.all(L.map(function (id) { return mobArt(id); })).then(function () { if (G().mapId !== mid || m.dead) return; L.forEach(function (id) { var o = g.spawnMob('m' + id, m.x, m.y - 5); if (o) { o.calledBy = m.id; o.regenT = g.t; } }); });
+    Promise.all(L.map(function (id) { return mobArt(id); })).then(function () { if (G().mapId !== mid || m.dead) return; L.forEach(function (id) { var o = g.spawnMob(keyOf(id), m.x, m.y - 5); if (o) { o.calledBy = m.id; o.regenT = g.t; } }); });
     return true; }
   var BAN = { 5090000: { map: '103000100', msg: '五芒星在影子中搖晃，你被帶到了地鐵售票處。' } };   // Mob.wz info/ban
-  var DIS = { 120: 'seal', 121: 'darkness', 122: 'weakness', 123: 'stun', 124: 'curse', 125: 'poison', 126: 'slow' };
+  var DIS = { 120: 'seal', 121: 'darkness', 122: 'weakness', 123: 'stun', 124: 'curse', 125: 'poison', 126: 'slow', 132: 'confuse' };
   var MSG = { 120: '技能被封印，無法使用技能。', 121: '陷入黑暗狀態，命中率降低。', 122: '身體變得虛弱，無法跳躍。', 123: '陷入昏迷狀態，無法移動。', 124: '受到詛咒，獲得的經驗值會減少。', 125: '中毒了，HP 會慢慢減少。' };   // 原著聊天訊息
-  var BUF = { 100: 'pad', 110: 'pad', 101: 'mad', 111: 'mad', 102: 'pdd', 103: 'mdd' };
+  var BUF = { 100: 'pad', 110: 'pad', 101: 'mad', 111: 'mad', 102: 'pdd', 103: 'mdd', 112: 'pdd', 113: 'mdd', 140: 'pimm', 141: 'mimm' };
   function G() { return MW.G; } function NET() { return MW.NET; }
   function now() { return Date.now(); }
+  function keyOf(id) { if (MW.MOBS['m' + id]) return 'm' + id; for (var k in MW.MOBS) if (MW.MOBS[k].id === +id) return k; return 'm' + id; }   // 原著怪物編號 → 遊戲裡的怪物鍵（早期導入的怪物用舊鍵名，例如綠水靈）
   function idOf(m) { var D = MW.MOBS[m.type]; return D && D.id; }
   function list(m) { return SK[String(idOf(m))] || null; }
   function box(m, k) { if (!k.lt || !k.rb) return null; var f = m.dir > 0, x = m.x, y = m.y, l = k.lt[0], r = k.rb[0]; if (f) { var t = l; l = -r; r = -t; } return { l: x + l, r: x + r, t: y + k.lt[1], b: y + k.rb[1] }; }
@@ -49,7 +50,7 @@
   // 電腦隊員（同原著：範圍內的人都會中；存在電腦隊員自己的 me.st，跟玩家一樣用真實時間）
   function giveTo(me, k) { var n = DIS[k.s]; if (!n || !me) return; if (!me.st || typeof me.st !== 'object') me.st = {}; var s = me.st, t = now(), on = function (x) { return s[x] && s[x].until > t; }, cnt = 0;
     Object.keys(DIS).forEach(function (i) { if (on(DIS[i])) cnt++; }); if (on(n) || cnt >= 2) return; s[n] = { until: t + (k.time || 0) * 1000, x: k.x || 0, k: k.s + '_' + k.l }; }
-  var K = MW.MOBSK = { data: SK, has: has, give: give, giveTo: giveTo, mist: [] };
+  var K = MW.MOBSK = { data: SK, act: ACT, key: keyOf, has: has, give: give, giveTo: giveTo, mist: [] };
   // ---------- 放技能（auth） ----------
   function canUse(m, k) { var D = MW.MOBS[m.type], cd = (m.skCd || {})[k.s + '_' + k.l]; if (cd && cd > G().t) return false; if ((k.mpCon || 0) > (m.mp == null ? D.mp || 0 : m.mp)) return false; if ((m.hp / (m.hpMax || D.hp)) * 100 > (k.hp || 100)) return false; if (k.s === 200) { var g = G(), al = Object.keys(g.mobs).filter(function (i) { var o = g.mobs[i]; return !o.dead && o.calledBy === m.id; }).length; if (al >= (k.limit || 0)) return false; } return true; }
   function tick() { var g = G(); if (g && g.mobs) need(); if (!g || !g.auth || !g.mobs || !g.me) return;
@@ -62,7 +63,9 @@
   function run(d) { var g = G(); if (!g || d.m !== g.mapId) return; var m = g.mobs[d.id]; if (!m || m.dead) return; var L = list(m), k = L && L[d.i]; if (!k) return;
     var pos = { x: d.x, y: d.y, dir: d.f }, B = box(pos, k), P = g.pl; FXS.cast(m, k);
     if (k.s === 200) { summon(m, k); return; }
-    if (BUF[k.s]) { var tg = (k.s === 110 || k.s === 111) ? Object.keys(g.mobs).map(function (i) { return g.mobs[i]; }).filter(function (o) { return !o.dead && B && o.x >= B.l && o.x <= B.r && o.y >= B.t && o.y <= B.b; }) : [m];
+    if (k.s === 114) { Object.keys(g.mobs).forEach(function (i) { var o = g.mobs[i]; if (!o.dead && B && o.x >= B.l && o.x <= B.r && o.y >= B.t && o.y <= B.b) { var mx = o.hpMax || (MW.MOBS[o.type] || {}).hp || o.hp; o.hp = Math.min(mx, o.hp + (k.x || 0)); } }); return; }   // 114 範圍內的怪物回復 x HP
+    if (k.s === 127) { var dsp = function (me) { if (me) me.buffs = []; }; if (MW.BOT && MW.BOT.list) MW.BOT.list.forEach(function (b) { if (!b.dead && b.me && (!b.m || b.m === g.mapId) && inBox(B, b.x, b.y)) dsp(b.me); }); if (!P.dead && inBox(B, P.x, P.y)) { dsp(g.me); g.sys('身上的技能效果被解除了。'); } return; }   // 127 解除範圍內的人身上的技能效果
+    if (BUF[k.s]) { var tg = (k.s >= 110 && k.s <= 113) ? Object.keys(g.mobs).map(function (i) { return g.mobs[i]; }).filter(function (o) { return !o.dead && B && o.x >= B.l && o.x <= B.r && o.y >= B.t && o.y <= B.b; }) : [m];
       tg.forEach(function (o) { (o.mbuf = o.mbuf || {})[BUF[k.s]] = { x: k.x, until: g.t + (k.time || 0) }; }); return; }
     if (k.s === 131) { K.mist.push({ m: g.mapId, mob: m, B: B, until: g.t + (k.time || 0), x: k.x, next: g.t + 1 }); return; }
     if (DIS[k.s] && !g.map.safe && MW.BOT && MW.BOT.list) MW.BOT.list.forEach(function (b) { if (!b.dead && b.me && (!b.m || b.m === g.mapId) && inBox(B, b.x, b.y)) giveTo(b.me, k); });
@@ -73,7 +76,7 @@
   var h = setInterval(function () { var g = G(), N = NET(); if (!g || !g.hurt || !g.dmgLine || !g.useSkill || !g.gainExp || !g.speedK || !N || !N.on) return; clearInterval(h);
     N.on('mk', function (d) { run(d); });
     var hurt0 = g.hurt; g.hurt = function (atk, fx, magic, mob) { var b = mob && mob.mbuf && mob.mbuf[magic ? 'mad' : 'pad']; if (b && b.until > g.t) atk = atk * b.x / 100; return hurt0.call(this, atk, fx, magic, mob); };   // 攻擊提升
-    var dl0 = g.dmgLine; g.dmgLine = function (m, S) { var r = dl0.apply(this, arguments), b = m && m.mbuf && m.mbuf[S && S.magic ? 'mdd' : 'pdd']; if (b && b.until > g.t && r) r.v = Math.max(1, Math.trunc(r.v * b.x / 100)); return r; };   // 防禦提升：受到的傷害變成 x%
+    var dl0 = g.dmgLine; g.dmgLine = function (m, S) { var r = dl0.apply(this, arguments), b = m && m.mbuf && m.mbuf[S && S.magic ? 'mdd' : 'pdd']; if (b && b.until > g.t && r) r.v = Math.max(1, Math.trunc(r.v * b.x / 100)); var im = m && m.mbuf && m.mbuf[S && S.magic ? 'mimm' : 'pimm']; if (im && im.until > g.t && r && r.v > 0) r.v = 1; return r; };   // 140／141 物理／魔法無效：只打得出 1   // 防禦提升：受到的傷害變成 x%
     var us0 = g.useSkill; g.useSkill = function () { if (has('seal') || has('stun')) return; return us0.apply(this, arguments); };
     var ex0 = g.gainExp; g.gainExp = function (e, fromMob) { if (fromMob && has('curse')) e = e / 2; return ex0.call(this, e, fromMob); };
     var sk0 = g.speedK; g.speedK = function () { var v = sk0.apply(this, arguments), s = has('slow'); return s ? Math.min(v, (s.x || 80) / 100) : v; };
@@ -86,7 +89,7 @@
     ['s2012005', 's2041006'].forEach(function (k) { var Sh = S[k]; if (!Sh || !Sh.items) return; n++; if (Sh.items.indexOf('c2050004') < 0) { var i = Sh.items.indexOf('c2050003'); if (i >= 0) Sh.items.splice(i + 1, 0, 'c2050004'); else { i = Sh.items.indexOf('c2030000'); Sh.items.splice(i >= 0 ? i : Sh.items.length, 0, 'c2050004'); } } (Sh.price = Sh.price || {}).c2050004 = 400; });
     if (n === 2 && (hShop.n = (hShop.n || 0) + 1) > 100) clearInterval(hShop); }, 200);
   // 輸入：昏迷不能動、不能攻擊；虛弱不能跳（mw-game.js updatePlayer 呼叫）
-  K.inp = function (I) { if (has('stun')) { I.l = I.r = I.u = I.d = I.j = I.atk = false; I.q = []; } else if (has('weakness')) I.j = false; };
+  K.inp = function (I) { if (has('stun')) { I.l = I.r = I.u = I.d = I.j = I.atk = false; I.q = []; } else if (has('weakness')) I.j = false; if (has('confuse')) { var a = I.l; I.l = I.r; I.r = a; a = I.u; I.u = I.d; I.d = a; } };   // 132 混亂：方向鍵左右、上下顛倒
 
   // ==================== 畫面（原著 Mob.wz skillN 動作、MobSkill.img effect／affected／tile） ====================
   var ACT = {"3000001":{"110_1":[1,0],"123_1":[1,0]},"3000002":{"111_1":[1,0],"120_1":[1,0]},"3230300":{"120_1":[1,0],"124_1":[1,0]},"3230301":{"121_1":[1,0],"122_1":[1,0]},"3230305":{"100_1":[1,0]},"4090000":{"100_1":[1,0]},"4230103":{"100_1":[1,0]},"4230106":{"103_1":[1,0]},"5090000":{"129_5":[1,0]},"5120000":{"101_2":[1,0]},"5130101":{"100_1":[1,0],"102_1":[1,0]},"5130102":{"100_2":[1,0],"102_2":[1,0]},"5150000":{"100_1":[1,0],"102_1":[1,0]},"7130103":{"131_5":[1,900]},"8160000":{"123_1":[1,0]},"8170000":{"125_1":[1,0],"124_1":[2,0],"120_1":[3,0],"121_1":[4,0]},"9300010":{"200_28":[1,0]},"9300011":{"100_1":[1,0]},"9300012":{"200_29":[1,0],"200_30":[1,0],"200_31":[1,0],"120_1":[1,0],"121_1":[1,0]},"9300039":{"200_49":[1,0],"200_50":[1,0],"200_51":[1,0],"126_5":[2,0],"120_9":[3,0],"121_5":[3,0]},"9300045":{"101_1":[1,0],"103_1":[1,0]},"9300047":{"101_2":[1,0],"103_2":[1,0]},"9300054":{"101_1":[1,0],"103_1":[1,0]},"9300056":{"101_2":[1,0],"103_2":[1,0]}};   // Mob.wz info/skill：[動作編號, effectAfter 毫秒]
@@ -98,9 +101,9 @@
   function drawFr(c, pool, F, x, y, flip) { var m = im(pool, F.f[0]); if (!m) return; c.save(); c.globalAlpha *= F.al; c.translate(Math.round(x), Math.round(y)); if (flip) c.scale(-1, 1); c.drawImage(m, -F.f[1], -F.f[2]); c.restore(); }
   function need() { var g = G(); if (!g || !g.mobs) return; var any = false;
     Object.keys(g.mobs).forEach(function (i) { var m = g.mobs[i], id = idOf(m), L = SK[String(id)]; if (!L || m.dead) return; any = true; if (!MA[id]) loadOnce('mw-mska-' + id + '.js?v=1');
-      L.forEach(function (k) { if (k.s === 200) { loadOnce('mw-ms-snd3s.js?v=1'); k.summ.forEach(function (sid) { mobArt(sid); loadOnce('mw-moba-' + sid + '.js?v=1'); }); } }); });
-    if (any) loadOnce('mw-ms-msksnd.js?v=1');
-    if (any && !FXD) loadOnce('mw-ms-mskfx.js?v=1').then(function () { if (window.MW_MSKFX) { FXD = window.MW_MSKFX; FXD.k = 'S'; } }); }
+      L.forEach(function (k) { if (k.s === 200) { loadOnce('mw-ms-snd3s.js?v=1'); k.summ.forEach(function (sid) { mobArt(sid); if (!MW.MOBATK || !MW.MOBATK.has || MW.MOBATK.has[sid]) loadOnce('mw-moba-' + sid + '.js?v=1'); });   /* 沒有攻擊動作的怪不用下載 */ } }); });
+    if (any) loadOnce('mw-ms-msksnd.js?v=2');
+    if (any && !FXD) loadOnce('mw-ms-mskfx.js?v=2').then(function () { if (window.MW_MSKFX) { FXD = window.MW_MSKFX; FXD.k = 'S'; } }); }
   var FXS = { cast: function (m, k) { var g = G(), id = idOf(m), key = k.s + '_' + k.l, a = (ACT[id] || {})[key] || [1, 0], P = MA[id], fr = P && P.A && P.A[a[0]];
       if (fr) { P.k = P.k || 'A' + id; m.skA = { fr: fr, pool: P, t0: g.t, end: g.t + dur(fr) / 1000 }; m.atk = { a: { fr: [] }, t0: g.t, end: m.skA.end, sk: 1 }; m.st = 'stand'; }
       var SN = MW.SND, se = window.MW_MSKSND && window.MW_MSKSND[id], P0 = g.pl; if (se && se['Skill' + a[0]] && Math.abs(P0.x - m.x) < 900 && Math.abs(P0.y - m.y) < 700) SN.play(se['Skill' + a[0]]);   // 原著放技能的聲音（Sound.wz Mob.img Skill1～4）

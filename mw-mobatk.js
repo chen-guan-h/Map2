@@ -17,7 +17,7 @@
     7140000, 7160000, 8130100, 8140200, 8140300, 8141000, 8141100, 8142000, 8143000, 8150000, 8160000, 8170000, 9000101, 9300003, 9300010, 9300012];
   var VER = 89, HAS = {}, DATA = {}, LD = {}, FX = [], LANDS = [];
   IDS.forEach(function (i) { HAS[i] = 1; });
-  var K = MW.MOBATK = { data: DATA };
+  var K = MW.MOBATK = { data: DATA, has: HAS };
   window.MW_MOBA_ADD = function (o) { o.im = []; DATA[o.id] = o; o.at.forEach(function (a, i) { a.index = i; }); };
   function G() { return MW.G; }
   function NET() { return MW.NET; }

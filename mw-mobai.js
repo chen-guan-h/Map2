@@ -84,7 +84,7 @@
     var B = bounds(); if (m.x < B.x0) { m.x = B.x0; if (m.fly) m.fly.has = 0; } if (m.x > B.x1) { m.x = B.x1; if (m.fly) m.fly.has = 0; } if (m.y < B.y0) { m.y = B.y0; if (m.fly) m.fly.has = 0; } if (m.y > B.y1) { m.y = B.y1; if (m.fly) m.fly.has = 0; }
     m.st = 'move'; m.yo = 0;
   }
-  MW.MOBAI = {
+  MW.MOBAI = { dat: DAT,
     fall: fall,
     // 回傳 true＝已處理（mw-game.js mobAI 的走路／跳躍改由這裡做）
     step: function (m, dt, D, tgt) {
