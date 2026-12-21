@@ -46,7 +46,7 @@
         if (t > D) return false; var x2 = e.follow && e.me ? g.pl.x : e.x; drawS(c, e.s, t, x2, e.y, e.f); return true; });
       c.restore(); };
     // 原著音效（有對應的才換；沒有的維持原本的合成音）
-    var SE = { jump: 'se-jump.wav', click: 'se-click.wav' }, AU = {};   /* 撿東西改走原著 PickUpItem＋系統音效音量（以前固定 60% 音量、不跟設定，比其他音效大聲約 4 倍） */
+    var SE = {}, AU = {};   /* 使用者要求：跳躍、點擊、撿東西全部改走原著 Sound.wz（Game.img Jump、PickUpItem，UI.img BtMouseClick）＋系統音效音量 */   /* 撿東西改走原著 PickUpItem＋系統音效音量（以前固定 60% 音量、不跟設定，比其他音效大聲約 4 倍） */
     var sn = g.snd; g.snd = function (k) { if (g.sfx && SE[k]) { try { var a = AU[k] || (AU[k] = new Audio(SE[k])); a.currentTime = 0; a.volume = 0.6; a.play().catch(function () { }); } catch (e) { } return; } return sn.apply(this, arguments); };
     X.gameIn = function () { if (g.sfx) try { new Audio('se-gamein.wav').play().catch(function () { }); } catch (e) { } };
     setTimeout(X.gameIn, 300);

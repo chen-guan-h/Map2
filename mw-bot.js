@@ -106,9 +106,9 @@
   // 原著：電腦隊員照職業用一轉的主力攻擊技能（動作、施放特效、飛行物、打中特效都用原著的）
   var SKB = { sword: ['w_power', ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2']], arcane: ['m_claw', ['swingO1', 'swingO3']], ranger: ['r_double', ['shoot1']], shade: ['t_lucky', ['swingO1', 'swingO2', 'swingO3']], brawler: ['p_flash', null] };
   function botAct(job) { var L = SKB[job][1]; if (!L) { var a = MW.J2 && MW.J2.origAct && MW.J2.origAct(5001001); return a ? 'raw:' + a : JOB[job].anim; } return 'raw:' + L[Math.floor(Math.random() * L.length)]; }
-  function botFx(sk, fx, x, y, f, tx, hx, hy, n) { var g = G(), X = MW.MSFX; if (/^p_/.test(sk) && MW.J2 && MW.J2.load) MW.J2.load('pirate'); if (/^k\d/.test(sk) && MW.J2 && MW.J2.load) MW.J2.load(MW.J2.bun(Math.floor(+sk.slice(1) / 10000)));
+  function botFx(sk, fx, x, y, f, tx, hx, hy, n, hs) { var g = G(), X = MW.MSFX; if (/^p_/.test(sk) && MW.J2 && MW.J2.load) MW.J2.load('pirate'); if (/^k\d/.test(sk) && MW.J2 && MW.J2.load) MW.J2.load(MW.J2.bun(Math.floor(+sk.slice(1) / 10000)));
     if (X && X.add) X.add(sk, 'atk', x, y, f, 0, tx); if (fx === 'arrow' || fx === 'star') { g.fxAdd(fx, x, y, f, 0, tx); if ((n || 2) > 1) g.fxAdd(fx, x, y, f, 0.12, tx); }   // 二連箭、雙飛斬：兩發
-    if (hx != null && X && X.hitFx) setTimeout(function () { X.hitFx(sk, hx, hy, f); }, 200); }
+    if (hx != null && X && X.hitFx) setTimeout(function () { X.hitFx(sk, hx, hy, f); }, 200); if (hs && X && X.hitFx) hs.forEach(function (h) { setTimeout(function () { X.hitFx(sk, h[0], h[1], f); }, 200); }); }   // 原著：範圍技能每隻打中的怪身上都有打擊特效
   // 傷害照原著公式（電腦隊員的能力值、裝備、技能等級；mw-botbuild.js）
   function attack(b) {
     var g = G(); if (b.atkT > g.t || b.rope || dis(b, 'stun')) return; var seal = dis(b, 'seal'), BA = seal ? basicA(b) : null, rg = BA ? BA.rng : b.rng || 80, m0 = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < rg && dy < 70 + m.h * 0.4; }).sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); })[0];
@@ -117,7 +117,7 @@
     var T = mobsHere().filter(function (m) { var dx = (m.x - b.x) * b.face, dy = Math.abs((m.y - m.h * 0.5) - (b.y - 35)); return dx > -20 && dx < A.rng && dy < 70 + m.h * 0.4; })
       .sort(function (a, c) { return Math.abs(a.x - b.x) - Math.abs(c.x - b.x); }).slice(0, A.mobs), m = T[0]; if (m && A.S && A.S.splash) T = T.concat(mobsHere().filter(function (o) { return o !== m && Math.abs(o.x - m.x) < 100 && Math.abs(o.y - m.y) < 60; }).slice(0, 5));   /* 爆裂箭：打中的那隻周圍一起爆 */
     var tx = m ? m.x : b.x + b.face * A.rng, hx = m ? Math.round(m.x) : null, hy = m ? Math.round(m.y - m.h * 0.5) : null;
-    botFx(sk, A.fx, b.x, b.y, b.face, tx, hx, hy, n0); NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, sk: sk, fx: A.fx, a: b.act, x: Math.round(b.x), y: Math.round(b.y), f: b.face, tx: Math.round(tx), hx: hx, hy: hy, n: n0 });
+    var hs = T.slice(1).map(function (t) { return [Math.round(t.x), Math.round(t.y - t.h * 0.5)]; }); botFx(sk, A.fx, b.x, b.y, b.face, tx, hx, hy, n0, hs); NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, sk: sk, fx: A.fx, a: b.act, x: Math.round(b.x), y: Math.round(b.y), f: b.face, tx: Math.round(tx), hx: hx, hy: hy, n: n0, hs: hs });
     if (MW.LPQ && MW.LPQ.botHit) MW.LPQ.botHit(b, A.rng);   // 玩具城組隊任務：打到面前的箱子
     if (!m) return;
     var out = []; T.forEach(function (t) { var vs = A.basic ? basicHits(b, t) : MW.BOTB.hits(b, t, A); vs.forEach(function (v, j) { g.dmgText(t.x, t.y - t.h - 6 - j * 24, v, v ? 'other' : 'miss', 0.2 + j * 0.08); }); t.hitT = g.t + 0.2; out.push([t.id, vs]); });
@@ -500,7 +500,7 @@
       if (B.myCtrl && !g.others[B.myCtrl]) B.myCtrl = null; return true; }
     if (d.k === 'bh') { var hp0 = Q().party; if (hp0 && from === hp0.ldr) HS = d; return true; }
     if (d.k === 'bx') { d.L.forEach(function (id) { delete g.others[id]; if (B.myCtrl === id) B.myCtrl = null; }); return true; }
-    if (d.k === 'bf') { if (d.m === g.mapId) { if (d.sb) { var X2 = MW.MSFX; if (MW.J2 && MW.J2.load) MW.J2.load(MW.J2.bun(Math.floor(+d.sb.slice(1) / 10000))); if (!(X2 && X2.add && X2.add(d.sb, 'buff', d.x, d.y, d.f))) g.fxAdd('buff', d.x, d.y, 1, 0); } else if (d.sk) botFx(d.sk, d.fx, d.x, d.y, d.f, d.tx, d.hx, d.hy, d.n); else g.fxAdd(d.fx, d.x, d.y, d.f, 0, d.tx); var o2 = g.others[d.b]; if (o2) { o2.act = d.a; o2.actT = g.t; } } return true; }
+    if (d.k === 'bf') { if (d.m === g.mapId) { if (d.sb) { var X2 = MW.MSFX; if (MW.J2 && MW.J2.load) MW.J2.load(MW.J2.bun(Math.floor(+d.sb.slice(1) / 10000))); if (!(X2 && X2.add && X2.add(d.sb, 'buff', d.x, d.y, d.f))) g.fxAdd('buff', d.x, d.y, 1, 0); } else if (d.sk) botFx(d.sk, d.fx, d.x, d.y, d.f, d.tx, d.hx, d.hy, d.n, d.hs); else g.fxAdd(d.fx, d.x, d.y, d.f, 0, d.tx); var o2 = g.others[d.b]; if (o2) { o2.act = d.a; o2.actT = g.t; } } return true; }
     if (d.k === 'bc') { var p = Q().party; if (p && p.ldr === me() && p.mem.some(function (m) { return m[0] === from; })) apply(d.b, d.c, d.i, from); return true; }
     if (d.k === 'bi') { var b = find(d.b); if (b && b.ctrl === from) B.inp[d.b] = d.in || {}; return true; }
     if (d.k === 'bk') { B.myCtrl = d.on ? d.b : (B.myCtrl === d.b ? null : B.myCtrl); MW.UI.render(); return true; }

@@ -10,9 +10,10 @@
   // 有原著外觀的裝備：道具圖示改用原著圖示
   var b0 = ICON.build;
   ICON.build = function () { b0.apply(this, arguments); Object.keys(U.item).forEach(function (id) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = c.height = 32; var x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im, Math.round((32 - im.width) / 2), Math.round((32 - im.height) / 2)); ICON.c[id] = c; ICON.u[id] = U.item[id]; }; im.src = U.item[id]; }); };
-  // 沒有原著道具欄圖示、但有原著掉落圖（Item.wz info/iconRaw）的道具（多是卷軸）：改用原著圖，不再用自己畫的卷軸
-  var rawT = setInterval(function () { var R = window.MW_ICONRAW; if (!R || !ICON.u || !Object.keys(ICON.u).length) return; clearInterval(rawT);
-    Object.keys(MW.ITEMS).forEach(function (id) { if (U.item[id] || !R[id]) return; var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = c.height = 32; var x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im, Math.round((32 - im.width) / 2), Math.round((32 - im.height) / 2)); ICON.c[id] = c; ICON.u[id] = R[id][0]; if (MW.UI) MW.UI.slotDirty = 1; }; im.src = R[id][0]; }); }, 1000);
+  // 沒有原著道具欄圖示的道具（多是卷軸）：改用 Item.wz 的原著 info/icon（mw-ms-icon2.js），不再用自己畫的圖
+  var i2 = document.createElement('script'); i2.src = 'mw-ms-icon2.js?v=1'; document.head.appendChild(i2);
+  var rawT = setInterval(function () { var R = window.MW_ICON2; if (!R || !ICON.u || !Object.keys(ICON.u).length) return; clearInterval(rawT);
+    Object.keys(R).forEach(function (id) { if (U.item[id] || !MW.ITEMS[id]) return; var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = c.height = 32; var x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im, Math.round((32 - im.width) / 2), Math.round((32 - im.height) / 2)); ICON.c[id] = c; ICON.u[id] = R[id]; if (MW.UI) MW.UI.slotDirty = 1; }; im.src = R[id]; }); }, 500);
   // 地圖名稱底框（原著 3 段式底框）＋狀態列底圖
   function title() { return new Promise(function (r) { var L = new Image(), M = new Image(), R = new Image(), n = 0; function ok() { if (++n < 3) return; var c = document.createElement('canvas'); c.width = L.width + M.width + R.width; c.height = L.height; var x = c.getContext('2d'); x.drawImage(L, 0, 0); x.drawImage(M, L.width, 0); x.drawImage(R, L.width + M.width, 0); r([c.toDataURL(), L.width, R.width]); }
     L.onload = M.onload = R.onload = ok; L.src = U.ui.title_left; M.src = U.ui.title_mid; R.src = U.ui.title_right; }); }
