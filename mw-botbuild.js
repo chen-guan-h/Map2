@@ -45,7 +45,7 @@
   // 攻擊用的技能（依序：學了、武器對就用）
   var ATK = { sword: ['w_power', 'w_slash'], fighter: ['w_power', 'w_slash'], page: ['w_power', 'w_slash'], spearman: ['w_power', 'w_slash'], arcane: ['m_claw', 'm_bolt'], fp: ['k2101004', 'm_claw'], il: ['k2201004', 'k2201005', 'm_claw'],   /* 使用者要求：會用範圍技能（群體攻擊、雷電術） */ cleric: ['k2301005', 'm_claw'],
     ranger: ['r_double', 'r_blow'], hunter: ['k3101005', 'r_double'], xbowman: ['k3201005', 'r_double'], shade: ['t_lucky'], assassin: ['t_lucky'], bandit: ['k4201005', 't_dstab'],
-    brawler: ['p_flash'], infighter: ['k5101003', 'p_flash'], gunslinger: ['k5201001', 'p_double'] };
+    brawler: ['p_flash', 'p_kick'], infighter: ['k5101003', 'k5101004', 'k5101002', 'p_flash', 'p_kick'], gunslinger: ['k5201001', 'k5201002', 'p_double'] };   /* 範圍技能：迴旋踢、螺旋拳、背旋踢、手榴彈 */
   // 武器動作（技能本身沒有指定原著動作時）
   var WACT = { sword: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], spear: ['swingT2', 'swingP1', 'swingP2', 'stabT1', 'stabT2'], wand: ['swingO1', 'swingO3'], staff: ['swingO1', 'swingO3'],
     bow: ['shoot1'], xbow: ['shoot2'], claw: ['swingO1', 'swingO2', 'swingO3'], dagger: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], gun: ['shoot2'] };

@@ -516,14 +516,19 @@
       '<h4>其他</h4><button class="btn g" data-a="gmBoss">頭目立刻出現</button><button class="btn r" data-a="gmLock">隱藏開發者按鈕</button></div>';
   }
   function num(id, d) { var v = parseFloat(($(id) || {}).value); return isFinite(v) ? v : d; }
+  // GM 設定等級／職業：HP、MP 照原著的升級路線重算（Lv 1：50／5；轉職前用初心者的成長，轉職時加原著轉職 HP／MP，二轉 Lv30 再加；升級加 HP 的被動技能、INT 加 MP 都算）
+  function gmHpMp() { var me = G.me, J = MW.JOBS[me.job] || {}, B = MW.JOBS.beginner, beg = me.job === 'beginner', rq = beg ? 999 : (J.req || 10), mage = me.job === 'arcane', hp = 50, mp = 5, up = G.passive('hpUp') || 0, upm = G.passive('mpUp') || 0, avg = function (a) { return a ? (a[0] + a[1]) / 2 : 0; };
+    for (var L = 2; L <= me.lv; L++) { var JJ = L <= rq ? B : J; hp += avg(JJ.hp) + (L > rq ? up : 0); mp += avg(JJ.mp) + (L > rq ? upm : 0) + Math.floor((me.int || 4) * L / me.lv / (mage ? 20 : 10));
+      if (L === rq) { hp += avg(J.jobHp); mp += avg(J.jobMp); } if (L === 30 && me.j2) { if (mage) mp += 475; else if (me.job === 'sword') hp += 325; else { hp += 325; mp += 175; } } }
+    me.hpMax = Math.round(hp); me.mpMax = Math.round(mp); me.hp = G.hpMax(); me.mp = G.mpMax(); }
   var GM = {
     gmRates: function () { G.rates = { exp: Math.max(0.1, Math.min(1000, num('gmExp', 1))), drop: 20, meso: Math.max(0, Math.min(1000, num('gmMeso', 1))), ts: Date.now() }; NET.send('gm', G.rates); G.sys('已套用倍率：經驗 ×' + G.rates.exp + '、掉寶 ×' + G.rates.drop + '、葉幣 ×' + G.rates.meso + '（全房間）'); },
     gmPreset: function (b) { var v = b.getAttribute('data-v'); $('gmExp').value = $('gmMeso').value = v; GM.gmRates(); },
-    gmLv: function () { var me = G.me, n = Math.max(1, Math.min(200, Math.round(num('gmLv', me.lv)))); if (n > me.lv) { while (me.lv < n) G.levelUp(); } else { me.lv = n; } me.exp = 0; G.sys('等級設為 ' + n); },
+    gmLv: function () { var me = G.me, n = Math.max(1, Math.min(200, Math.round(num('gmLv', me.lv)))); if (n > me.lv) { while (me.lv < n) G.levelUp(); } else { me.lv = n; } me.exp = 0; gmHpMp(); G.sys('等級設為 ' + n + '（HP／MP 依原著升級路線重算）'); },
     gmMeso: function () { G.me.meso += Math.round(num('gmMs', 0)); G.sys('葉幣 → ' + G.me.meso); },
     gmAp: function () { G.me.ap += 10; }, gmSp: function () { G.me.sp += 10; },
     gmHeal: function () { G.me.hp = G.hpMax(); G.me.mp = G.mpMax(); },
-    gmJob: function () { var v = $('gmJob').value, J = MW.JOBS[v]; if (J && J.p) { G.me.job = J.p; G.me.j2 = v; } else { G.me.job = v; G.me.j2 = null; } G.sys('職業設為 ' + G.job().n); },
+    gmJob: function () { var v = $('gmJob').value, J = MW.JOBS[v]; if (J && J.p) { G.me.job = J.p; G.me.j2 = v; } else { G.me.job = v; G.me.j2 = null; } gmHpMp(); G.sys('職業設為 ' + G.job().n + '（HP／MP 依原著升級路線重算）'); },
     gmItem: function () { var id = $('gmItem').value, q = Math.max(1, Math.round(num('gmQ', 1))), D = MW.ITEMS[id]; if (D.type === 'equip') { for (var i = 0; i < Math.min(q, 20); i++) G.addItem(G.mkItem(id)); } else { var it = G.mkItem(id); it.q = q; G.addItem(it); } G.sys('獲得「' + D.n + '」×' + q); },
     gmTog: function (b) { var k = b.getAttribute('data-k'); G.gm[k] = G.gm[k] ? 0 : 1;
       if (k === 'allSk' && !G.skillLv.gmAll) { var sl0 = G.skillLv; G.skillLv = function (id) { var S = MW.SKILLS[id], me = G.me;   /* 開發者：目前職業（含新手、一轉、二轉）的技能全部當作滿級，不用 SP */

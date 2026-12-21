@@ -386,7 +386,7 @@
       if (pid === (NET.me || 'me')) G.gainExp(share, true, m.type); else NET.send('xp', { e: share, mob: m.type }, pid); });
     // 掉寶（擁有者＝傷害最高的人，15 秒內只有他能撿）
     var T = MW.DROPS[m.type]; if (!T) { setTimeout(function () { delete G.mobs[m.id]; }, G.mobDieMs ? G.mobDieMs(m) + 50 : 700); return; }
-    var items = [], R = G.rates;
+    var items = [], R = MW.BPQ && MW.BPQ.inEvent && MW.BPQ.inEvent(G.mapId) ? Object.assign({}, G.rates, { drop: 3 }) : G.rates;   // 使用者要求：頭目組隊任務掉寶 3 倍（其他地方 20 倍）
     var MF = { 3000001: [80, 120], 3000005: [81, 119], 4130103: [423, 2080], 4130104: [172, 258], 4230122: [120, 177], 7130000: [332, 490], 8150000: [2142, 10490], 9300011: [109, 160] }[D.id];   // 原著有掉楓幣、遊戲資料漏掉的怪（HeavenMS drop_data，40%）
     if (MF && !(T.meso && T.meso[1])) { T.meso = MF; T.mesoP = 40; }
     if (Math.random() * 100 < (T.mesoP || 80)) { var mv = Math.round((T.meso[0] + Math.random() * (T.meso[1] - T.meso[0])) * R.meso); if (mv > 0) items.push({ meso: mv }); }   // 0 楓幣不掉（以前會掉出空的東西，畫面就畫不出來）

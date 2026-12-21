@@ -372,8 +372,7 @@
   function rebuff(b, dt) { var g = G(), L = SUP[b.j2] || []; if (b.dead || b.rope || b.ctrl || b.mode === 'wait' || b.mode === 'spot' || (b.supT || 0) > g.t || /^pq[234]$/.test(g.mapId) || g.mapId === '922010800' || dis(b, 'seal') || dis(b, 'stun')) return null;
     // 使用者要求：僧侶的第一任務是保護玩家——真人隊員受傷就馬上過去補血；平常（含組隊任務）都跟在玩家身邊，只打玩家附近的怪
     if (b.j2 === 'cleric' && b.mode === 'auto') { var hurt = members().filter(function (x) { return (x.k === 'me' || x.hu) && !x.dead && x.hm && x.hp < x.hm && reachable(b, x.x, x.y); }).sort(function (x, y) { return x.hp / x.hm - y.hp / y.hm; })[0], w0 = hurt || healTgt();
-      if (w0 && !nearXY(b, w0, 200, 100)) { if (hurt) B.say(b, 'hl' + b.id, '我來幫你補血！', 20); return goTo(b, { x: w0.x, y: w0.y, tol: 50 }, dt) || {}; }
-      if (w0 && (MW.LPQ && MW.LPQ.on() || Q().pq())) { var hc0 = hunt(b, dt, w0.x, 220, w0.y); return hc0 && hc0.atk ? hc0 : {}; } }
+      if (hurt && !nearXY(b, hurt, 200, 100)) { B.say(b, 'hl' + b.id, '我來幫你補血！', 20); return goTo(b, { x: hurt.x, y: hurt.y, tol: 50 }, dt) || {}; } }   // 使用者要求：玩家沒受傷時僧侶照樣去打怪、做關卡的事，受傷就馬上回來補
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || S.t === 'heal' || l < Math.min(10, S.max || 20)) continue; var lf = Math.min(10, S.dur(l) * 0.25), bf = b.bf || (b.bf = {});
       var w = members().filter(function (x) { if (x.hu && !(x.hp > 0)) { delete bf[k + x.k]; return false; } if (x.dead || !(x.k === 'me' || x.hu) || nearXY(b, x, 240, 120) || !reachable(b, x.x, x.y)) return false; return x.k === 'me' ? !(g.me.buffs || []).some(function (y) { return y.id === k && y.until > g.t + lf; }) : !((bf[k + x.k] || 0) > g.t); })[0];
       if (!w || bots().some(function (o) { return o !== b && o.rbK === k && o.rbT > g.t; })) continue; b.rbK = k; b.rbT = g.t + 1;
@@ -392,7 +391,7 @@
     if (b.hp / b.hm < 0.3) { var mm = mobsHere().filter(function (m) { return nearXY(b, m, 140, 70); })[0];
       if (mm) { B.say(b, 'low' + b.id, '我快撐不住了，先退後喝藥！', 15); var away = mm.x > b.x ? -1 : 1, tx = Math.abs(P.x - mm.x) > 150 ? P.x : b.x + away * 200; return goTo(b, { x: tx, y: Math.abs(P.x - mm.x) > 150 ? P.y : b.y, tol: 30 }, dt) || (away > 0 ? { r: 1 } : { l: 1 }); } }
     if (md === 'auto' && !st && !(MW.LPQ && MW.LPQ.on())) { var bq = !!(MW.BPQ && MW.BPQ.on && MW.BPQ.on() && MW.BPQ.inEvent && MW.BPQ.inEvent(g.mapId)), fg = fighting() || bq;   /* 使用者要求：頭目組隊任務裡電腦隊員自主行動、主動攻擊（整張地圖的怪） */
-      if (b.j2 === 'cleric') { var w = healTgt(); if (fg) { var hc = hunt(b, dt, w.x, 220, w.y); if (hc && hc.atk) return hc; }   // 僧侶：輔助型，不離開玩家太遠
+      if (b.j2 === 'cleric') { var w = healTgt(); if (fg) { var hc = hunt(b, dt, w.x, 300, w.y); if (hc) return hc; }   // 僧侶：一樣去打怪，但只打玩家身邊 300 內的怪，玩家受傷時能馬上補到
         return Math.abs(b.x - w.x) > 60 || Math.abs(b.y - w.y) > 40 ? (goTo(b, { x: w.x - (w.f || 1) * 35, y: w.y, tol: 25 }, dt) || {}) : {}; }
       if (fg) { var h2 = hunt(b, dt, P.x, bq ? 5000 : 450, P.y); if (h2) return h2; }   // 一般地圖：有人在打怪（或怪物攻擊玩家）才在隊長附近幫忙打怪
       var k = bots().indexOf(b), fx = P.x - P.face * (50 + 28 * k); if (Math.abs(b.x - fx) > 60 || Math.abs(b.y - P.y) > 60) return goTo(b, { x: fx, y: P.y, tol: 30 }, dt) || {}; return {}; }
