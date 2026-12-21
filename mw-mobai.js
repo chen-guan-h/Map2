@@ -22,7 +22,7 @@
   function segOf(x, y) { var g = G(); return grp(g.segAt(x, y, 3)); }
   function walkSpeed(m, D) { var I = info(D), base = D.speed;   // D.speed 已是 100＋speed
     if (m.chase && (I[0] & 4)) base = 100 + I[2]; return WALK * clampS(base) / 100; }
-  function tgtPos(id) { var g = G(); if (!id) return null; if (id === ((MW.NET && MW.NET.me) || 'me')) return { x: g.pl.x, y: g.pl.y, seg: grp(g.pl.seg) }; var o = g.others[id]; return o ? { x: o.x, y: o.y, seg: segOf(o.x, o.y) } : null; }
+  function tgtPos(id) { var g = G(); if (!id) return null; if (MW.J3P && MW.J3P[id]) { var q = MW.J3P[id]; return { x: q.x, y: q.y, seg: segOf(q.x, q.y) }; }   /* 三轉替身術 */ if (id === ((MW.NET && MW.NET.me) || 'me')) return { x: g.pl.x, y: g.pl.y, seg: grp(g.pl.seg) }; var o = g.others[id]; return o ? { x: o.x, y: o.y, seg: segOf(o.x, o.y) } : null; }
   function lim(s) { var a = s.x0 + 20, b = s.x1 - 20; if (b < a) { a = b = (s.x0 + s.x1) / 2; } return [a, b]; }
   function setSeg(m, s) { s = grp(s); m.seg = s; m.x0 = s.x0 + 15; m.x1 = s.x1 - 15; if (m.x1 < m.x0) m.x0 = m.x1 = (s.x0 + s.x1) / 2; }
   function bounds() { var g = G(), B = g._mobB; if (B && B.map === g.mapId) return B; var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; g.segs.forEach(function (s) { x0 = Math.min(x0, s.x0); x1 = Math.max(x1, s.x1); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); }); return (g._mobB = { map: g.mapId, x0: x0, x1: x1, y0: y0 - 200, y1: y1 + 20 }); }

@@ -158,7 +158,7 @@
   // 電腦隊員的等級：在組隊任務裡＝那個組隊任務的最低等級（血量、攻擊、防禦照 Lv.21 的比例提高），其他地方 Lv.21
   function pqLv(id) { return /^pq\d$/.test(id || '') ? 21 : /^9220(10[1-9]|11[01])\d{2}$/.test(id || '') ? 35 : (+id >= 920010000 && +id <= 920011300 && +id !== 920011200) ? 51 : 0; }   /* 922010000＝出口（旅程的終點）不算 */   // 組隊任務的最低等級：第一次同行 21、次元的裂縫 35、女神之塔 51
   // 使用者要求：不照比例調整，改成照等級穿該等級的原著裝備、推薦配點的能力值與技能（mw-botbuild.js）；等級＝隊長的等級（組隊任務裡＝那個組隊任務的最低等級；二轉至少 30）
-  function lvNow() { var g = G(); return pqLv(g.mapId) || Math.max(1, (g.me && g.me.lv) || LV); }
+  function lvNow() { var g = G(), p = Q().party, L = [(g.me && g.me.lv) || LV]; if (p) p.mem.forEach(function (m) { var o = !/^bot:/.test(m[0]) && m[0] !== me() && g.others[m[0]]; if (o && o.l) L.push(o.l); }); return Math.max(1, Math.round(L.reduce(function (a, b) { return a + b; }, 0) / L.length)); }   // 使用者要求：電腦等級＝隊伍裡（在線）真人玩家等級的平均（取消「同玩家」與組隊任務最低等級）
   function scale(b) { var g = G(), lv = lvNow(); if (b.j2) lv = Math.max(30, lv);
     if (b.lv === lv && b.me) { var h = MW.BOTB.hm(b); if (h !== b.hm) { b.hp = Math.max(1, Math.round(b.hp * h / b.hm)); b.hm = h; } return; }
     var r = b.hm > 1 ? b.hp / b.hm : 1, bf = b.me && b.me.buffs; b.lv = lv; b.me = MW.BOTB.build(b.j2 || b.job, lv, b.g); b.me.name = b.n; if (bf) b.me.buffs = bf;

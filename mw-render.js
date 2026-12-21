@@ -104,7 +104,7 @@
   G.mobDieMs = function (m) { var D = m && MW.MOBS[m.type], TT = MOBT(D); return TT && TT.die ? mobDur(TT, 'die') : 700; };
   function drawMobs(c, l) {
     Object.keys(G.mobs).forEach(function (k) {
-      var m = G.mobs[k], D = MW.MOBS[m.type], art = A.mobs[D.art], I = G.img.mob && G.img.mob[D.art]; if (!I) return;
+      var m = G.mobs[k], D = MW.MOBS[m.doomT > G.t && m.doomTy && MW.MOBS[m.doomTy] ? m.doomTy : m.type], art = A.mobs[D.art], I = G.img.mob && G.img.mob[D.art]; if (!I) return;
       if (l != null && (D.fly ? 8 : pageAt(m.x, m.y, m)) !== l) return;   // 原著：會飛的怪物畫在所有層上面
       // 原著：每一格照 Mob.wz 的 delay（沒寫是 100ms）與透明度 a0→a1；被打（hit1）播一次、倒下（die1）播完就消失（不另外淡出）
       var TT = MOBT(D), hitMs = mobDur(TT, 'hit'), an = m.dead ? 'die' : (I.hit && (G.t - (m.hitT || -9)) * 1000 < hitMs ? 'hit' : m.st === 'move' ? 'move' : 'stand'); if (!I[an]) an = 'stand';
@@ -253,7 +253,7 @@
     function drawMe(l) { if (l != null) { var pg = P.rope ? (P.rope.pg != null ? P.rope.pg : 7) : P.seg ? (P.seg.l != null ? P.seg.l : 7) : (P._pg != null ? P._pg : 7); P._pg = pg; if (pg !== l) return; }
     if (me.pet && !(G.pet.hideT > G.t)) drawPet(c, me.pet.type, G.pet.x, G.pet.y, G.pet.face, G.pet.anim, G.pet.t, me.pet.name, me.cash && me.cash.peq);
     if (P.anim !== P.la) { P.at = 0; P.la = P.anim; }
-    drawChar(c, { x: P.x, y: P.y, face: P.face, g: me.g, anim: P.anim, t: P.at, name: me.name, weapon: me.eq.weapon ? me.eq.weapon.id : null, alpha: (G.buff('dark') ? 0.5 : 1) * (P.inv > 0 ? (Math.floor(G.t * 12) % 2 ? 0.45 : 1) : 1), climbMove: P.climbMove, me: 1, say: G.mySay, sayT: G.mySayT, look: MW.AV.withEquip(me.look, me.eq), ex: G.exprNow(), sf: P.act ? (P.actDur || 0.8) / 0.8 : 1, rope: P.rope && P.rope.kind !== 'ladder', blinkT: G.t, cs: G.csOut ? G.csOut() : me.cash, nm: me.name });
+    if (MW.J3D && MW.J3D.under) MW.J3D.under(c); drawChar(c, { x: P.x, y: P.y, face: P.face, g: me.g, anim: P.anim, t: P.at, name: me.name, weapon: me.eq.weapon ? me.eq.weapon.id : null, alpha: (G.buff('dark') ? 0.5 : 1) * (P.inv > 0 ? (Math.floor(G.t * 12) % 2 ? 0.45 : 1) : 1), climbMove: P.climbMove, me: 1, say: G.mySay, sayT: G.mySayT, look: MW.AV.withEquip(me.look, me.eq), ex: G.exprNow(), sf: P.act ? (P.actDur || 0.8) / 0.8 : 1, rope: P.rope && P.rope.kind !== 'ladder', blinkT: G.t, cs: G.csOut ? G.csOut() : me.cash, nm: me.name });
     }
     if (MSM && window.MW_FHL && window.MW_FHL[G.map.ms]) {   // 原著順序：第 0～7 層各自畫「地圖物件／地形 → 怪物 → NPC、其他玩家、寵物、自己」，之後會飛的怪物、掉落物、傳送點
       for (var ly = 0; ly < 8; ly++) { MSM.world(c, ly); c.imageSmoothingEnabled = true; drawMobs(c, ly); drawNpcs(c, ly); drawOthers(ly); drawMe(ly); }
@@ -261,6 +261,7 @@
     } else { if (MSM) MSM.world(c); else drawTerrain(c); c.imageSmoothingEnabled = true; drawNpcs(c); drawDrops(c); drawMobs(c); drawOthers(); drawMe(); }
     if (MSM) { c.save(); c.setTransform(R.scale, 0, 0, R.scale, 0, 0); MSM.back(c, 1); c.restore(); }   // 原著前景
     if (MW.MOBATK) MW.MOBATK.fx(c);   // 怪物攻擊球、打中效果
+    if (MW.J3D) MW.J3D(c);   // 三轉：召喚物、時空門、毒霧（mw-job3b.js）
     drawFx(c); drawDmg(c);
   };
 })();

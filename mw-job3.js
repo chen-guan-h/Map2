@@ -81,7 +81,8 @@
   function applyOp(L) { (L || []).forEach(function (h) { var m = G.mobs[h[0]], op = h[1]; if (!m || m.dead || !op) return;
     if (op.rm && m.mbuf) (op.rm === 'all' ? Object.keys(m.mbuf) : op.rm).forEach(function (k) { delete m.mbuf[k]; });
     if (op.seal) m.sealT = G.t + op.seal;
-    if (op.bind && !(MW.MOBS[m.type] || {}).boss) { m.frzT = Math.max(m.frzT || 0, G.t + op.bind); m.frzX = m.x; } }); }
+    if (op.bind && !(MW.MOBS[m.type] || {}).boss) { m.frzT = Math.max(m.frzT || 0, G.t + op.bind); m.frzX = m.x; }
+    if (MW.J3 && MW.J3.opx) MW.J3.opx(m, op); }); }   // 第二階段的狀態（毒霧、黑暗、變蝸牛）在 mw-job3b.js
   function crash(sid, j, n, keys, txt) { return def(sid, j, n, { t: 'j3', run: function (l) { var c = mobsOp(sid, l, { rm: keys }); G.sys('「' + n + '」' + (c ? '解除了 ' + c + ' 隻怪物的' + txt : '沒有成功')); }, need: 1, d: '解除範圍內怪物的' + txt }); }
   function seal(sid, j) { return def(sid, j, '封印術', { t: 'j3', need: 1, run: function (l) { var c = mobsOp(sid, l, { seal: V(sid, 'time', l) }); G.sys('「封印術」封印了 ' + c + ' 隻怪物'); }, d: '一段時間內，範圍內的怪物不能使用技能' }); }
 
@@ -137,7 +138,7 @@
   atk('5211004', 'outlaw', '火焰噴射', { w: W_GUN, box: [[-350, -100], [0, 0]], poison: { prop: C(100), time: F('5211004', 'time') }, d: '噴出火焰攻擊前方的怪物，被打中的怪物會持續受到火焰傷害（要用火槍）' });
   atk('5211005', 'outlaw', '冰凍噴射', { w: W_GUN, box: [[-350, -100], [0, 0]], freeze: F('5211005', 'time'), d: '噴出冷氣攻擊前方的怪物並使其凍結（要用火槍）' });
   atk('5211006', 'outlaw', '導引砲', { w: W_GUN, mobs: 1, range: 350, fx: 'arrow', d: '射出會追蹤怪物的砲彈（要用火槍）' });
-  MW.J3 = { list: J3, skills: SK3, data: D3, inBox: inBox };
+  MW.J3 = { list: J3, skills: SK3, data: D3, inBox: inBox, V: V, F: F, C: C, rnd: rnd, def: def, atk: atk, mag: mag, mobsOp: mobsOp, applyOp: applyOp, on: on, W: { SW: W_SW, AX: W_AX, BW: W_BW, SP: W_SP, PA: W_PA, BOW: W_BOW, XB: W_XB, CL: W_CL, DG: W_DG, GUN: W_GUN } };   // mw-job3b.js（第二階段）用
   // 轉職禮物用：用原著道具編號送東西（使用者要求：一轉送弓箭手村美髮券、二轉送玩具城美髮券＋玩具城護膚券）
   MW.giveOrig = function (ids, why) { var got = [], lost = 0; ids.forEach(function (id) { var k = Object.keys(MW.ITEMS).filter(function (x) { var D = MW.ITEMS[x]; return D.o === id || x === 'c' + id || x === 'o' + id; })[0], it = k && G.mkItem(k);
     if (it && G.addItem(it)) got.push(MW.ITEMS[k].n); else lost++; }); if (got.length || lost) G.sys((why || '禮物') + '：' + got.join('、') + (lost ? '（背包滿了，有 ' + lost + ' 樣沒放進去）' : ''), 'exp'); return got.length; };
