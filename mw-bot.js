@@ -161,7 +161,7 @@
   function lvNow() { var g = G(), p = Q().party, L = [(g.me && g.me.lv) || LV]; if (p) p.mem.forEach(function (m) { var o = !/^bot:/.test(m[0]) && m[0] !== me() && g.others[m[0]]; if (o && o.l) L.push(o.l); }); return Math.max(1, Math.round(L.reduce(function (a, b) { return a + b; }, 0) / L.length)); }   // 使用者要求：電腦等級＝隊伍裡（在線）真人玩家等級的平均（取消「同玩家」與組隊任務最低等級）
   function scale(b) { var g = G(), lv = lvNow(); if (b.j2) lv = Math.max(30, lv);
     if (b.lv === lv && b.me) { var h = MW.BOTB.hm(b); if (h !== b.hm) { b.hp = Math.max(1, Math.round(b.hp * h / b.hm)); b.hm = h; } return; }
-    var r = b.hm > 1 ? b.hp / b.hm : 1, bf = b.me && b.me.buffs; b.lv = lv; b.me = MW.BOTB.build(b.j2 || b.job, lv, b.g); b.me.name = b.n; if (bf) b.me.buffs = bf;
+    var r = b.hm > 1 ? b.hp / b.hm : 1, bf = b.me && b.me.buffs; b.lv = lv; b.me = MW.BOTB.build(b.j2 || b.job, lv, b.g); b.me.name = b.n; b.j3 = b.me.j3 || null; if (bf) b.me.buffs = bf;
     b.hm = MW.BOTB.hm(b); b.hp = Math.max(1, Math.round(b.hm * r)); var A = MW.BOTB.atk(b); b.rng = A ? A.rng : JOB[b.job].rng; b.style = b.job === 'ranger' ? 'archer' : (b.j2 || b.job) === 'shade' || b.j2 === 'assassin' ? 'kite' : '';
     var o = g.others[b.id]; if (o) o.lk = null; MW.AV.preload(MW.BOTB.look(b), b.g); }
   // 原著：倒下變成墓碑，按「確定」後回到這張地圖的回城地圖復活（HP 50）；組隊任務裡倒下等於離開組隊任務。電腦隊員約 3 秒後「按確定」，到那張地圖才會再出現（HP 50）
@@ -344,10 +344,10 @@
   function nearXY(b, m, rx, ry) { return Math.abs(m.x - b.x) < rx && Math.abs(m.y - b.y) < ry; }
   // 輔助技能（原著二轉的隊伍技能；照電腦隊員的技能等級）：僧侶＝群體治癒、天使祝福；槍騎兵＝神聖之火、極限防禦；狂戰士＝憤怒之火；巫師＝精神力；刺客、俠盜＝輕功
   //   使用者要求：電腦隊員之間也互相放增益（玩家、電腦隊員身上沒有或快結束就補）；僧侶是輔助型，玩家受傷就補血
-  var SUP = { cleric: ['k2301002', 'k2301004'], spearman: ['k1301007', 'k1301006'], fighter: ['k1101006'], fp: ['k2101001'], il: ['k2201001'], assassin: ['k4101004'], bandit: ['k4201003'] };
+  var SUP = { cleric: ['k2301002', 'k2301004'], spearman: ['k1301007', 'k1301006'], fighter: ['k1101006'], fp: ['k2101001'], il: ['k2201001'], assassin: ['k4101004'], bandit: ['k4201003'], priest: ['k2311003'], hermit: ['k4111001'] };   // 三轉：神聖祈禱、楓幣提升
   function castFx(b, k) { var g = G(); b.act = 'raw:alert2'; b.actT = 0.6; b.hitT = g.t; if (MW.J2 && MW.J2.load && b.j2) MW.J2.load(MW.J2.list[b.j2][3]); var X = MW.MSFX; if (!(X && X.add && X.add(k, 'buff', b.x, b.y, b.face))) g.fxAdd('buff', b.x, b.y, 1, 0);
     NET().send('pt', { k: 'bf', b: b.id, m: g.mapId, sb: k, a: b.act, x: Math.round(b.x), y: Math.round(b.y), f: b.face }); }
-  function support(b) { var g = G(), L = SUP[b.j2] || []; if (b.dead || b.rope || b.ctrl || (b.supT || 0) > g.t || dis(b, 'seal') || dis(b, 'stun')) return null;
+  function support(b) { var g = G(), L = (SUP[b.j2] || []).concat((b.me && SUP[b.me.j3]) || []); if (b.dead || b.rope || b.ctrl || (b.supT || 0) > g.t || dis(b, 'seal') || dis(b, 'stun')) return null;
     var M = members().filter(function (x) { return !x.dead && nearXY(b, x, 260, 130); });
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || !l) continue; if (S.t !== 'heal' && l < Math.min(10, S.max || 20)) continue;   // 使用者要求：增益技能不到 10 點不放（時間太短）
       if (S.t === 'heal') { var hurt = M.filter(function (x) { return x.hm && (x.b ? x.hp / x.hm < 0.6 : x.hp < x.hm); }); if (!hurt.length) continue;   // 使用者要求：真人隊員只要沒滿血就補，以補滿為優先
@@ -370,7 +370,7 @@
     if (H.some(function (h) { ids[h.k] = 1; return h.o && t - (h.o.hitFaceT || -99) < 6; })) return true;
     return mobsHere().some(function (m) { return m.aggro && ids[m.aggro] && m.aggroT > t; }); }
   // 使用者要求：電腦隊員隨時注意真人隊員（隊長自己看得到實際狀態；其他真人用施放時間推算）的隊伍增益，沒了就走過去補（站位關卡、站箱子時不離開）
-  function rebuff(b, dt) { var g = G(), L = SUP[b.j2] || []; if (b.dead || b.rope || b.ctrl || b.mode === 'wait' || b.mode === 'spot' || (b.supT || 0) > g.t || /^pq[234]$/.test(g.mapId) || g.mapId === '922010800' || dis(b, 'seal') || dis(b, 'stun')) return null;
+  function rebuff(b, dt) { var g = G(), L = (SUP[b.j2] || []).concat((b.me && SUP[b.me.j3]) || []); if (b.dead || b.rope || b.ctrl || b.mode === 'wait' || b.mode === 'spot' || (b.supT || 0) > g.t || /^pq[234]$/.test(g.mapId) || g.mapId === '922010800' || dis(b, 'seal') || dis(b, 'stun')) return null;
     // 使用者要求：僧侶的第一任務是保護玩家——真人隊員受傷就馬上過去補血；平常（含組隊任務）都跟在玩家身邊，只打玩家附近的怪
     if (b.j2 === 'cleric' && b.mode === 'auto') { var hurt = members().filter(function (x) { return (x.k === 'me' || x.hu) && !x.dead && x.hm && x.hp < x.hm && reachable(b, x.x, x.y); }).sort(function (x, y) { return x.hp / x.hm - y.hp / y.hm; })[0], w0 = hurt || healTgt();
       if (hurt && !nearXY(b, hurt, 200, 100)) { B.say(b, 'hl' + b.id, '我來幫你補血！', 20); return goTo(b, { x: hurt.x, y: hurt.y, tol: 50 }, dt) || {}; } }   // 使用者要求：玩家沒受傷時僧侶照樣去打怪、做關卡的事，受傷就馬上回來補

@@ -51,6 +51,15 @@
   var ATK = { sword: ['w_power', 'w_slash'], fighter: ['w_power', 'w_slash'], page: ['w_power', 'w_slash'], spearman: ['w_power', 'w_slash'], arcane: ['m_claw', 'm_bolt'], fp: ['k2101004', 'm_claw'], il: ['k2201004', 'k2201005', 'm_claw'],   /* 使用者要求：會用範圍技能（群體攻擊、雷電術） */ cleric: ['k2301005', 'm_claw'],
     ranger: ['r_double', 'r_blow'], hunter: ['k3101005', 'r_double'], xbowman: ['k3201005', 'r_double'], shade: ['t_lucky'], assassin: ['t_lucky'], bandit: ['k4201005', 't_dstab'],
     brawler: ['p_flash', 'p_kick'], infighter: ['k5101003', 'k5101004', 'k5101002', 'p_flash', 'p_kick'], gunslinger: ['k5201001', 'k5201002', 'p_double'] };   /* 範圍技能：迴旋踢、螺旋拳、背旋踢、手榴彈 */
+  // 三轉（使用者要求第三階段：電腦隊員用三轉技能）：70 級起自動三轉；鬥氣、屬性攻擊、能量、召喚這些要條件或狀態的技能電腦不用
+  var J3OF = { fighter: 'crusader', page: 'wknight', spearman: 'dknight', fp: 'fpmage', il: 'ilmage', cleric: 'priest', hunter: 'ranger3', xbowman: 'sniper', assassin: 'hermit', bandit: 'cbandit', infighter: 'marauder', gunslinger: 'outlaw' };
+  var SKL3 = { crusader: [['k1111008', 30], ['k1110001', 20], ['k1110000', 20], ['k1111007', 30]], wknight: [['k1211003', 30], ['k1210001', 20], ['k1210000', 20]], dknight: [['k1311001', 30], ['k1311003', 30], ['k1311008', 20], ['k1310000', 20]],
+    fpmage: [['k2111002', 30], ['k2110001', 30], ['k2111006', 30], ['k2111005', 20]], ilmage: [['k2211002', 30], ['k2210001', 30], ['k2211003', 30], ['k2211006', 30], ['k2211005', 20]], priest: [['k2311003', 30], ['k2311004', 30], ['k2310000', 20]],
+    ranger3: [['k3111004', 30], ['k3110000', 20], ['k3111006', 30], ['k3111003', 30]], sniper: [['k3211004', 30], ['k3210000', 20], ['k3211006', 30], ['k3211003', 30]], hermit: [['k4111005', 30], ['k4111001', 20]],
+    cbandit: [['k4211004', 30], ['k4211002', 30], ['k4210000', 20]], marauder: [['k5110000', 20]], outlaw: [['k5211004', 30], ['k5211005', 30], ['k5210000', 20], ['k5211006', 30]] };
+  Object.assign(ATK, { crusader: ['k1111008', 'w_power', 'w_slash'], wknight: ATK.page, dknight: ['k1311001', 'k1311003', 'w_power', 'w_slash'], fpmage: ['k2111002', 'k2111006'].concat(ATK.fp), ilmage: ['k2211002', 'k2211003', 'k2211006'].concat(ATK.il), priest: ['k2311004'].concat(ATK.cleric),
+    ranger3: ['k3111004', 'k3111003', 'k3111006'].concat(ATK.hunter), sniper: ['k3211004', 'k3211003', 'k3211006'].concat(ATK.xbowman), hermit: ['k4111005'].concat(ATK.assassin), cbandit: ['k4211004', 'k4211002'].concat(ATK.bandit), marauder: ATK.infighter, outlaw: ['k5211004', 'k5211005', 'k5210000', 'k5211006'].concat(ATK.gunslinger) });
+  BB.J3OF = J3OF;
   // 武器動作（技能本身沒有指定原著動作時）
   var WACT = { sword: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], spear: ['swingT2', 'swingP1', 'swingP2', 'stabT1', 'stabT2'], wand: ['swingO1', 'swingO3'], staff: ['swingO1', 'swingO3'],
     bow: ['shoot1'], xbow: ['shoot2'], claw: ['swingO1', 'swingO2', 'swingO3'], dagger: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], gun: ['shoot2'] };
@@ -81,14 +90,15 @@
     Object.keys(eq).forEach(function (sl) { var r = MW.ITEMS[eq[sl].id].req || {}; ['str', 'dex', 'int', 'luk'].forEach(function (s) { need[s] = Math.max(need[s] || 0, r[s] || 0); }); });
     st[P[1]] = Math.max(4, P[2], need[P[1]] || 0); P[3].forEach(function (s) { st[s] = Math.max(4, need[s] || 0); });
     var pool = 25 + 5 * (lv - 1); st[P[0]] = Math.max(4, pool - Object.keys(st).filter(function (s) { return s !== P[0]; }).reduce(function (a, s) { return a + st[s]; }, 0));
-    var me = { name: '', job: b, j2: j2, lv: lv, str: st.str, dex: st.dex, int: st.int, luk: st.luk, eq: eq, skills: {}, buffs: [], cds: {}, inv: {}, hpMax: 50, mpMax: 5, hp: 1, mp: 1 };
+    var j3 = j2 && lv >= 70 && MW.JOBS[J3OF[j2]] ? J3OF[j2] : null, sp3 = { n: 0 };
+    var me = { name: '', job: b, j2: j2, j3: j3, lv: lv, str: st.str, dex: st.dex, int: st.int, luk: st.luk, eq: eq, skills: {}, buffs: [], cds: {}, inv: {}, hpMax: 50, mpMax: 5, hp: 1, mp: 1 };
     // 一級一級升上來：轉職、技能點數、HP（原著每級平均值；最大 HP 增加的被動技能照當時的等級算）
     var sp1 = { n: 0 }, sp2 = { n: 0 }, L1 = SKL[j === 'bandit' ? 'bandit1' : j === 'gunslinger' ? 'gun1' : b], avg = function (a) { return a ? (a[0] + a[1]) / 2 : 0; }, hp = 50;
     for (var L = 2; L <= lv; L++) {
       if (L < rq) { hp += 14; continue; }
-      if (L === rq) { hp += 14 + avg(J.jobHp); sp1.n += 1; } else if (!j2 || L < 30) { sp1.n += 3; } else if (L === 30) { sp2.n += 1; hp += b === 'arcane' ? 0 : 325; } else sp2.n += 3;
+      if (L === rq) { hp += 14 + avg(J.jobHp); sp1.n += 1; } else if (!j2 || L < 30) { sp1.n += 3; } else if (L === 30) { sp2.n += 1; hp += b === 'arcane' ? 0 : 325; } else if (j3 && L === 70) { sp3.n += 1; hp += b === 'arcane' ? 0 : 325; } else if (j3 && L > 70) sp3.n += 3; else sp2.n += 3;
       if (L > rq) { me.skills = me.skills || {}; var up = 0; Object.keys(me.skills).forEach(function (k) { var S = MW.SKILLS[k]; if (S && S.t === 'passive' && S.hpUp) up += S.hpUp(me.skills[k]); }); hp += (L > 70 ? 2 : 1) * (avg(J.hp) + up); }
-      alloc(L1, sp1, me.skills); if (j2) alloc(SKL[j2], sp2, me.skills); }
+      alloc(L1, sp1, me.skills); if (j2) alloc(SKL[j2], sp2, me.skills); if (j3) alloc(SKL3[j3], sp3, me.skills); }
     // 命中要夠：副屬性是 DEX 的（劍士、海盜），DEX 點到打同等級的怪大約九成打得中（原著命中公式；同等級怪物迴避的中位數）
     if (P[1] === 'dex' && P[0] !== 'dex') { var E = evaAt(lv), tgt = Math.ceil(E * 3.3), lim = 0; while (lim++ < 300 && me.str > 4 && withMe({ me: me }, function () { return G().acc(); }) < tgt) { me.dex++; me.str--; } }
     me.hpMax = Math.round(hp); me.mpMax = 100 + lv * 10 + Math.max(0, lv - 70) * 10; me.hp = me.hpMax; me.mp = me.mpMax; var am = ammo(j); me.ammo = am[0]; me.ammoId = am[1];
@@ -101,7 +111,7 @@
   BB.hm = function (b) { return withMe(b, function () { return Math.max(1, G().hpMax()); }); };
   BB.spd = function (b) { return withMe(b, function () { return 1 + (G().buff('speed') || 0) / 100; }); };
   // 這次攻擊用的技能
-  BB.atk = function (b, mob, cnt) { var j = b.j2 || b.job, L = ATK[j] || ATK[b.job]; return withMe(b, function () {
+  BB.atk = function (b, mob, cnt) { var j = b.j2 || b.job, L = (b.me && b.me.j3 && ATK[b.me.j3]) || ATK[j] || ATK[b.job]; return withMe(b, function () {
     var best = null, bv = -1;   // 學了的攻擊技能裡，挑一次傷害（期望值）最高的
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = b.me.skills[k] || 0; if (!S || !l || (S.w && !S.w())) continue;
       var Sx = Object.assign({ id: k }, S), r = G().atkRange(Sx), ev = (r[0] + r[1]) / 2 * (S.magic ? 1 : (S.dmg ? S.dmg(l) : 100) / 100) * (S.hitsT ? +S.hitsT(l) || S.hits || 1 : S.hits || 1) / (S.delay || 0.8);
@@ -123,8 +133,8 @@
   //   隱身術、橡木偽裝（用了就不能攻擊）、飛翔（只影響下降）不用
   var SELF = { sword: ['w_iron'], arcane: ['m_guard', 'm_armor'], ranger: ['r_focus'], brawler: ['p_dash'],
     fighter: ['k1101004', 'k1101007'], page: ['k1201004', 'k1201007'], spearman: ['k1301004'], cleric: ['k2301003'], hunter: ['k3101002', 'k3101004'], xbowman: ['k3201002', 'k3201004'],
-    assassin: ['k4101003'], bandit: ['k4201002'], infighter: ['k5101006'], gunslinger: ['k5201003'] };
-  BB.selfBuffs = function (b) { return (SELF[b.job] || []).concat(b.j2 ? SELF[b.j2] || [] : []).filter(function (k) { var S = MW.SKILLS[k]; return S && (b.me.skills[k] || 0) > 0 && withMe(b, function () { return !S.w || S.w(); }); }); };
+    assassin: ['k4101003'], bandit: ['k4201002'], infighter: ['k5101006'], gunslinger: ['k5201003'], wknight: ['k1211003'], dknight: ['k1311008'], fpmage: ['k2111005'], ilmage: ['k2211005'] };   /* 三轉：火焰之劍、龍之血、魔力加速 */
+  BB.selfBuffs = function (b) { return (SELF[b.job] || []).concat(b.j2 ? SELF[b.j2] || [] : []).concat(b.me && b.me.j3 ? SELF[b.me.j3] || [] : []).filter(function (k) { var S = MW.SKILLS[k]; return S && (b.me.skills[k] || 0) > 0 && withMe(b, function () { return !S.w || S.w(); }); }); };
   BB.boosted = function (b) { var g = G(); return (b.me.buffs || []).some(function (x) { var S = MW.SKILLS[x.id]; return x.until > g.t && S && S.boost; }); };
   BB.int = function (b) { return withMe(b, function () { var g = G(); return [g.total('int'), g.total('luk'), Math.min(1999, g.total('matk') + g.total('int'))]; }); };
   // 外觀：穿上的裝備蓋過基本服裝

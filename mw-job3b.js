@@ -15,7 +15,6 @@
   // 道具（召喚石、魔法石）
   function cnt(oid) { var n = 0, me = G.me; Object.keys(me.inv).forEach(function (t) { (me.inv[t] || []).forEach(function (x) { if (x && MW.ITEMS[x.id] && MW.ITEMS[x.id].o === oid) n += x.q || 1; }); }); return n; }
   function take(oid, q) { var me = G.me; Object.keys(me.inv).forEach(function (t) { (me.inv[t] || []).forEach(function (x) { if (q > 0 && x && MW.ITEMS[x.id] && MW.ITEMS[x.id].o === oid) { var d = Math.min(q, x.q || 1); x.q = (x.q || 1) - d; q -= d; } }); me.inv[t] = (me.inv[t] || []).filter(function (x) { return !x || x.q > 0; }); }); if (MW.UI) MW.UI.slotDirty = 1; }
-  function needItem(sid) { var L = MW.J3.data.lv[sid], o = L && L.f.itemCon, n = (L && L.f.itemConNo) || 1; if (!o) return true; if (cnt(o) < n) { G.sys('需要「' + ((MW.ITEMS['o' + o] || {}).n || o) + '」' + n + ' 個'); return false; } take(o, n); return true; }
 
   // ======================================================================
   // 1. 原著特效素材：技能包裡 summon／state／special／tile／cDoor／mDoor／finish 這些部分
@@ -61,15 +60,15 @@
   [['2110000', 'fpmage', '火、毒'], ['2210000', 'ilmage', '冰、雷']].forEach(function (x) { def(x[0], x[1], '部分抵抗', { t: 'passive', pres: F(x[0], 'x'), d: '受到' + x[2] + '屬性魔法攻擊的傷害減少' }); });
   mag('2111003', 'fpmage', '致命毒霧', { box: [[-200, -150], [200, 150]], mist: 1, d: '在周圍放出毒霧，攻擊範圍內的怪物，毒霧持續期間進入的怪物有機率中毒' });
   // ---------- 祭司 ----------
-  def('2311002', 'priest', '時空門', { t: 'j3', run: function (l) { openDoor(l); }, d: '開一扇通往最近村莊的門（村莊也會出現一扇回來的門），隊員都可以按↑使用，直到時間結束；消耗魔法石 1 個' });
-  def('2311005', 'priest', '魔法變身術', { t: 'j3', need: 1, run: function (l) { var snail = MW.MOBSK && MW.MOBSK.key(100100); if (MW.MOBSK && MW.MOBSK.art) MW.MOBSK.art(100100); var c = J3.mobsOp('2311005', l, { doom: V('2311005', 'time', l), ty: snail }); G.sys('「魔法變身術」把 ' + c + ' 隻怪物變成了蝸牛'); }, d: '把範圍內最多 6 隻怪物變成蝸牛（攻擊力、移動速度降低，頭目無效）；消耗魔法石 1 個' });
-  def('2311006', 'priest', '召喚神龍', { t: 'j3', run: function (l) { summon('2311006', l, 'dragon'); }, d: '召喚聖龍在身邊攻擊怪物；消耗召喚石 1 個' });
+  def('2311002', 'priest', '時空門', { t: 'j3', run: function (l) { openDoor(l); }, d: '開一扇通往最近村莊的門（村莊也會出現一扇回來的門），隊員都可以按↑使用，直到時間結束' });
+  def('2311005', 'priest', '魔法變身術', { t: 'j3', need: 1, run: function (l) { var snail = MW.MOBSK && MW.MOBSK.key(100100); if (MW.MOBSK && MW.MOBSK.art) MW.MOBSK.art(100100); var c = J3.mobsOp('2311005', l, { doom: V('2311005', 'time', l), ty: snail }); G.sys('「魔法變身術」把 ' + c + ' 隻怪物變成了蝸牛'); }, d: '把範圍內最多 6 隻怪物變成蝸牛（攻擊力、移動速度降低，頭目無效）' });
+  def('2311006', 'priest', '召喚神龍', { t: 'j3', run: function (l) { summon('2311006', l, 'dragon'); }, d: '召喚聖龍在身邊攻擊怪物' });
   // ---------- 遊俠、狙擊手 ----------
   [['3111002', 'ranger3'], ['3211002', 'sniper']].forEach(function (x) { def(x[0], x[1], '替身術', { t: 'j3', run: function (l) { summon(x[0], l, 'pup'); }, d: '在前方放一個替身，附近的怪物會改去攻擊替身' }); });
-  [['3111005', 'ranger3', '銀鷹召喚'], ['3211005', 'sniper', '金鷹召喚']].forEach(function (x) { def(x[0], x[1], x[2], { t: 'j3', run: function (l) { summon(x[0], l, 'hawk'); }, d: '召喚一隻鷹在身邊飛，攻擊附近的怪物並有機率使其昏迷；消耗召喚石 1 個' }); });
+  [['3111005', 'ranger3', '銀鷹召喚'], ['3211005', 'sniper', '金鷹召喚']].forEach(function (x) { def(x[0], x[1], x[2], { t: 'j3', run: function (l) { summon(x[0], l, 'hawk'); }, d: '召喚一隻鷹在身邊飛，攻擊附近的怪物並有機率使其昏迷' }); });
   // ---------- 暗殺者 ----------
   def('4110000', 'hermit', '藥劑精通', { t: 'passive', alcH: F('4110000', 'x'), alcT: F('4110000', 'y'), d: '藥水的回復量、持續型藥水的時間增加（依百分比回復的藥水無效）' });
-  def('4111002', 'hermit', '影分身', { t: 'buff', spX: F('4111002', 'x'), spY: F('4111002', 'y'), d: '一段時間內召喚自己的影子，影子會跟著攻擊（普通攻擊 x%、技能 y% 的傷害）；消耗召喚石 1 個' });
+  def('4111002', 'hermit', '影分身', { t: 'buff', spX: F('4111002', 'x'), spY: F('4111002', 'y'), d: '一段時間內召喚自己的影子，影子會跟著攻擊（普通攻擊 x%、技能 y% 的傷害）' });
   atk('4111004', 'hermit', '楓幣攻擊', { mobs: 1, range: 350, fx: 'star', meso: 1, d: '丟出楓幣攻擊一隻怪物，傷害依消耗的楓幣而定，有機率造成 1.5 倍傷害；會解除怪物的防禦提升' });
   def('4111006', 'hermit', '二段跳', { t: 'fj', d: '跳躍時在空中使用，可以再往前跳一段；技能等級越高跳得越遠' });
   // ---------- 神偷 ----------
@@ -104,7 +103,7 @@
     if (S2.needEnergy && !energyFull()) { G.sys('能量滿了才能使用「' + S2.n + '」'); return; }
     if (S2.meso) { var mc = V(S2.sid, 'moneyCon', l); if ((me.meso || 0) < mc) { G.sys('楓幣不足（需要 ' + mc + '）'); return; } }
     if (S2.mexp && !mesosNear(l).length) { G.sys('附近沒有可以引爆的楓幣'); return; }
-    var L = MW.J3.data.lv[S2.sid], ic = L && L.f.itemCon; if (ic && cnt(ic) < (L.f.itemConNo || 1)) { G.sys('需要「' + ((MW.ITEMS['o' + ic] || {}).n || ic) + '」' + (L.f.itemConNo || 1) + ' 個'); return; }
+    var L = MW.J3.data.lv[S2.sid], ic = L && L.f.itemCon; if (ic === 4006000 || ic === 4006001) ic = 0;   // 使用者要求：取消魔法石、召喚石條件 if (ic && cnt(ic) < (L.f.itemConNo || 1)) { G.sys('需要「' + ((MW.ITEMS['o' + ic] || {}).n || ic) + '」' + (L.f.itemConNo || 1) + ' 個'); return; }
     if (CHG[id]) Object.keys(CHG).forEach(function (k) { if (k !== id) dropB(k); });   // 原著：屬性一次只能有一種
     FAIL = 0; var mp0 = me.mp, b0 = JSON.stringify(me.buffs || []), a0 = P.act, r = us0.apply(this, arguments);
     var used = !FAIL && (me.mp !== mp0 || JSON.stringify(me.buffs || []) !== b0 || (P.act && P.act !== a0)); FAIL = 0;
