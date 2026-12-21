@@ -102,7 +102,7 @@
     if (S2.needCharge && !charge()) { G.sys('要先使用屬性之劍／棍才能使用「' + S2.n + '」'); return; }
     if (S2.needEnergy && !energyFull()) { G.sys('能量滿了才能使用「' + S2.n + '」'); return; }
     if (S2.meso) { var mc = V(S2.sid, 'moneyCon', l); if ((me.meso || 0) < mc) { G.sys('楓幣不足（需要 ' + mc + '）'); return; } }
-    if (S2.mexp && !mesosNear(l).length) { G.sys('附近沒有可以引爆的楓幣'); return; }
+    if (S2.mexp && !mesosNear(l, G.pl, ME()).length) { G.sys('附近沒有可以引爆的楓幣'); return; }
     var L = MW.J3.data.lv[S2.sid], ic = L && L.f.itemCon; if (ic === 4006000 || ic === 4006001) ic = 0;   // 使用者要求：取消魔法石、召喚石條件 if (ic && cnt(ic) < (L.f.itemConNo || 1)) { G.sys('需要「' + ((MW.ITEMS['o' + ic] || {}).n || ic) + '」' + (L.f.itemConNo || 1) + ' 個'); return; }
     if (CHG[id]) Object.keys(CHG).forEach(function (k) { if (k !== id) dropB(k); });   // 原著：屬性一次只能有一種
     FAIL = 0; var mp0 = me.mp, b0 = JSON.stringify(me.buffs || []), a0 = P.act, r = us0.apply(this, arguments);
@@ -161,9 +161,8 @@
       var sp = bOf('k4111002'); if (sp && me.j3 === 'hermit') { var k = (s ? V('4111002', 'y', sp.lv) : V('4111002', 'x', sp.lv)) / 100;
         list.forEach(function (h) { var mb = G.mobs[h[0]]; if (!mb || !h[1]) return; var add = h[1].map(function (v) { return Math.max(1, Math.trunc(Math.abs(v) * k)); }); add.forEach(function (v, i) { G.dmgText(mb.x, mb.y - mb.h - 6 - (h[1].length + i) * 26, v, 'me', 0.15 + i * 0.08); }); h[1] = h[1].concat(add); }); }
       // 偷竊術：每一下有機率掉楓幣（傷害/20000×x，最少 1、最多 x；原著 Cosmic）
-      var pk = bOf('k4211003'); if (pk && me.j3 === 'cbandit' && (!s || /^k4211002$|^k4211004$|^k4201005$|^d_double$/.test(s))) { var mx = V('4211003', 'x', pk.lv), pr = V('4211003', 'prop', pk.lv), adds = [];
-        list.forEach(function (h) { var mb = G.mobs[h[0]]; if (!mb || !h[1]) return; h[1].forEach(function (v) { if (!rnd(pr)) return; var amt = Math.min(Math.max(Math.floor(Math.abs(v) / 20000 * mx), 1), mx), id = 'd' + ME().slice(0, 4) + 'p' + (++pseq); var dr = { id: id, x: Math.round(mb.x + Math.random() * 100 - 50), y: mb.y, fx: Math.round(mb.x), fy: Math.round(mb.y), owner: ME(), t0: G.t, meso: amt, pop: 0 }; G.drops[id] = dr; adds.push({ id: id, x: dr.x, y: dr.y, fx: dr.fx, fy: dr.fy, owner: dr.owner, meso: amt }); }); });
-        if (adds.length) NET.send('dr', { m: G.mapId, add: adds }); }
+      var pk = bOf('k4211003'); if (pk && me.j3 === 'cbandit' && (!s || /^k4211002$|^k4211004$|^k4201005$|^d_double$|^t_dstab$/.test(s))) { var mx = V('4211003', 'x', pk.lv), pr = V('4211003', 'prop', pk.lv), adds = [];
+        list.forEach(function (h) { var mb = G.mobs[h[0]]; if (!mb || !h[1]) return; h[1].forEach(function (v) { if (rnd(pr)) ppDrop(mb, v, mx, ME(), adds); }); }); if (adds.length) NET.send('dr', { m: G.mapId, add: adds }); }
       // 能量集中：每打中一隻怪累積能量（原著每隻 +x，滿 10000）
       if (me.j3 === 'marauder' && lvOf('k5110001') && !energyFull() && !(me.enT > G.t)) { me.energy = Math.min(10000, (me.energy || 0) + V('5110001', 'x', lvOf('k5110001')) * list.length); if (me.energy >= 10000) energyOn(); }
     }
@@ -171,18 +170,29 @@
   };
   var pseq = 0;
   // 楓幣炸彈：引爆自己打倒的怪掉的楓幣（原著：楓幣越多傷害越高；用戶端公式 (0.82×楓幣＋28)×53000/(楓幣＋5250)，最低 50%）
-  function mesosNear(l) { var P = G.pl, n = V('4211006', 'attackCount', l) || 10; return Object.keys(G.drops).map(function (k) { return G.drops[k]; }).filter(function (d) { var dx = d.x - P.x, dy = d.y - P.y; return d.meso > 0 && d.owner === ME() && !d.pending && dx >= -300 && dx <= 300 && dy >= -120 && dy <= 50; }).sort(function (a, b) { return Math.abs(a.x - P.x) - Math.abs(b.x - P.x); }).slice(0, n); }
-  function mesoExplode(skill, S2, l) {
-    var me = G.me, P = G.pl; if (P.act || P.dead || P.rope) return false; var mp = S2.mp(l); if (me.mp < mp) { G.sys('MP 不足'); return false; }
-    var ms = mesosNear(l); if (!ms.length) return false; me.mp -= mp;
-    var mobs = J3.inBox('4211006', l, [-300, -120], [300, 50]).slice(0, V('4211006', 'mobCount', l) || 6), lines = {};
+  // 楓幣炸彈：引爆自己的楓幣（原著公式 (0.82×楓幣＋28)×53000/(楓幣＋5250)，最低 50%）
+  //   使用者要求（懷舊服做法）：偷竊術掉的楓幣（pp）不能撿，專門給楓幣炸彈引爆；我規劃的加強：偷竊術楓幣引爆時當作 5 倍楓幣（至少 500、最多 1000）計算傷害
+  var PPK = 5;
+  function mesosNear(l, src, owner) { var n = V('4211006', 'attackCount', l) || 10; return Object.keys(G.drops).map(function (k) { return G.drops[k]; }).filter(function (d) { var dx = d.x - src.x, dy = d.y - src.y; return d.meso > 0 && d.owner === owner && !d.pending && dx >= -300 && dx <= 300 && dy >= -120 && dy <= 50; }).sort(function (a, b) { return Math.abs(a.x - src.x) - Math.abs(b.x - src.x); }).slice(0, n); }
+  function mesoExplode(skill, S2, l, B) {
+    var me = G.me, P = B ? { x: B.x, y: B.y, face: B.face || 1 } : G.pl, own = B ? B.id : ME();
+    if (!B) { if (G.pl.act || G.pl.dead || G.pl.rope) return false; var mp = S2.mp(l); if (me.mp < mp) { G.sys('MP 不足'); return false; } }
+    var ms = mesosNear(l, P, own); if (!ms.length) return false; if (!B) me.mp -= S2.mp(l);
+    var mobs = Object.keys(G.mobs).map(function (k) { return G.mobs[k]; }).filter(function (m) { var dx = m.x - P.x, dy = m.y - P.y; return !m.dead && dx >= -320 && dx <= 320 && dy >= -140 && dy <= 70; }).sort(function (a, b) { return Math.abs(a.x - P.x) - Math.abs(b.x - P.x); }).slice(0, V('4211006', 'mobCount', l) || 6), lines = {};
     ms.forEach(function (d, i) { delete G.drops[d.id]; var m = mobs.length ? mobs[i % mobs.length] : null; fx('4211006', 'hit/' + (i % 9), d.x, d.y - 20, P.face, i * 0.03);
-      if (!m) return; var a = d.meso, mx = (0.82 * a + 28) * 53000 / (a + 5250), v = Math.max(1, Math.trunc(mx * (0.5 + Math.random() * 0.5))); (lines[m.id] = lines[m.id] || []).push(v); });
+      if (!m) return; var a = d.pp ? Math.max(500, Math.min(1000, d.meso * PPK)) : d.meso, mx = (0.82 * a + 28) * 53000 / (a + 5250), v = Math.max(1, Math.trunc(mx * (0.5 + Math.random() * 0.5))); (lines[m.id] = lines[m.id] || []).push(v); });
     NET.send('dr', { m: G.mapId, rm: ms.map(function (d) { return d.id; }) });
-    var L = Object.keys(lines).map(function (id) { var m = G.mobs[id]; lines[id].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6 - i * 26, v, 'me', 0.1 + i * 0.05); }); return [id, lines[id]]; });
-    P.act = { anim: S2.anim || 'raw:alert2', root: 1 }; P.actT = P.actDur = 0.6; P.at = 0; fx('4211006', 'effect', P.x, P.y, P.face);
+    var L = Object.keys(lines).map(function (id) { var m = G.mobs[id]; lines[id].forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6 - i * 26, v, B ? 'other' : 'me', 0.1 + i * 0.05); }); return [id, lines[id]]; });
+    fx('4211006', 'effect', P.x, P.y, P.face);
+    if (B) { B.act = S2.anim || 'raw:alert2'; B.actT = 0.6; B.hitT = G.t; if (L.length) { if (G.auth) G.hitMobs(L, B.id); else NET.send('mh', { m: G.mapId, L: L, b: B.id }); } return true; }
+    G.pl.act = { anim: S2.anim || 'raw:alert2', root: 1 }; G.pl.actT = G.pl.actDur = 0.6; G.pl.at = 0;
     if (L.length) { var cs = G.curSkill; G.curSkill = skill; try { G.hitMobs(L, ME()); } finally { G.curSkill = cs; } }
     return true; }
+  // 偷竊術的楓幣：掉在怪物附近，不能撿（只能被楓幣炸彈引爆），30 秒後消失
+  function ppDrop(m, v, mx, owner, adds) { var amt = Math.min(Math.max(Math.floor(Math.abs(v) / 20000 * mx), 1), mx), id = 'd' + ME().slice(0, 4) + 'p' + (++pseq);
+    var dr = { id: id, x: Math.round(m.x + Math.random() * 100 - 50), y: m.y, fx: Math.round(m.x), fy: Math.round(m.y), owner: owner, t0: G.t, meso: amt, pop: 0, pp: 1 }; G.drops[id] = dr; adds.push({ id: id, x: dr.x, y: dr.y, fx: dr.fx, fy: dr.fy, owner: owner, meso: amt, pp: 1 }); }
+  var cp0 = G.canPick; G.canPick = function (d) { return d && d.pp ? false : cp0.apply(this, arguments); };
+  setInterval(function () { if (!G.drops) return; var rm = []; Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; if (d.pp && G.t - d.t0 > 30 && (d.owner === ME() || /^bot:/.test(d.owner || ''))) { delete G.drops[k]; rm.push(k); } }); if (rm.length) NET.send('dr', { m: G.mapId, rm: rm }); }, 2000);
   function energyFull() { return G.me && G.me.j3 === 'marauder' && hasB('k5110001b'); }
   function energyOn() { var me = G.me, l = lvOf('k5110001'); me.buffs = (me.buffs || []).filter(function (b) { return b.id !== 'k5110001b'; }); me.buffs.push({ id: 'k5110001b', lv: l, until: G.t + V('5110001', 'time', l) }); me.energy = 0; me.enT = G.t + V('5110001', 'time', l);
     G.sys('能量充滿了！', 'exp'); fx('5110001', 'effect0', G.pl.x, G.pl.y, G.pl.face); NET.send('fx', { m: G.mapId, k: 'buff', a: 'energy', x: G.pl.x, y: G.pl.y, f: G.pl.face }); }
@@ -377,6 +387,7 @@
       if (Object.keys(st).length) { st.sk = S ? +S.sid : ch ? +ch.id.slice(1) : 0; h[2] = st; } });
     if (S && S.drain) { var tot = 0; out.forEach(function (h) { h[1].forEach(function (v) { tot += v; }); }); var hp = Math.min(Math.round(tot * S.drain(l) / 100), Math.round(b.hm / 2)); if (hp > 0) { b.hp = Math.min(b.hm, b.hp + hp); G.dmgText(b.x, b.y - 80, hp, 'heal', 0.2); } }
     if (S && S.mist) makeMist(l, b);
+    var pk = me.j3 === 'cbandit' && bOf('k4211003'); if (pk && (!k || /^k4211002$|^k4211004$|^k4201005$|^t_dstab$/.test(k))) { var mx = V('4211003', 'x', pk.lv), pr = V('4211003', 'prop', pk.lv), adds = []; out.forEach(function (h) { var m = G.mobs[h[0]]; if (m) h[1].forEach(function (v) { if (v > 0 && rnd(pr)) ppDrop(m, v, mx, b.id, adds); }); }); if (adds.length) NET.send('dr', { m: G.mapId, add: adds }); }   // 偷竊術（電腦）
   }
   // 召喚、魔法變身術：沒有或結束了就放（附近有怪才放；章魚、海鷗照原著冷卻）
   var BSUM = { priest: [['2311006', 'dragon', 600]], ranger3: [['3111005', 'hawk', 600], ['3111002', 'pup', 300]], sniper: [['3211005', 'hawk', 600], ['3211002', 'pup', 300]], outlaw: [['5211001', 'octo', 350], ['5211002', 'gav', 450]] };
@@ -387,6 +398,8 @@
     for (var i = 0; i < L.length; i++) { var sid = L[i][0], kind = L[i][1], k = 'k' + sid, l = (me.skills || {})[k] || 0; if (!l || (cd[k] || 0) > G.t) continue;
       if (SUM.some(function (s) { return s.owner === b.id && s.sid === sid && !s.dead && s.until > G.t; })) continue; if (!near(L[i][2]).length) continue;
       summon(sid, l, kind, b); var ct = V(sid, 'cooltime', l); cd[k] = G.t + Math.max(ct || 0, kind === 'pup' ? V(sid, 'time', l) : 3); return k; }
+    if (j3 === 'cbandit' && (me.skills || {}).k4211006 && !((cd.k4211006 || 0) > G.t)) { var l3 = me.skills.k4211006, ms = mesosNear(l3, b, b.id), mm = near(320).length;   // 楓幣炸彈（電腦）：身邊有 5 包以上、或 3 包以上而且有 3 隻以上的怪就引爆
+      if (mm && (ms.length >= 5 || (ms.length >= 3 && mm >= 3))) { MW.BOTB.withMe(b, function () { mesoExplode('k4211006', SK3.k4211006, l3, b); }); cd.k4211006 = G.t + 0.8; return 'k4211006'; } }
     if (j3 === 'priest' && (me.skills || {}).k2311005 && !((cd.k2311005 || 0) > G.t)) { var l2 = me.skills.k2311005, T = near(160).filter(function (m) { return !(MW.MOBS[m.type] || {}).boss && !(m.doomT > G.t); }).slice(0, 6);
       if (T.length >= 2) { var snail = MW.MOBSK && MW.MOBSK.key(100100); if (MW.MOBSK && MW.MOBSK.art) MW.MOBSK.art(100100); var Lo = T.filter(function () { return rnd(V('2311005', 'prop', l2)); }).map(function (m) { return [m.id, { doom: V('2311005', 'time', l2), ty: snail }]; }); J3.applyOp(Lo); NET.send('j3m', { m: G.mapId, L: Lo }); cd.k2311005 = G.t + 4; return 'k2311005'; } }
     return false;
