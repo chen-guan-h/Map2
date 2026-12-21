@@ -28,20 +28,21 @@
     var I = (window.MW_MS || {}).idx || {}, L = MW.AV.defLook(g);
     function pick(cat) { var ks = Object.keys(I).filter(function (k) { var e = I[k]; return e[0] === cat && e[3] === 'core' && (e[2] === g || e[2] === 'u'); }); return ks.length ? ks[Math.floor(Math.random() * ks.length)] : null; }
     ['hair', 'face'].forEach(function (c) { var v = pick(c); if (v) L[c] = v; });
-    L.skin = Math.floor(Math.random() * 3); var F = j && MW.BOTB.LOOK && MW.BOTB.LOOK[j]; if (F) { L.hair = F[0]; L.face = F[1]; L.skin = F[2]; } return L;   // 使用者要求：同職業固定外觀
+    L.skin = Math.floor(Math.random() * 3); var F = j && MW.BOTB.pickLook && MW.BOTB.pickLook(j, bots().filter(function (x) { return (x.j2 || x.job) === j; }).map(function (x) { return x.look; })); if (F) { L.hair = F[0]; L.face = F[1]; L.skin = F[2]; } return L;   // 使用者要求：照職業村莊風格搭配、同職業不重複
   }
   function sendRos() { var p = Q().party; if (!p) return; p.mem.forEach(function (m) { if (m[0] !== me() && !/^bot:/.test(m[0])) NET().send('pt', { k: 'ros', p: p }, m[0]); }); }
-  B.add = function (job) {
+  B.add = function (job, sv) {   // sv：重登後恢復的電腦隊員（同一個 id、名字、外觀）
     if (!isLdr()) { G().sys('只有隊長可以加入電腦隊員'); return; }
     if (!Q().party) Q().create();
-    var p = Q().party; if (p && p.mem.length >= 30) { G().sys('隊伍最多 30 人（含電腦隊員）'); return; }   // 使用者要求：隊伍上限 30 人（含電腦隊員）
-    var J = MW.JOBS[job], base = MW.BOTB.base(job); if (!J || MW.BOTB.jobs(lvNow()).indexOf(job) < 0) { G().sys('現在還不能選這個職業'); return; }
+    var p = Q().party; if (p && p.mem.length >= 30 && !sv) { G().sys('隊伍最多 30 人（含電腦隊員）'); return; }   // 使用者要求：隊伍上限 30 人（含電腦隊員）
+    var J = MW.JOBS[job], base = MW.BOTB.base(job); if (!J || (!sv && MW.BOTB.jobs(lvNow()).indexOf(job) < 0)) { G().sys('現在還不能選這個職業'); return; }
     var g = MW.BOTB.gender(job), n = bots().filter(function (b) { return (b.j2 || b.job) === job; }).length + 1;   // 使用者要求：一轉法師女、其他男；二轉僧侶、刺客、狂戰士、打手女，其他男
-    var P = G().pl, b = { id: 'bot:' + String(me()).slice(0, 6) + ':' + (++seq), n: '電腦' + J.n + n, job: base, j2: base !== job ? job : null, g: g, spd: 1, look: randLook(g, job), x: P.x - 30 * (bots().length + 1), y: P.y, vx: 0, vy: 0, seg: null, rope: null, face: 1, anim: 'stand',
+    var P = G().pl, b = { id: sv ? sv.id : 'bot:' + String(me()).slice(0, 6) + ':' + (++seq), n: sv ? sv.n : '電腦' + J.n + n, job: base, j2: base !== job ? job : null, g: g, spd: 1, look: sv && sv.look ? sv.look : randLook(g, job), x: P.x - 30 * (bots().length + 1), y: P.y, vx: 0, vy: 0, seg: null, rope: null, face: 1, anim: 'stand',
       hp: 1, hm: 1, mode: 'auto', cmd: null, ctrl: null, atkT: 0, act: null, actT: 0, inv: 0, cp: 0, pass: 0, need: 0, m: G().mapId, potT: 0, stuck: 0, goal: null };
     b.seg = G().groundBelow(b.x, b.y - 4); if (b.seg) b.y = b.seg.y;
-    if (MW.J2 && MW.J2.load) { if (base === 'brawler') MW.J2.load('pirate'); if (b.j2) MW.J2.load(MW.J2.list[b.j2][3]); } scale(b); b.hp = b.hm; B.list.push(b); p.mem.push([b.id, b.n]); sendRos(); G().sys(b.n + '（Lv.' + b.lv + '）加入了隊伍', 'exp'); MW.UI.render();
+    if (MW.J2 && MW.J2.load) { if (base === 'brawler') MW.J2.load('pirate'); if (b.j2) MW.J2.load(MW.J2.list[b.j2][3]); } scale(b); b.hp = b.hm; B.list.push(b); if (!p.mem.some(function (m) { return m[0] === b.id; })) p.mem.push([b.id, b.n]); sendRos(); G().sys(b.n + '（Lv.' + b.lv + '）' + (sv ? '回到了隊伍' : '加入了隊伍'), 'exp'); MW.UI.render();
   };
+  B.restore = function (x) { if (!x || find(x.id) || !MW.JOBS[x.j]) return; var m = /:(\d+)$/.exec(x.id); if (m) seq = Math.max(seq, +m[1]); B.add(x.j, x); };   // 使用者要求：重登後隊伍裡的電腦隊員維持同一批
   B.remove = function (id) { var b = find(id); if (!b) return; B.list = B.list.filter(function (x) { return x !== b; }); delete G().others[id]; var p = Q().party; if (p) { p.mem = p.mem.filter(function (m) { return m[0] !== id; }); sendRos(); } NET().send('pt', { k: 'bx', L: [id] }); G().sys(b.n + ' 離開了隊伍'); };
   // ---------- 指令 ----------
   function apply(id, c, i, from) {

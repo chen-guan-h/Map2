@@ -126,7 +126,7 @@
   Q.humans = humans;
   Q.create = function () { if (Q.party) return; setParty({ id: meId() + '-' + Date.now().toString(36), ldr: meId(), mem: [[meId(), G().me.name]] }); G().sys('建立了隊伍', 'exp'); };
   Q.invite = function (pid) { if (!Q.party) Q.create(); if (Q.party.ldr !== meId()) { G().sys('只有隊長可以邀請'); return; } if (Q.party.mem.length >= 30) { G().sys('隊伍已滿 30 人'); return; } NET().send('pt', { k: 'inv', id: Q.party.id, nm: G().me.name }, pid); G().sys('已邀請 ' + ((G().others[pid] || {}).n || '玩家')); };
-  Q.leave = function () { if (!Q.party) return; if (Q.party.ldr === meId()) bcast('dis'); else NET().send('pt', { k: 'lv' }, Q.party.ldr); setParty(null); G().sys('離開了隊伍'); };
+  Q.leave = function () { if (!Q.party) return; G().me.ptyLeft = Q.party.id; if (Q.party.ldr === meId()) bcast('dis'); else NET().send('pt', { k: 'lv' }, Q.party.ldr); setParty(null); G().sys('離開了隊伍'); };
   var inv = null;
   // 原著組隊視窗（mw-v83ul.js）用：收到的邀請、接受／拒絕、隊長踢人
   Q.invitation = function () { return inv; };
@@ -138,14 +138,16 @@
     if (d.k === 'inv') { if (p) { NET().send('pt', { k: 'busy' }, from); return; } inv = { id: d.id, from: from, nm: d.nm }; G().sys(d.nm + ' 邀請你加入隊伍（開「組隊」視窗接受）', 'exp'); MW.UI && MW.UI.st.win === 'party' && MW.UI.render(); return; }
     if (d.k === 'busy') { G().sys('對方已經有隊伍了'); return; }
     if (d.k === 'acc' && p && p.ldr === meId() && d.id === p.id && p.mem.length < 30 && !p.mem.some(function (m) { return m[0] === from; })) { p.mem.push([from, d.nm]); bcast('ros', { p: p }); setParty(p); G().sys(d.nm + ' 加入了隊伍', 'exp'); return; }
-    if (d.k === 'ros') { if (d.p.mem.some(function (m) { return m[0] === meId(); })) setParty(d.p); else if (p && p.id === d.p.id) setParty(null); return; }
+    if (d.k === 'ros') { if (!p && G().me && G().me.ptyLeft === d.p.id) { NET().send('pt', { k: 'lv' }, from); return; }   /* 自己退出過的隊伍：隊長離線時沒收到，現在補告訴他 */ if (d.p.mem.some(function (m) { return m[0] === meId(); })) setParty(d.p); else if (p && p.id === d.p.id) setParty(null); return; }
     if (d.k === 'lv' && p && p.ldr === meId()) { p.mem = p.mem.filter(function (m) { return m[0] !== from; }); bcast('ros', { p: p }); NET().send('pt', { k: 'ros', p: p }, from); setParty(p); return; }
     if (d.k === 'dis' && p && p.ldr === from) { setParty(null); G().sys('隊伍解散了'); if (pq) pqEnd(); return; }
     if (d.k === 'xp' && p) { G().gainExp(d.e, true); return; }
+    if (d.k === 'pchk') { if (p && p.ldr === meId() && p.mem.some(function (m) { return m[0] === from; })) NET().send('pt', { k: 'ros', p: p }, from); else NET().send('pt', { k: 'pno', id: d.id }, from); return; }   // 重登的隊員問隊長：隊伍還在嗎？
+    if (d.k === 'pno' && p && p.id === d.id && p.ldr === from) { setParty(null); G().sys('隊伍已經解散了'); return; }
   }
-  function onLeave(pid) { var p = Q.party; if (!p) return; if (p.ldr === pid) { p.mem = p.mem.filter(function (m) { return m[0] !== pid; }); var nl = p.mem.filter(function (m) { return !/^bot:/.test(m[0]); })[0];   /* 使用者選 A：隊長斷線，隊長交給名單上下一位真人，電腦隊員由新隊長接手 */
-    if (!nl) { setParty(null); G().sys('隊長離線，隊伍解散'); if (pq) pqEnd(); return; } p.ldr = nl[0]; G().sys('隊長離線，' + nl[1] + ' 成為新的隊長', 'exp');
-    if (nl[0] === meId()) { var got = MW.BOT && MW.BOT.adopt ? MW.BOT.adopt() : {}; p.mem = p.mem.filter(function (m) { return !/^bot:/.test(m[0]) || got[m[0]]; }); bcast('ros', { p: p }); } setParty(p); } else if (p.ldr === meId() && p.mem.some(function (m) { return m[0] === pid; })) { p.mem = p.mem.filter(function (m) { return m[0] !== pid; }); bcast('ros', { p: p }); setParty(p); } }
+  function onLeave(pid) { var p = Q.party; if (!p) return; if (p.ldr === pid) { var nl = p.mem.filter(function (m) { return !/^bot:/.test(m[0]) && m[0] !== pid && (m[0] === meId() || G().others[m[0]]); })[0];   /* 使用者選 A：隊長斷線，隊長交給下一位在線的真人，電腦隊員由新隊長接手；使用者要求：離線的人仍留在隊伍裡（自己退出、被踢、解散才離開） */
+    if (!nl) { setParty(p); return; } p.ldr = nl[0]; G().sys('隊長離線，' + nl[1] + ' 成為新的隊長', 'exp');
+    if (nl[0] === meId()) { var got = MW.BOT && MW.BOT.adopt ? MW.BOT.adopt() : {}; p.mem = p.mem.filter(function (m) { return !/^bot:/.test(m[0]) || got[m[0]]; }); bcast('ros', { p: p }); } setParty(p); } else setParty(p); }
   // 組隊經驗：自己擊倒的怪，同地圖的隊員另外得到 30%（原著組隊有額外經驗）
   Q.partyExp = function (e) { var p = Q.party; if (!p) return; p.mem.forEach(function (m) { if (m[0] === meId()) return; var o = G().others[m[0]]; if (o && o.m === G().mapId) NET().send('pt', { k: 'xp', e: Math.max(1, Math.round(e * 0.3)) }, m[0]); }); };
   // ---------- 組隊任務：照原著墮落城市組隊任務（Cosmic scripts：event/KerningPQ.js、npc/9020000.js 拉克里斯、9020001.js 克羅特、9020002.js 妮拉、portal/kpq0～3.js）
@@ -340,6 +342,18 @@
     var ge = g.gainExp; g.gainExp = function (e, fromMob, mob) { ge.apply(this, arguments); if (mob) { Q.onKill(mob); if (fromMob) Q.partyExp(e); } };
     var lastMap = null; setInterval(function () { if (g.me && g.mapId && g.mapId !== lastMap) { lastMap = g.mapId; Q.onMap(g.mapId); } }, 500);
     N.on('pt', onPt); N.on('pq', onPq); var l0 = N.handlers.leave; N.on('leave', function (pid) { l0 && l0(pid); onLeave(pid); });
+    // 使用者要求：隊伍要保留（除非自己解散、被踢出、退出）——存進角色存檔，重登後回到原本的隊伍，電腦隊員也是同一批
+    var rest = null, synced = {}, askT = 0;
+    setInterval(function () { var me = g.me; if (!me || !g.map || !N.me) return;
+      if (rest !== me) { rest = me; synced = {}; askT = Date.now() + 6000; var d = me.pty; if (d && d.p && !Q.party) { var old = d.me, p0 = JSON.parse(JSON.stringify(d.p)); if (old && old !== meId()) { p0.mem.forEach(function (m) { if (m[0] === old) m[0] = meId(); }); if (p0.ldr === old) p0.ldr = meId(); }
+          if (p0.mem.some(function (m) { return m[0] === meId(); })) { setParty(p0); G().sys('回到了原本的隊伍', 'exp');
+            if (p0.ldr === meId()) setTimeout(function () { var q = Q.party; if (q && q.ldr === meId() && q.id === p0.id && MW.BOT && MW.BOT.restore) (d.b || []).forEach(function (x) { if (q.mem.some(function (m) { return m[0] === x.id; })) MW.BOT.restore(x); }); }, 4000); } }   // 等 4 秒：如果別人已經接手當隊長，就照他的名單
+        return; }
+      var p = Q.party, B0 = MW.BOT ? MW.BOT.list : [], prev = (me.pty && me.pty.b) || [];
+      me.pty = p ? { me: meId(), p: JSON.parse(JSON.stringify(p)), b: B0.map(function (b) { return { id: b.id, n: b.n, j: b.j2 || b.job, look: b.look }; }).concat(prev.filter(function (x) { return !B0.some(function (b) { return b.id === x.id; }) && p.mem.some(function (m) { return m[0] === x.id; }); })) } : null;
+      if (!p) return;
+      if (p.ldr === meId()) p.mem.forEach(function (m) { var k = m[0]; if (k === meId() || /^bot:/.test(k)) return; if (g.others[k]) { if (!synced[k]) { synced[k] = 1; NET().send('pt', { k: 'ros', p: p }, k); } } else delete synced[k]; });   // 隊員上線就把最新名單傳給他
+      else if (askT && Date.now() > askT && g.others[p.ldr]) { askT = 0; NET().send('pt', { k: 'pchk', id: p.id }, p.ldr); } }, 1000);
     var r0 = U.render; U.render = function () { var w = U.st.win; if (w === 'quest' || w === 'party') { document.getElementById('winhost').innerHTML = winHtml(w); return; } return r0.apply(this, arguments); };
     // 選單：任務、組隊按鈕
     setInterval(function () { var m = document.getElementById('menu'); if (!m) return; [['quest', '任務'], ['party', '組隊']].forEach(function (x) { if (document.getElementById('mb_' + x[0])) return; var b = document.createElement('button'); b.className = 'mb'; b.id = 'mb_' + x[0]; b.textContent = x[1]; b.onclick = function () { if (U.st.win === x[0]) U.close(); else { U.st.win = x[0]; U.render(); } }; m.insertBefore(b, document.getElementById('mb_set') || null); }); }, 1000);
