@@ -429,13 +429,13 @@
         '<div style="margin-top:12px;border-top:1px solid #fff3;padding-top:8px">開發者選項：<input class="t" id="gmpass" type="password" placeholder="密碼" style="width:110px"><button class="btn r" data-a="gmUnlock">開啟</button></div>';
       H = win('設定', H);
     } else if (w === 'who') {
-      var L2 = [[me.name, me.lv, G.job().n, G.map.n + '（我）']].concat(Object.keys(G.others).map(function (k) { var o = G.others[k]; return [o.n || '玩家', o.l || 1, (MW.JOBS[o.j2] || MW.JOBS[o.j] || MW.JOBS.beginner).n, (MW.MAPS[o.m] || { n: '?' }).n]; }));
+      var L2 = [[me.name, me.lv, G.job().n, G.map.n + '（我）']].concat(Object.keys(G.others).map(function (k) { var o = G.others[k]; return [o.n || '玩家', o.l || 1, (MW.JOBS[o.j3] || MW.JOBS[o.j2] || MW.JOBS[o.j] || MW.JOBS.beginner).n, (MW.MAPS[o.m] || { n: '?' }).n]; }));
       H = win('房間 ' + String(NET.roomNo).padStart(4, '0') + ' 的玩家（' + NET.count() + '/6）', L2.map(function (p) { return '<div class="row"><div class="f"><b>' + esc(p[0]) + '</b> Lv.' + p[1] + '　' + p[2] + '</div><small>' + esc(p[3]) + '</small></div>'; }).join(''));
     } else if (w === 'slots') {
       var A2 = S.assign, q = me.quick || [];
       H = (A2 ? '<div class="det" style="margin:0 0 8px">選一格放「' + esc(A2.t === 'skill' ? MW.SKILLS[A2.id].n : MW.ITEMS[A2.id].n) + '」<button class="btn g" data-a="assignCancel">取消</button></div>' : '<div style="margin-bottom:6px"><small>點一格可清除；下方點「放入」再選格子。電腦按鍵：A S D F Q W R T。手機畫面上顯示幾格可在「設定 → 按鍵配置」調整。</small></div>') +
         '<div class="slots">' + q.map(function (sl, i) { return '<div class="slot' + (A2 ? ' hi' : '') + '" data-a="slotPick" data-i="' + i + '"><u>' + SLOT_LAB[i] + '</u>' + (sl ? (sl.t === 'skill' ? esc(MW.SKILLS[sl.id].n) : '<img src="' + ICON.url(sl.id) + '"><br>' + esc(MW.ITEMS[sl.id].n)) : '<span style="opacity:.5">（空）</span>') + '</div>'; }).join('') + '</div>' +
-        '<div style="margin:10px 0 4px;color:#b8c8e6">可放入的技能</div>' + (Object.keys(MW.SKILLS).filter(function (id) { var K = MW.SKILLS[id]; return K.t !== 'passive' && G.skillLv(id) && (K.job === me.job || K.job === 'beginner' || (me.j2 && K.job === me.j2)); }).map(function (id) { return '<div class="row"><div class="f">' + MW.SKILLS[id].n + slotsOf('skill', id) + '</div><button class="btn g" data-a="toSlot" data-t="skill" data-id="' + id + '">放入</button></div>'; }).join('') || '<small style="opacity:.6">還沒有學會攻擊或增益技能</small>') +
+        '<div style="margin:10px 0 4px;color:#b8c8e6">可放入的技能</div>' + (Object.keys(MW.SKILLS).filter(function (id) { var K = MW.SKILLS[id]; return K.t !== 'passive' && G.skillLv(id) && (K.job === me.job || K.job === 'beginner' || (me.j2 && K.job === me.j2) || (me.j3 && K.job === me.j3)); }).map(function (id) { return '<div class="row"><div class="f">' + MW.SKILLS[id].n + slotsOf('skill', id) + '</div><button class="btn g" data-a="toSlot" data-t="skill" data-id="' + id + '">放入</button></div>'; }).join('') || '<small style="opacity:.6">還沒有學會攻擊或增益技能</small>') +
         '<div style="margin:10px 0 4px;color:#b8c8e6">可放入的道具</div>' + (uniq(me.inv.use.filter(function (x) { return !MW.ITEMS[x.id].scroll; }).map(function (x) { return x.id; })).map(function (id) { return '<div class="row"><img src="' + ICON.url(id) + '"><div class="f">' + MW.ITEMS[id].n + slotsOf('item', id) + '</div><button class="btn g" data-a="toSlot" data-t="item" data-id="' + id + '">放入</button></div>'; }).join('') || '<small style="opacity:.6">背包沒有藥水</small>');
       H = win('快捷欄設定', H);
     } else if (w === 'pet') {
@@ -519,7 +519,7 @@
   // GM 設定等級／職業：HP、MP 照原著的升級路線重算（Lv 1：50／5；轉職前用初心者的成長，轉職時加原著轉職 HP／MP，二轉 Lv30 再加；升級加 HP 的被動技能、INT 加 MP 都算）
   function gmHpMp() { var me = G.me, J = MW.JOBS[me.job] || {}, B = MW.JOBS.beginner, beg = me.job === 'beginner', rq = beg ? 999 : (J.req || 10), mage = me.job === 'arcane', hp = 50, mp = 5, up = G.passive('hpUp') || 0, upm = G.passive('mpUp') || 0, avg = function (a) { return a ? (a[0] + a[1]) / 2 : 0; };
     for (var L = 2; L <= me.lv; L++) { var JJ = L <= rq ? B : J; hp += avg(JJ.hp) + (L > rq ? up : 0); mp += avg(JJ.mp) + (L > rq ? upm : 0) + Math.floor((me.int || 4) * L / me.lv / (mage ? 20 : 10));
-      if (L === rq) { hp += avg(J.jobHp); mp += avg(J.jobMp); } if (L === 30 && me.j2) { if (mage) mp += 475; else if (me.job === 'sword') hp += 325; else { hp += 325; mp += 175; } } }
+      if (L === rq) { hp += avg(J.jobHp); mp += avg(J.jobMp); } if ((L === 30 && me.j2) || (L === 70 && me.j3)) { if (mage) mp += 475; else if (me.job === 'sword') hp += 325; else { hp += 325; mp += 175; } } }
     me.hpMax = Math.round(hp); me.mpMax = Math.round(mp); me.hp = G.hpMax(); me.mp = G.mpMax(); }
   var GM = {
     gmRates: function () { G.rates = { exp: Math.max(0.1, Math.min(1000, num('gmExp', 1))), drop: 20, meso: Math.max(0, Math.min(1000, num('gmMeso', 1))), ts: Date.now() }; NET.send('gm', G.rates); G.sys('已套用倍率：經驗 ×' + G.rates.exp + '、掉寶 ×' + G.rates.drop + '、葉幣 ×' + G.rates.meso + '（全房間）'); },
@@ -528,11 +528,11 @@
     gmMeso: function () { G.me.meso += Math.round(num('gmMs', 0)); G.sys('葉幣 → ' + G.me.meso); },
     gmAp: function () { G.me.ap += 10; }, gmSp: function () { G.me.sp += 10; },
     gmHeal: function () { G.me.hp = G.hpMax(); G.me.mp = G.mpMax(); },
-    gmJob: function () { var v = $('gmJob').value, J = MW.JOBS[v]; if (J && J.p) { G.me.job = J.p; G.me.j2 = v; } else { G.me.job = v; G.me.j2 = null; } gmHpMp(); G.sys('職業設為 ' + G.job().n + '（HP／MP 依原著升級路線重算）'); },
+    gmJob: function () { var v = $('gmJob').value, J = MW.JOBS[v]; if (J && J.p2) { G.me.job = J.p; G.me.j2 = J.p2; G.me.j3 = v; } else if (J && J.p) { G.me.job = J.p; G.me.j2 = v; G.me.j3 = null; } else { G.me.job = v; G.me.j2 = null; G.me.j3 = null; } gmHpMp(); G.sys('職業設為 ' + G.job().n + '（HP／MP 依原著升級路線重算）'); },
     gmItem: function () { var id = $('gmItem').value, q = Math.max(1, Math.round(num('gmQ', 1))), D = MW.ITEMS[id]; if (D.type === 'equip') { for (var i = 0; i < Math.min(q, 20); i++) G.addItem(G.mkItem(id)); } else { var it = G.mkItem(id); it.q = q; G.addItem(it); } G.sys('獲得「' + D.n + '」×' + q); },
     gmTog: function (b) { var k = b.getAttribute('data-k'); G.gm[k] = G.gm[k] ? 0 : 1;
       if (k === 'allSk' && !G.skillLv.gmAll) { var sl0 = G.skillLv; G.skillLv = function (id) { var S = MW.SKILLS[id], me = G.me;   /* 開發者：目前職業（含新手、一轉、二轉）的技能全部當作滿級，不用 SP */
-        if (G.gm.allSk && S && me && (S.job === 'beginner' || S.job === me.job || S.job === me.j2)) return S.max || 20; return sl0.apply(this, arguments); }; G.skillLv.gmAll = 1; } },
+        if (G.gm.allSk && S && me && (S.job === 'beginner' || S.job === me.job || S.job === me.j2 || (me.j3 && S.job === me.j3))) return S.max || 20; return sl0.apply(this, arguments); }; G.skillLv.gmAll = 1; } },
     gmMap: function () { G.enterMap($('gmMap').value); },
     gmSpawn: function () { var t = $('gmMob').value, n = Math.max(1, Math.min(20, Math.round(num('gmMn', 1)))), P = G.pl; if (G.map.safe) { G.sys('村莊裡不能召喚怪物'); return; }
       if (G.auth) { for (var i = 0; i < n; i++) G.spawnMob(t, P.x + (i - (n - 1) / 2) * 30 + P.face * 80, P.y, 'gm'); } else NET.send('gm', { op: 'spawn', m: G.mapId, type: t, x: P.x + P.face * 80, y: P.y, n: n }); G.sys('召喚 ' + MW.MOBS[t].n + ' ×' + n); },

@@ -128,7 +128,7 @@
           else if (r.kind === 'art') drawAt(c, r.art, 0, r.y);
           else if (r.kind === 'mem') { drawAt(c, U5.p.party1, 0, r.y); if (sel) { c.fillStyle = SEL; c.fillRect(0, r.y, 279, ROW); }
             if (Q.party && r.m[0] === Q.party.ldr) drawAt(c, sel ? U5.p.icon1 : U5.p.icon0, sel ? 1 : 3, sel ? r.y : r.y + 2);
-            var cl = sel ? '#fff' : r.o && r.o.m !== G.mapId ? '#909090' : r.o ? '#000' : '#999', jn = /^bot:/.test(r.m[0]) ? '電腦隊員' : jobN(r.o && (r.o.j2 || r.o.j));
+            var cl = sel ? '#fff' : r.o && r.o.m !== G.mapId ? '#909090' : r.o ? '#000' : '#999', jn = /^bot:/.test(r.m[0]) ? '電腦隊員' : jobN(r.o && (r.o.j3 || r.o.j2 || r.o.j));
             text(c, r.m[1], 25, r.y + 2, { color: cl }); text(c, jn.length > 6 ? jn.slice(0, 5) + '..' : jn, 125, r.y + 2, { color: cl }); text(c, r.o && r.o.l ? String(r.o.l) : '', 245, r.y + 2, { color: cl, align: 'right' }); } });
         c.restore(); o.rows = M.rows; o.sy = sy;
         X.scrollbar(c, window.MW_UI4.basic.vscr4, 290, v.y, v.h, o.first[o.tab], maxS + 1, 1);
@@ -150,7 +150,7 @@
     //   原著的選單：REQ.PARTY 邀請組隊；交易、道具清單、願望清單、家族、人氣、坐騎／寵物／圖鑑資訊這個遊戲沒有，按鈕灰掉
     var UI5 = A5.uinfo, infoId = null;
     function target() { if (infoId === 'self') { var me = G.me; var pt = MW.PETCARE ? MW.PETCARE.pet() : me.pet; return { self: 1, n: me.name, l: me.lv, jn: G.job().n, lk: MW.AV.withEquip(MW.AV.fix(me.look, me.g), me.eq), g: me.g, fame: me.fame || 0, pet: pt && /^ms:/.test(pt.type || '') ? { type: pt.type, name: pt.name, lv: pt.plv || 1, cl: pt.close || 0, fu: pt.full == null ? 100 : pt.full, peq: me.cash && me.cash.peq } : null }; }
-      var o = G.others[infoId]; return o ? { id: infoId, bot: /^bot:/.test(infoId), n: o.n, l: o.l, jn: /^bot:/.test(infoId) ? '電腦隊員' : jobN(o.j2 || o.j), lk: o.lk, g: o.g, fame: o.fame || 0, pet: o.p && /^ms:/.test(o.p[0] || '') ? { type: o.p[0], name: o.p[5], lv: o.p[6] || 1, cl: o.p[7] || 0, fu: o.p[8] == null ? 100 : o.p[8], peq: o.cs && o.cs.peq } : null } : null; }
+      var o = G.others[infoId]; return o ? { id: infoId, bot: /^bot:/.test(infoId), n: o.n, l: o.l, jn: /^bot:/.test(infoId) ? '電腦隊員' : jobN(o.j3 || o.j2 || o.j), lk: o.lk, g: o.g, fame: o.fame || 0, pet: o.p && /^ms:/.test(o.p[0] || '') ? { type: o.p[0], name: o.p[5], lv: o.p[6] || 1, cl: o.p[7] || 0, fu: o.p[8] == null ? 100 : o.p[8], peq: o.cs && o.cs.peq } : null } : null; }
     function mkInfo() { var o = X.win('uinfo', UI5.bg, 275, 199); o.btns = []; o.bg = null; o.panel = (function () { var t = target(); return t && t.pet ? 'pet' : 'none'; })();   // 原著：帶著寵物時一打開就是 PET INFO
       function pn() { return o.panel === 'none'; } function pp() { return o.panel === 'pet'; } function setP(x) { o.panel = x; o.h = x === 'pet' ? 399 : 199; }   setP(o.panel);
       o.defX = function () { return 200; }; o.defY = function () { return 60; };

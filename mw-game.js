@@ -239,10 +239,10 @@
     if (me.job === 'beginner' && !S) { anim = 'slash'; range = 70; }
     P.act = { anim: anim, root: P.seg ? 1 : 0 }; P.actT = S ? (S.delay || (S.magic ? 0.8 : J.delay)) : J.delay; P.actDur = P.actT; P.at = 0; P.lastHitT = G.t; P.sit = false; if (P.seg) P.vx = 0;
     // 找目標：面前、同高度附近
-    var hd = 0.2; var cand = Object.keys(G.mobs).map(function (k) { return G.mobs[k]; }).filter(function (m) {
+    var hd = 0.2; var cand = (S && S.pick ? S.pick(lv) : Object.keys(G.mobs).map(function (k) { return G.mobs[k]; }).filter(function (m) {
       if (m.dead) return false; var dx = (m.x - P.x) * P.face, dy = Math.abs((m.y - m.h * 0.5) - (P.y - 35));
       return dx > -20 && dx < range && dy < 70 + m.h * 0.4;
-    }).sort(function (a, b) { return Math.abs(a.x - P.x) - Math.abs(b.x - P.x); }).slice(0, maxMobs);
+    })).sort(function (a, b) { return Math.abs(a.x - P.x) - Math.abs(b.x - P.x); }).slice(0, maxMobs);
     var r = G.atkRange(S), crit = range > 150 && !(S && S.magic) && !J.close ? [G.critRate(), G.passive('critD') || 0] : null, out = [];   // 原著：只有射擊（強力一擊、強力投擲）會爆擊
     cand.forEach(function (m) {
       var D = MW.MOBS[m.type], ds = [];
@@ -389,7 +389,7 @@
     var items = [], R = MW.BPQ && MW.BPQ.inEvent && MW.BPQ.inEvent(G.mapId) ? Object.assign({}, G.rates, { drop: 3 }) : G.rates;   // 使用者要求：頭目組隊任務掉寶 3 倍（其他地方 20 倍）
     var MF = { 3000001: [80, 120], 3000005: [81, 119], 4130103: [423, 2080], 4130104: [172, 258], 4230122: [120, 177], 7130000: [332, 490], 8150000: [2142, 10490], 9300011: [109, 160] }[D.id];   // 原著有掉楓幣、遊戲資料漏掉的怪（HeavenMS drop_data，40%）
     if (MF && !(T.meso && T.meso[1])) { T.meso = MF; T.mesoP = 40; }
-    if (Math.random() * 100 < (T.mesoP || 80)) { var mv = Math.round((T.meso[0] + Math.random() * (T.meso[1] - T.meso[0])) * R.meso); if (mv > 0) items.push({ meso: mv }); }   // 0 楓幣不掉（以前會掉出空的東西，畫面就畫不出來）
+    if (Math.random() * 100 < (T.mesoP || 80)) { var mv = Math.round((T.meso[0] + Math.random() * (T.meso[1] - T.meso[0])) * R.meso * (G.mesoUp ? G.mesoUp(m) : 1)); if (mv > 0) items.push({ meso: mv }); }   // 0 楓幣不掉（以前會掉出空的東西，畫面就畫不出來）
     T.items.forEach(function (d) { if (Math.random() * 100 < d[1] * R.drop) { var it = G.mkItem(d[0], true); if (MW.ITEMS[d[0]].type !== 'equip') it.q = d[2] + Math.floor(Math.random() * (d[3] - d[2] + 1)); items.push({ item: it }); } });
     var adds = items.map(function (x, i) { var id = 'd' + (NET.me || 'x').slice(0, 4) + (++mobSeq); var d1 = i + 1, dr = { id: id, x: Math.round(m.x) + (d1 % 2 === 0 ? Math.floor(25 * (d1 + 1) / 2) : -25 * Math.floor(d1 / 2)), y: m.y, fx: Math.round(m.x), fy: Math.round(m.y), owner: top, t0: G.t, meso: x.meso, item: x.item, pop: 0 }; /* 原著：掉落位置左右交錯、每個 25 */ G.drops[id] = dr; return dr; });
     if (adds.length) NET.send('dr', { m: G.mapId, add: adds.map(function (d) { return { id: d.id, x: d.x, y: d.y, fx: d.fx, fy: d.fy, owner: d.owner, meso: d.meso, item: d.item }; }) });
@@ -537,7 +537,7 @@
   function netSetup() {
     NET.on('st', function (d, from) {
       var o = G.others[from] || (G.others[from] = { id: from, x: d.x, y: d.y, at: 0, rx: d.x, ry: d.y });
-      o.m = d.m; o.tx = d.x; o.ty = d.y; o.f = d.f; o.a = d.a; o.n = d.n; o.g = d.g; o.j = d.j; o.j2 = d.j2 || null; o.x2 = d.x2 || null; o.fame = d.fa || 0; o.hidden = !!d.hd; o.l = d.l; o.hp = d.hp; o.hm = d.hm; o.w = d.w; o.seen = G.t; o.c = d.c; o.p = d.p; if (d.lk && MW.AV) { var lk = MW.AV.fix(d.lk, d.g); if (!o.lk || MW.AV.key(o.lk) !== MW.AV.key(lk)) MW.AV.preload(lk, d.g); o.lk = lk; } o.rp = d.rp; o.e = typeof d.e === 'string' ? d.e : ''; o.cs = d.cs && MW.CASH ? MW.CASH.fix(d.cs) : null;
+      o.m = d.m; o.tx = d.x; o.ty = d.y; o.f = d.f; o.a = d.a; o.n = d.n; o.g = d.g; o.j = d.j; o.j2 = d.j2 || null; o.j3 = d.j3 || null; o.x2 = d.x2 || null; o.fame = d.fa || 0; o.hidden = !!d.hd; o.l = d.l; o.hp = d.hp; o.hm = d.hm; o.w = d.w; o.seen = G.t; o.c = d.c; o.p = d.p; if (d.lk && MW.AV) { var lk = MW.AV.fix(d.lk, d.g); if (!o.lk || MW.AV.key(o.lk) !== MW.AV.key(lk)) MW.AV.preload(lk, d.g); o.lk = lk; } o.rp = d.rp; o.e = typeof d.e === 'string' ? d.e : ''; o.cs = d.cs && MW.CASH ? MW.CASH.fix(d.cs) : null;
       if (o.x == null) { o.x = d.x; o.y = d.y; }
     });
     NET.on('leave', function (pid) { delete G.others[pid]; });
@@ -569,7 +569,7 @@
   }
   function netTick() {
     G.stT = (G.stT || 0) + 1; var P = G.pl, me = G.me;
-    if (G.t - (G.lastSt || 0) > 0.08) { G.lastSt = G.t; NET.send('st', { m: G.mapId, x: Math.round(P.x), y: Math.round(P.y), f: P.face, a: P.anim, n: me.name, g: me.g, j: me.job, j2: me.j2 || null, fa: me.fame || 0, hd: G.buff('dark') ? 1 : 0, x2: MW.V83FX2 && MW.V83FX2.mine ? MW.V83FX2.mine() : null, l: me.lv, hp: me.hp, hm: G.hpMax(), w: me.eq.weapon ? me.eq.weapon.id : null, c: P.climbMove ? 1 : 0, rp: P.rope && P.rope.kind !== 'ladder' ? 1 : 0, lk: MW.AV.withEquip(me.look, me.eq), e: G.exprNow(), cs: (G.csOut ? G.csOut() : me.cash) || null, p: me.pet ? [me.pet.type, Math.round(G.pet.x), Math.round(G.pet.y), G.pet.face, G.pet.anim, me.pet.name, me.pet.plv || 1, me.pet.close || 0, me.pet.full == null ? 100 : me.pet.full] : null }); }
+    if (G.t - (G.lastSt || 0) > 0.08) { G.lastSt = G.t; NET.send('st', { m: G.mapId, x: Math.round(P.x), y: Math.round(P.y), f: P.face, a: P.anim, n: me.name, g: me.g, j: me.job, j2: me.j2 || null, j3: me.j3 || null, fa: me.fame || 0, hd: G.buff('dark') ? 1 : 0, x2: MW.V83FX2 && MW.V83FX2.mine ? MW.V83FX2.mine() : null, l: me.lv, hp: me.hp, hm: G.hpMax(), w: me.eq.weapon ? me.eq.weapon.id : null, c: P.climbMove ? 1 : 0, rp: P.rope && P.rope.kind !== 'ladder' ? 1 : 0, lk: MW.AV.withEquip(me.look, me.eq), e: G.exprNow(), cs: (G.csOut ? G.csOut() : me.cash) || null, p: me.pet ? [me.pet.type, Math.round(G.pet.x), Math.round(G.pet.y), G.pet.face, G.pet.anim, me.pet.name, me.pet.plv || 1, me.pet.close || 0, me.pet.full == null ? 100 : me.pet.full] : null }); }
     // 負責人：自己是同地圖最早進房的人
     var a = nearestAuth();
     if (a && !G.auth) { G.auth = true; if (G.lastRemoteMs) { Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; m.x = m.tx != null ? m.tx : m.x; m.dmgBy = m.dmgBy || {}; m.stT = 1; m.st = m.st || 'stand'; if (m.x0 == null) { var s = G.segAt(m.x, m.y, 3); if (s) { m.x0 = s.x0 + 15; m.x1 = s.x1 - 15; } } }); } }

@@ -21,43 +21,45 @@
       ['stabT2', 1, 120, [35, -84], 270], ['swingPF', 3, 120, [35, 0]], ['alert', 0, 0]],
     doublefire: [['shoot2', 0, 90], ['stabO1', 0, 360, [2, 0]], ['shoot2', 0, 0]]
   };
-  var FACT = { swingOF: 1, stabOF: 1, swingPF: 1 };
+  var FACT = { swingOF: 'pf', stabOF: 'pf', swingPF: 'pf', shootF: 'pf2', stabTF: 'pf2' };   // 三轉用到的 shootF／stabTF 在 mw-ms-pf2-*.js
   // F 動作素材還沒下載好（或這件裝備原著沒有 F 動作）時借用的格
-  var FB = { 'swingOF/0': 'swingO1/0', 'swingOF/3': 'swingO1/2', 'stabOF/2': 'stabO1/1', 'swingPF/3': 'swingT1/2' };
+  var FB = { 'swingOF/0': 'swingO1/0', 'swingOF/3': 'swingO1/2', 'stabOF/2': 'stabO1/1', 'swingPF/3': 'swingT1/2', 'shootF/0': 'alert/0', 'shootF/1': 'alert/1', 'shootF/2': 'alert/2', 'stabTF/1': 'stabT1/2' };
   function tot(a) { var t = 0; COMP[a].forEach(function (f) { t += Math.abs(f[2]); }); return t; }
   // 攻擊打中時間：第一個攻擊格（正數毫秒）開始的時候
   function launch(a) { var t = 0, L = COMP[a]; for (var i = 0; i < L.length; i++) { if (L[i][2] > 0) return t; t += Math.abs(L[i][2]); } return t; }
   var K = MW.SKACT = { comp: COMP, tot: tot };
   // ---------- F 動作素材包 ----------
-  var PF = {}, got = {}, loading = {}, merged = {}, PFB = {};
-  'core cs1 cs2 cs3 cs4 cs5 cs6 cs7 cs8 cs9 h1 h2 h3 h4 q1 q2 q3 q4 q5 q6 q7 q8 w1 x1 x2'.split(' ').forEach(function (b) { PFB[b] = 1; });   // 有原著 F 動作的素材包
-  function load(n) { if (got[n] || loading[n]) return; loading[n] = 1; var s = document.createElement('script'); s.src = 'mw-ms-' + n + '.js?v=87'; s.onerror = function () { loading[n] = 0; }; document.head.appendChild(s); }
+  var PF = {}, got = {}, loading = {}, merged = {}, PFB = { pf: {}, pf2: {} };
+  'core cs1 cs2 cs3 cs4 cs5 cs6 cs7 cs8 cs9 h1 h2 h3 h4 q1 q2 q3 q4 q5 q6 q7 q8 w1 x1 x2'.split(' ').forEach(function (b) { PFB.pf[b] = 1; }); 'core cs1 cs2 cs3 cs4 cs5 cs6 cs7 cs8 cs9 h1 h2 h3 h4 hf9 q1 q2 q3 q4 q5 q6 q7 q8 q9 q10 q11 q12 w1 x1 x2'.split(' ').forEach(function (b) { PFB.pf2[b] = 1; });   // 有原著 F 動作的素材包
+  function load(n) { if (got[n] || loading[n]) return; loading[n] = 1; var s = document.createElement('script'); s.src = 'mw-ms-' + n + '.js?v=' + (/^pf2/.test(n) ? 1 : 87); s.onerror = function () { loading[n] = 0; }; document.head.appendChild(s); }
   var pose0 = window.MW_MS_POSE;
   window.MW_MS_POSE = function (o) {
-    if (!o || !/^pf-/.test(o.name)) return pose0 && pose0.apply(this, arguments);
+    if (!o || !/^pf2?-/.test(o.name)) return pose0 && pose0.apply(this, arguments);
     Object.keys(o.img || {}).forEach(function (k) { S.img[k] = o.img[k]; });
     if (o.skin) Object.keys(o.skin).forEach(function (s) { var B = S.base.skin[s]; if (!B) return; Object.keys(o.skin[s]).forEach(function (p) { B[p] = o.skin[s][p]; }); });
     if (o.specs) Object.keys(o.specs).forEach(function (a) { S.base.specs[a] = o.specs[a]; });
-    Object.keys(o.doc || {}).forEach(function (id) { PF[id] = o.doc[id]; });
+    Object.keys(o.doc || {}).forEach(function (id) { PF[id] = dm(PF[id] || {}, o.doc[id]); delete merged[id]; });
     got[o.name] = 1;
   };
+  function dm(a, b) { Object.keys(b).forEach(function (k) { var x = a[k], y = b[k]; if (x && y && typeof x === 'object' && typeof y === 'object' && !Array.isArray(x) && !Array.isArray(y)) dm(x, y); else a[k] = y; }); return a; }
   function IDX() { return S.idx || {}; }
   function mergeId(id) {
     var d = S.doc[id]; if (!d || merged[id]) return; var P = PF[id];
     d.L = d.L || [];
-    if (P && P.w) Object.keys(P.w).forEach(function (wt) { d.w = d.w || {}; var W = d.w[wt] = d.w[wt] || {}; Object.keys(P.w[wt]).forEach(function (p) { if (W[p] == null) { d.L.push(P.w[wt][p]); W[p] = d.L.length - 1; } }); });
-    else if (P) { d.p = d.p || {}; Object.keys(P).forEach(function (p) { if (d.p[p] == null) { d.L.push(P[p]); d.p[p] = d.L.length - 1; } }); }
+    if (P && P.w) Object.keys(P.w).forEach(function (wt) { d.w = d.w || {}; var W = d.w[wt] = d.w[wt] || {}; Object.keys(P.w[wt]).forEach(function (p) { if (W[p] == null || FBD[id + '|' + wt + '|' + p]) { delete FBD[id + '|' + wt + '|' + p]; d.L.push(P.w[wt][p]); W[p] = d.L.length - 1; } }); });
+    else if (P) { d.p = d.p || {}; Object.keys(P).forEach(function (p) { if (d.p[p] == null || FBD[id + '||' + p]) { delete FBD[id + '||' + p]; d.L.push(P[p]); d.p[p] = d.L.length - 1; } }); }
     // 原著沒有 F 動作的裝備：借用相近的格（不然這一格會整件消失）
-    Object.keys(FB).forEach(function (p) { if (d.p && d.p[p] == null && d.p[FB[p]] != null) d.p[p] = d.p[FB[p]];
-      if (d.w) Object.keys(d.w).forEach(function (wt) { var W = d.w[wt]; if (W[p] == null && W[FB[p]] != null) W[p] = W[FB[p]]; }); });
+    Object.keys(FB).forEach(function (p) { if (d.p && d.p[p] == null && d.p[FB[p]] != null) { d.p[p] = d.p[FB[p]]; FBD[id + '||' + p] = 1; }
+      if (d.w) Object.keys(d.w).forEach(function (wt) { var W = d.w[wt]; if (W[p] == null && W[FB[p]] != null) { W[p] = W[FB[p]]; FBD[id + '|' + wt + '|' + p] = 1; } }); });
     merged[id] = 1;
   }
   function itemsOf(L, wid) { var out = []; if (L) ['hair', 'cap', 'acc', 'eye', 'ear', 'top', 'bottom', 'shoes', 'glove', 'cape', 'shield', 'wp'].forEach(function (k) { if (L[k]) out.push(L[k]); });
     var WA = wid && MW.AV.weaponArt && MW.AV.weaponArt(L, wid); if (WA) out.push(WA[0]); return out; }
   // 這個造型的 F 動作素材都好了嗎（順便下載）
-  function fReady(L, wid) {
-    var ok = true; if (!got['pf-body']) { load('pf-body'); ok = false; }
-    itemsOf(L, wid).forEach(function (id) { var x = IDX()[id]; if (!x || !PFB[x[3]]) return; var n = 'pf-' + x[3]; if (!got[n]) { load(n); ok = false; } });
+  var FBD = {};   // 借用格（之後素材到了要換成原著格）
+  function fReady(L, wid, pre) { pre = pre || 'pf';
+    var ok = true; if (!got[pre + '-body']) { load(pre + '-body'); ok = false; }
+    itemsOf(L, wid).forEach(function (id) { var x = IDX()[id]; if (!x || !PFB[pre][x[3]]) return; var n = pre + '-' + x[3]; if (!got[n]) { load(n); ok = false; } });
     if (!ok) return false;
     itemsOf(L, wid).forEach(function (id) { if (!S.doc[id]) ok = false; else mergeId(id); });
     // 膚色沒有 F 動作格（理論上都有）時也借用
@@ -76,7 +78,7 @@
       ms = Math.min(ms, T - 1); for (i = 0; i < L.length; i++) { var dd = Math.abs(L[i][2]); if (ms < dd) break; ms -= dd; } i = Math.min(i, L.length - 1);
       while (i > 0 && !L[i][2]) i--;   // 0 毫秒的格不會出現
       var f = L[i], ba = f[0], fi = f[1];
-      if (FACT[ba] && !fReady(o.look || MW.AV.defLook(o.g || 'm'), o.wid)) { var fb = FB[ba + '/' + fi].split('/'); ba = fb[0]; fi = +fb[1]; }
+      if (FACT[ba] && !fReady(o.look || MW.AV.defLook(o.g || 'm'), o.wid, FACT[ba])) { var fb = FB[ba + '/' + fi].split('/'); ba = fb[0]; fi = +fb[1]; }
       var sp = S.base.specs[ba] || [], t = 0; for (var k = 0; k < fi && k < sp.length; k++) t += sp[k];
       var o2 = Object.assign({}, o, { anim: 'raw:' + ba, t: (t + 1) / 1000, sf: 1 });
       if (!f[3] && !f[4]) return d0.call(this, c, o2);
@@ -105,7 +107,7 @@
     setInterval(function () { var m = G.me; if (!m || !G.map) return; var acts = {};
       Object.keys(MW.SKILLS).forEach(function (k) { if (!G.skillLv(k)) return; var a = null; try { a = MW.SKILLS[k].anim; } catch (e) { } if (a && a.indexOf('raw:') === 0 && COMP[a.slice(4)]) acts[a.slice(4)] = 1; });
       var A = Object.keys(acts); if (!A.length) return; var L = MW.AV.withEquip(m.look, m.eq), wid = m.eq.weapon ? m.eq.weapon.id : null;
-      var need = A.some(function (a) { return COMP[a].some(function (f) { return FACT[f[0]]; }); }), rd = need ? fReady(L, wid) : true;
+      var pre = {}; A.forEach(function (a) { COMP[a].forEach(function (f) { if (FACT[f[0]]) pre[FACT[f[0]]] = 1; }); }); var rd = Object.keys(pre).map(function (p) { return fReady(L, wid, p); }).join();
       var key = JSON.stringify(L) + wid + A.join() + rd + (MW.POSE2 && MW.POSE2.ready(L, wid)); if (key === wkey) return; wkey = key;
       var c = wcv.getContext('2d'); A.forEach(function (a) { var t = 0, T = tot(a); COMP[a].forEach(function (f) { var d = Math.abs(f[2]); if (d) try { DL.draw(c, { anim: 'raw:' + a, t: (t + d / 2) / 1000, sf: T / 800, look: L, wid: wid, g: m.g }); } catch (e) { } t += d; }); }); }, 1500);
   }, 50);

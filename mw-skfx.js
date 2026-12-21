@@ -27,7 +27,7 @@
   window.MW_MORPH_ADD = function (o) { MORPHS[o.id || 1002] = o; };   // 1002 橡木偽裝；1～3 道具變身（mw-ms-morphi.js）
   var K = MW.SKFX = { mobfx: MOBFX, spec: SPEC };
   // 原著狀態染色（Voyage 量出的顏色）：毒霧術綠、冰凍術冰藍
-  var TINT = { 2101005: '#5b8f3b', 2201004: '#a9ddfe' }, FREEZE = { 2201004: 1 };
+  var TINT = { 2101005: '#5b8f3b', 2201004: '#a9ddfe', 2111006: '#5b8f3b', 2211002: '#a9ddfe', 2211006: '#a9ddfe', 3211003: '#a9ddfe', 5211005: '#a9ddfe' }, FREEZE = { 2201004: 1, 2211002: 1, 2211006: 1, 3211003: 1, 5211005: 1 };   // 三轉：冰風暴、冰雷合擊、寒冰箭、冰凍噴射也會凍住；火毒合擊染毒色
   // ---------- 怪物狀態 ----------
   function G() { return MW.G; }
   function stDur(st) { return st.stn || st.frz || (st.poi && st.poi[0]) || (st.slow && st.slow[1]) || (st.thr && st.thr[2]) || 0; }

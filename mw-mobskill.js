@@ -56,7 +56,7 @@
   function tick() { var g = G(); if (g && g.mobs) need(); if (!g || !g.auth || !g.mobs || !g.me) return;
     var mpT = g.t - (K.mpT || 0) >= 10; if (mpT) K.mpT = g.t;
     Object.keys(g.mobs).forEach(function (id) { var m = g.mobs[id], L = list(m); if (!L || m.dead) return; var D = MW.MOBS[m.type]; if (m.mp == null) m.mp = D.mp || 0; if (mpT) m.mp = Math.min(D.mp || 0, m.mp + (D.lv || 0));
-      if (!(m.aggro && m.aggroT > g.t) || m.atk) return; var k = L[Math.floor(Math.random() * L.length)]; if (!canUse(m, k)) return;
+      if (!(m.aggro && m.aggroT > g.t) || m.atk || m.sealT > g.t) return;   /* 封印術（mw-job3.js）：期間不能放技能 */ var k = L[Math.floor(Math.random() * L.length)]; if (!canUse(m, k)) return;
       m.mp -= k.mpCon || 0; (m.skCd = m.skCd || {})[k.s + '_' + k.l] = g.t + (k.interval || 0);
       var msg = { m: g.mapId, id: m.id, i: L.indexOf(k), x: Math.round(m.x), y: Math.round(m.y), f: m.dir }; run(msg); NET().send('mk', msg); }); }
   // ---------- 技能效果（每個人都跑） ----------

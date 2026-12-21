@@ -36,7 +36,7 @@
     // 叫用舊介面的功能（穿裝、脫裝、配點、學技能、衝卷），沿用原本的遊戲邏輯
     function act(a, at) { var b = document.createElement('button'); b.setAttribute('data-a', a); Object.keys(at || {}).forEach(function (k) { b.setAttribute(k, at[k]); }); $('winhost').appendChild(b); b.click(); b.remove(); }
     function ammoKind() { var w = G.me.eq.weapon, W = w && MW.ITEMS[w.id]; return W && { bow: 'bow', xbow: 'xbow', claw: 'claw', gun: 'gun' }[W.wt]; }
-    function jobCode() { var me = G.me; return JOBCODE[me.j2 && MW.JOBS[me.j2] ? me.j2 : me.job] || 0; }
+    function jobCode() { var me = G.me, k = me.j3 && MW.JOBS[me.j3] ? me.j3 : me.j2 && MW.JOBS[me.j2] ? me.j2 : me.job; return JOBCODE[k] || (MW.JOBS[k] && MW.JOBS[k].id) || 0; }
     function icon(it) { return img(MW.ICON.url(it.id)); }
     function count(c, n, x, y) { var s = String(n); for (var i = 0; i < s.length; i++) { var d = A.basic.itemNo[s[i]]; if (d) { drawAt(c, d, x, y); x += d[3]; } } }
     // ---------- 共用：按鈕、分頁、捲軸 ----------
@@ -167,14 +167,14 @@
       return o; }
     // ==================== 技能 ====================
     function mkSkill() { var o = win('skill', A.skill.bg); o.book = 0; o.first = 0;
-      o.books = function () { var me = G.me, b = ['beginner']; if (me.job !== 'beginner') b.push(me.job); if (me.j2 && MW.JOBS[me.j2]) b.push(me.j2); return b; };
+      o.books = function () { var me = G.me, b = ['beginner']; if (me.job !== 'beginner') b.push(me.job); if (me.j2 && MW.JOBS[me.j2]) b.push(me.j2); if (me.j3 && MW.JOBS[me.j3]) b.push(me.j3); return b; };
       o.list = function () { var j = o.books()[o.book] || 'beginner'; return Object.keys(MW.SKILLS).filter(function (id) { return MW.SKILLS[id].job === j; }).sort(function (a, b) { return (MW.SKILLS[a].o || 0) - (MW.SKILLS[b].o || 0); }); };
       o.reqOk = function (id) { var rq = MW.SKILLS[id].req || {}; return Object.keys(rq).every(function (k) { return G.skillLv(k) >= rq[k]; }); };
       for (var i = 0; i < 4; i++) (function (i) { o.btns.push(Btn(A.skill.up, 131, 99 + i * 40 + 20, function () { var id = o.list()[o.first + i]; if (id) act('sp', { 'data-id': id }); },
         function () { return !!o.list()[o.first + i]; }, function () { var id = o.list()[o.first + i]; return id && G.me.sp > 0 && o.reqOk(id) && G.skillLv(id) < (MW.SKILLS[id].max || 20); })); })(i);
       o.rowAt = function (lx, ly, iconOnly) { var i = Math.floor((ly - 99) / 40), dy = ly - 99 - i * 40; if (i < 0 || i > 3) return -1; if (iconOnly ? lx < 9 || lx >= 43 || dy < 2 || dy >= 36 : lx < 7 || lx >= 130 || dy >= 38) return -1; return o.first + i < o.list().length ? o.first + i : -1; };
       o.body = function (c) { var B = o.books(); if (o.book >= B.length) o.book = 0; o.tabs = tabStrip(c, { on: A.skill.tabOn, off: A.skill.tabOff }, B.length, o.book, 34 * B.length, 23);
-        var bk = A.book[String(JOBCODE[B[o.book]] || 0)]; if (bk) drawAt(c, bk, 10, 57); text(c, MW.JOBS[B[o.book]].n, 105, 61, { align: 'center', color: '#fff', size: 11 });
+        var bk = A.book[String(JOBCODE[B[o.book]] || MW.JOBS[B[o.book]].id || 0)]; if (bk) drawAt(c, bk, 10, 57); text(c, MW.JOBS[B[o.book]].n, 105, 61, { align: 'center', color: '#fff', size: 11 });
         var L = o.list(); o.first = Math.max(0, Math.min(o.first, L.length - 4));
         for (var i = 0; i < 4; i++) { var id = L[o.first + i]; if (!id) continue; var y = 99 + i * 40, S2 = MW.SKILLS[id], ok = o.reqOk(id);
           drawAt(c, ok ? A.skill.row1 : A.skill.row0, 7, y); var ic = sicon(id, !ok); if (ic && !(WM.carry && WM.carry.kind === 'skill' && WM.carry.id === id)) c.drawImage(ic, 9, y + 2, 32, 32);

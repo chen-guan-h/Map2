@@ -200,7 +200,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   var G = MW.G, NET = MW.NET, CUR = null, WACT = null;
   function me() { return G.me; }
   function lvOf(k) { return G.skillLv(k); }
-  function mine(k) { return SK[k] && G.me && SK[k].job === G.me.j2; }
+  function mine(k) { return SK[k] && G.me && (SK[k].job === G.me.j2 || (G.me.j3 && SK[k].job === G.me.j3)); }
   function boosted() { var b = (me().buffs || []).filter(function (x) { var S2 = MW.SKILLS[x.id]; return x.until > G.t && S2 && S2.boost && (!S2.w || S2.w()); })[0]; return !!b; }
   // 職業：二轉名稱；用新武器時武器係數、主屬性照原著
   // 原著武器公式（Voyage Client weaponDamage）：[主屬性, 係數, 副屬性, 副屬性2, 除數, 熟練度]
@@ -227,7 +227,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   var gj = G.job;
   G.job = function () {
     var J = gj.apply(this, arguments), m = G.me; if (!m) return J;
-    var B = m.j2 && MW.JOBS[m.j2], w = wt(), F = wform(w, !(WACT && /^stab/.test(WACT)), CLOSE, m);
+    var B = (m.j3 && MW.JOBS[m.j3]) || (m.j2 && MW.JOBS[m.j2]), w = wt(), F = wform(w, !(WACT && /^stab/.test(WACT)), CLOSE, m);
     var o = Object.assign({}, J); if (B) o.n = B.n;
     if (F) { o.main = F[0]; o.k = F[1]; o.sub = F[2]; o.sub2 = F[3] || null; o.div = F[4] || 100; if (F[5] != null) o.mst = F[5]; }
     else if (!w && m.job === 'brawler') { o.main = 'str'; o.sub = 'dex'; o.sub2 = null; o.k = m.j2 ? 4.2 : 3; o.watk0 = Math.min(Math.floor((2 * m.lv + 31) / 3), 31); }   // 原著：海盜空手
@@ -390,7 +390,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   G.useSkill = function (id) {
     var S2 = MW.SKILLS[id], m = G.me; if (!S2 || !m) return use0.apply(this, arguments);
     if (!S2.sid) return use0.apply(this, arguments);
-    var l = lvOf(id); if (!l) return; if (S2.job !== m.j2) return;
+    var l = lvOf(id); if (!l) return; if (S2.job !== m.j2 && S2.job !== m.j3) return;
     if (S2.t === 'passive') return;
     if (S2.t === 'attack') { var j0 = S2.job; S2.job = m.job; try { return G.attack(id); } finally { S2.job = j0; } }
     if (S2.w && !S2.w()) { G.sys('「' + S2.n + '」要用對應的武器'); return; }
