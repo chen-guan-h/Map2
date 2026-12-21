@@ -65,6 +65,14 @@
     bow: ['shoot1'], xbow: ['shoot2'], claw: ['swingO1', 'swingO2', 'swingO3'], dagger: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], gun: ['shoot2'] };
   BB.ranged = function (j) { var w = (WT[j] || [])[0]; return w === 'bow' || w === 'xbow' || w === 'claw' || w === 'gun' || MAGE.indexOf(w) >= 0; };
   // ---------- 裝備 ----------
+  // 使用者要求：玩家丟出的裝備交給適合的電腦（mw-botgear.js）——能不能穿、哪件傷害比較高
+  BB.usable = function (j, lv, g, id) { var D = MW.ITEMS[id], X = (window.MW_MS || {}).idx || {}, b = BB.base(j), P = plan(j, Math.max(1, Math.min(200, lv))), ok = [P[0], P[1]].concat(P[3]); if (!D || D.type !== 'equip' || !D.req) return false; var r = D.req, sl = D.slot;
+    if ((r.lv || 0) > lv || (r.job && [].concat(r.job).indexOf(b) < 0)) return false; if (D.art && X[D.art] && X[D.art][2] === (g === 'm' ? 'f' : 'm')) return false; var gc = /^10[456]([01])/.exec(String(D.art)); if (gc && gc[1] !== (g === 'm' ? '0' : '1')) return false;
+    if (['str', 'dex', 'int', 'luk'].some(function (st) { return (r[st] || 0) > 4 && ok.indexOf(st) < 0; })) return false;
+    if (sl === 'weapon') return (WT[j] || []).indexOf(D.wt) >= 0; return ['hat', 'top', 'bottom', 'shoes', 'gloves', 'ear', 'cape', 'ring', 'pendant', 'face', 'eye'].indexOf(sl) >= 0 || (sl === 'shield' && !!SHIELD[j]); };
+  BB.gscore = function (j, lv, it) { if (!it) return 0; var s = it.s || {}, P = plan(j, Math.max(1, lv)), mg = BB.base(j) === 'arcane';   // 傷害優先：攻擊力（法師魔攻）最重，其次主屬性、副屬性；防禦只用來分高下
+    return (mg ? (s.matk || 0) * 4 : (s.watk || 0) * 4) + (s[P[0]] || 0) + (s[P[1]] || 0) * 0.3 + (s.acc || 0) * 0.1 + (s.def || 0) * 0.05 + (s.mdef || 0) * 0.02 + (s.hpMax || 0) * 0.005; };
+  BB.mergeGear = function (eq, j, lv, g) { var O = BB.curGear; if (!O) return eq; Object.keys(O).forEach(function (sl) { var it = O[sl]; if (!it || !MW.ITEMS[it.id] || !BB.usable(j, lv, g, it.id)) return; if (!eq[sl] || BB.gscore(j, lv, it) >= BB.gscore(j, lv, eq[sl])) eq[sl] = it; }); return eq; };
   function pickGear(j, lv, g) { var I = MW.ITEMS, X = (window.MW_MS || {}).idx || {}, b = BB.base(j), P = plan(j, lv), ok = [P[0], P[1]].concat(P[3]), best = {};
     Object.keys(I).forEach(function (k) { var D = I[k]; if (!/^e/.test(k) || D.type !== 'equip' || !D.req || !D.art || !X[D.art]) return; var r = D.req, sl = D.slot;
       if ((r.lv || 0) > lv || (r.job && [].concat(r.job).indexOf(b) < 0)) return; if (X[D.art][2] === (g === 'm' ? 'f' : 'm')) return;   var gc = /^10[456]([01])/.exec(String(D.art)); if (gc && gc[1] !== (g === 'm' ? '0' : '1')) return;   // 原著：衣服、褲子、套服 1040／1060／1050 男用、1041／1061／1051 女用
@@ -86,7 +94,7 @@
   // ---------- 建立：等級 → 能力值、裝備、技能、HP ----------
   BB.build = function (j, lv, g) {
     var b = BB.base(j), j2 = b !== j ? j : null; if (j2) lv = Math.max(30, lv); lv = Math.max(1, lv);
-    var J = MW.JOBS[b], rq = b === 'arcane' ? 8 : 10, eq = pickGear(j, lv, g), P = plan(j, lv), st = { str: 4, dex: 4, int: 4, luk: 4 }, need = {};
+    var J = MW.JOBS[b], rq = b === 'arcane' ? 8 : 10, eq = BB.mergeGear(pickGear(j, lv, g), j, lv, g), P = plan(j, lv), st = { str: 4, dex: 4, int: 4, luk: 4 }, need = {};
     Object.keys(eq).forEach(function (sl) { var r = MW.ITEMS[eq[sl].id].req || {}; ['str', 'dex', 'int', 'luk'].forEach(function (s) { need[s] = Math.max(need[s] || 0, r[s] || 0); }); });
     st[P[1]] = Math.max(4, P[2], need[P[1]] || 0); P[3].forEach(function (s) { st[s] = Math.max(4, need[s] || 0); });
     var pool = 25 + 5 * (lv - 1); st[P[0]] = Math.max(4, pool - Object.keys(st).filter(function (s) { return s !== P[0]; }).reduce(function (a, s) { return a + st[s]; }, 0));

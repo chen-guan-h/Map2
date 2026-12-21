@@ -350,7 +350,7 @@
             if (p0.ldr === meId()) setTimeout(function () { var q = Q.party; if (q && q.ldr === meId() && q.id === p0.id && MW.BOT && MW.BOT.restore) (d.b || []).forEach(function (x) { if (q.mem.some(function (m) { return m[0] === x.id; })) MW.BOT.restore(x); }); }, 4000); } }   // 等 4 秒：如果別人已經接手當隊長，就照他的名單
         return; }
       var p = Q.party, B0 = MW.BOT ? MW.BOT.list : [], prev = (me.pty && me.pty.b) || [];
-      me.pty = p ? { me: meId(), p: JSON.parse(JSON.stringify(p)), b: B0.map(function (b) { return { id: b.id, n: b.n, j: b.j2 || b.job, look: b.look }; }).concat(prev.filter(function (x) { return !B0.some(function (b) { return b.id === x.id; }) && p.mem.some(function (m) { return m[0] === x.id; }); })) } : null;
+      me.pty = p ? { me: meId(), p: JSON.parse(JSON.stringify(p)), b: B0.map(function (b) { return { id: b.id, n: b.n, j: b.j2 || b.job, look: b.look, gear: b.gear, bag: b.bag }; }).concat(prev.filter(function (x) { return !B0.some(function (b) { return b.id === x.id; }) && p.mem.some(function (m) { return m[0] === x.id; }); })) } : null;
       if (!p) return;
       if (p.ldr === meId()) p.mem.forEach(function (m) { var k = m[0]; if (k === meId() || /^bot:/.test(k)) return; if (g.others[k]) { if (!synced[k]) { synced[k] = 1; NET().send('pt', { k: 'ros', p: p }, k); } } else delete synced[k]; });   // 隊員上線就把最新名單傳給他
       else if (askT && Date.now() > askT && g.others[p.ldr]) { askT = 0; NET().send('pt', { k: 'pchk', id: p.id }, p.ldr); } }, 1000);

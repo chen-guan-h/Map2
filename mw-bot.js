@@ -38,10 +38,11 @@
     var J = MW.JOBS[job], base = MW.BOTB.base(job); if (!J || (!sv && MW.BOTB.jobs(lvNow()).indexOf(job) < 0)) { G().sys('現在還不能選這個職業'); return; }
     var g = MW.BOTB.gender(job), n = bots().filter(function (b) { return (b.j2 || b.job) === job; }).length + 1;   // 使用者要求：一轉法師女、其他男；二轉僧侶、刺客、狂戰士、打手女，其他男
     var P = G().pl, b = { id: sv ? sv.id : 'bot:' + String(me()).slice(0, 6) + ':' + (++seq), n: sv ? sv.n : '電腦' + J.n + n, job: base, j2: base !== job ? job : null, g: g, spd: 1, look: sv && sv.look ? sv.look : randLook(g, job), x: P.x - 30 * (bots().length + 1), y: P.y, vx: 0, vy: 0, seg: null, rope: null, face: 1, anim: 'stand',
-      hp: 1, hm: 1, mode: 'auto', cmd: null, ctrl: null, atkT: 0, act: null, actT: 0, inv: 0, cp: 0, pass: 0, need: 0, m: G().mapId, potT: 0, stuck: 0, goal: null };
+      hp: 1, hm: 1, gear: (sv && sv.gear) || {}, bag: (sv && sv.bag) || [], mode: 'auto', cmd: null, ctrl: null, atkT: 0, act: null, actT: 0, inv: 0, cp: 0, pass: 0, need: 0, m: G().mapId, potT: 0, stuck: 0, goal: null };
     b.seg = G().groundBelow(b.x, b.y - 4); if (b.seg) b.y = b.seg.y;
     if (MW.J2 && MW.J2.load) { if (base === 'brawler') MW.J2.load('pirate'); if (b.j2) MW.J2.load(MW.J2.list[b.j2][3]); } scale(b); b.hp = b.hm; B.list.push(b); if (!p.mem.some(function (m) { return m[0] === b.id; })) p.mem.push([b.id, b.n]); sendRos(); G().sys(b.n + '（Lv.' + b.lv + '）' + (sv ? '回到了隊伍' : '加入了隊伍'), 'exp'); MW.UI.render();
   };
+  B.rescale = function (b) { b.lv = -1; scale(b); };   // 換裝備後重算（mw-botgear.js）
   B.restore = function (x) { if (!x || find(x.id) || !MW.JOBS[x.j]) return; var m = /:(\d+)$/.exec(x.id); if (m) seq = Math.max(seq, +m[1]); B.add(x.j, x); };   // 使用者要求：重登後隊伍裡的電腦隊員維持同一批
   B.remove = function (id) { var b = find(id); if (!b) return; B.list = B.list.filter(function (x) { return x !== b; }); delete G().others[id]; var p = Q().party; if (p) { p.mem = p.mem.filter(function (m) { return m[0] !== id; }); sendRos(); } NET().send('pt', { k: 'bx', L: [id] }); G().sys(b.n + ' 離開了隊伍'); };
   // ---------- 指令 ----------
@@ -161,7 +162,7 @@
   function lvNow() { var g = G(), p = Q().party, L = [(g.me && g.me.lv) || LV]; if (p) p.mem.forEach(function (m) { var o = !/^bot:/.test(m[0]) && m[0] !== me() && g.others[m[0]]; if (o && o.l) L.push(o.l); }); return Math.max(1, Math.round(L.reduce(function (a, b) { return a + b; }, 0) / L.length)); }   // 使用者要求：電腦等級＝隊伍裡（在線）真人玩家等級的平均（取消「同玩家」與組隊任務最低等級）
   function scale(b) { var g = G(), lv = lvNow(); if (b.j2) lv = Math.max(30, lv);
     if (b.lv === lv && b.me) { var h = MW.BOTB.hm(b); if (h !== b.hm) { b.hp = Math.max(1, Math.round(b.hp * h / b.hm)); b.hm = h; } return; }
-    var r = b.hm > 1 ? b.hp / b.hm : 1, bf = b.me && b.me.buffs; b.lv = lv; b.me = MW.BOTB.build(b.j2 || b.job, lv, b.g); b.me.name = b.n; b.j3 = b.me.j3 || null; if (bf) b.me.buffs = bf;
+    var r = b.hm > 1 ? b.hp / b.hm : 1, bf = b.me && b.me.buffs; b.lv = lv; MW.BOTB.curGear = b.gear || null; b.me = MW.BOTB.build(b.j2 || b.job, lv, b.g); MW.BOTB.curGear = null; b.me.name = b.n; b.j3 = b.me.j3 || null; if (bf) b.me.buffs = bf;
     b.hm = MW.BOTB.hm(b); b.hp = Math.max(1, Math.round(b.hm * r)); var A = MW.BOTB.atk(b); b.rng = A ? A.rng : JOB[b.job].rng; b.style = b.job === 'ranger' ? 'archer' : (b.j2 || b.job) === 'shade' || b.j2 === 'assassin' ? 'kite' : '';
     var o = g.others[b.id]; if (o) o.lk = null; MW.AV.preload(MW.BOTB.look(b), b.g); }
   // 原著：倒下變成墓碑，按「確定」後回到這張地圖的回城地圖復活（HP 50）；組隊任務裡倒下等於離開組隊任務。電腦隊員約 3 秒後「按確定」，到那張地圖才會再出現（HP 50）
@@ -172,7 +173,7 @@
   }
   // ---------- 撿通行券 ----------
   function pick(b) {
-    var g = G(); Object.keys(g.drops).forEach(function (k) { var d = g.drops[k]; if (!d.item || (d.item.id !== 'o4001007' && d.item.id !== 'o4001008' && !(MW.LPQ && MW.LPQ.on() && MW.LPQ.botItem(d.item.id))) || d.pending || (d.pd && !(d.item.id === 'o4001007' && needCp(b, 1))) || (d.pop || 0) < 0.6) return;   // 玩家丟出來的通行券：還沒收齊的電腦隊員也撿
+    var g = G(); Object.keys(g.drops).forEach(function (k) { var d = g.drops[k]; if (MW.BOTG && MW.BOTG.want(d)) { if (!d.pending && (d.pop || 0) >= 0.6 && Math.abs(d.x - b.x) < 40 && Math.abs(d.y - b.y) < 40) { delete g.drops[k]; NET().send('dr', { m: g.mapId, rm: [k], by: b.id }); MW.BOTG.got(b, d); } return; }   /* 使用者要求：玩家丟的裝備、卷軸由電腦撿去用（mw-botgear.js） */ if (!d.item || (d.item.id !== 'o4001007' && d.item.id !== 'o4001008' && !(MW.LPQ && MW.LPQ.on() && MW.LPQ.botItem(d.item.id))) || d.pending || (d.pd && !(d.item.id === 'o4001007' && needCp(b, 1))) || (d.pop || 0) < 0.6) return;   // 玩家丟出來的通行券：還沒收齊的電腦隊員也撿
       if (Math.abs(d.x - b.x) > 40 || Math.abs(d.y - b.y) > 40) return; if (d.owner && d.owner !== b.id && !/^(bot:|party:)/.test(d.owner) && g.t - d.t0 < 15 && (g.others[d.owner] || d.owner === me())) return;
       if (g.auth) { delete g.drops[k]; NET().send('dr', { m: g.mapId, rm: [k], by: b.id }); got(b, d); } else { d.pending = g.t; NET().send('pk', { m: g.mapId, id: k, b: b.id }); setTimeout(function () { if (g.drops[k]) g.drops[k].pending = 0; }, 1500); } });
   }
@@ -284,15 +285,18 @@
     if (b.stuck > 3) { b.stuck = 0; giveUpEdge(b); }   // 卡住：換一條路（不瞬移）
     var r = route(b, t, dt); if (r === false) return {}; return r || nav(b, t, dt); }   // 找不到路：原地等（目標改變時再找）
   // 打怪：找最近的怪（優先同一層），走到射程內面向它攻擊
+  // 預設自主模式：一般地圖（不是組隊任務、頭目組隊任務、村莊、安全地圖）而且有怪
+  function roam() { var g = G(), id = g.mapId, D = MW.MSMAP && MW.MSMAP.data[id], info = (D && D.info) || {}; if (pqLv(id) || /^pq/.test(id || '') || (g.map && g.map.safe) || info.town || (MW.LPQ && MW.LPQ.on()) || (MW.BPQ && MW.BPQ.on && MW.BPQ.on())) return false; return mobsHere().length > 0; }
+  function crowd(m) { return mobsHere().filter(function (o) { return o !== m && Math.abs(o.x - m.x) < 160 && Math.abs(o.y - m.y) < 60; }).length; }   // 怪物群：附近有幾隻
   function hunt(b, dt, cx, cr, cy) {
     var J = { rng: b.rng || JOB[b.job].rng }, sk = b.skip || (b.skip = {}), L = mobsHere().filter(function (m) { return (cx == null || Math.abs(m.x - cx) < cr) && (cy == null || Math.abs(m.y - cy) < 160) && !(sk[m.id] > G().t) && (m === b.tgt || reachable(b, m.x, m.y) || (b.rng >= 250 && shootSpot(b, m)) || Math.abs(m.x - b.x) < J.rng * 0.7 && Math.abs(m.y - b.y) < 50); }); if (!L.length) return null;
     var taken = function (m) { return bots().some(function (x) { return x !== b && x.tgt === m; }) ? 500 : 0; };   // 分散打不同的怪
     var bp = b.seg && platOf(b.seg), same = function (m) { var s = G().segAt(m.x, m.y, 6); return bp && s && s._p === bp ? 0 : 600; };   // 同一個平台上的怪優先（不用一直爬上爬下）
-    var foc = B.focus && !B.focus.dead && L.indexOf(B.focus) >= 0 ? B.focus : null, pri = function (m) { return prio(m) + (foc ? 0 : taken(m)) - (b.rng >= 400 && !reachable(b, m.x, m.y) ? 3000 : 0); };   // 走不到、只有遠距離打得到的怪（例如玩具城第 7 關對面平台的拉茲鼠）：射程遠的電腦隊員優先負責
+    var war = b.job === 'sword', foc = B.focus && !B.focus.dead && L.indexOf(B.focus) >= 0 ? B.focus : null, pri = function (m) { return prio(m) + (war ? -120 * crowd(m) : 0) + (foc ? 0 : war ? taken(m) * 0.3 : taken(m)) - (b.rng >= 400 && !reachable(b, m.x, m.y) ? 3000 : 0); };   // 走不到、只有遠距離打得到的怪（例如玩具城第 7 關對面平台的拉茲鼠）：射程遠的電腦隊員優先負責
     var keep = b.tgt && L.indexOf(b.tgt) >= 0 && ((b.tgtPT || 0) > G().t || (b.edge && G().t - (b.tgtW0 || 0) < 10));   // 每 2 秒重新判斷一次優先目標；正在照路線走過去（爬繩、跳台階）的目標最多跟 10 秒，不要一直換目標來回走
     var m = foc || (keep ? b.tgt : L.sort(function (a, c) { return (same(a) + Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3 + pri(a)) - (same(c) + Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3 + pri(c)); })[0]);
     if (!keep) b.tgtPT = G().t + 2;
-    if (m !== b.tgt) { b.tgt = m; b.stuck = 0; b.tgtW0 = G().t; }
+    if (m !== b.tgt) { b.tgt = m; b.stuck = 0; b.tgtW0 = G().t; if (war && crowd(m) >= 3) B.say(b, 'war' + b.id, ['衝進去！', '全部交給我！', '一口氣解決牠們！'][Math.floor(Math.random() * 3)], 40); }
     var dx = m.x - b.x, dy = Math.abs(m.y - b.y), want = Math.min(J.rng * 0.7, 200);
     if (b.rng >= 250 && !reachable(b, m.x, m.y)) { var sp = shootSpot(b, m); if (sp) { if (b.seg && Math.abs(b.x - sp.x) < 12 && Math.abs(b.y - sp.y) < 10) { b.face = dx > 0 ? 1 : -1; b.stuck = 0; b.tgtT = G().t; return { atk: 1 }; } return goTo(b, sp, dt) || {}; } }   // 走不到的怪（例如對面的平台）：遠距離職業找打得到的位置
     var ps = b.ps = bossSide(b, m), wrong = ps && dx * ps > 0;   // 使用者要求：打組隊任務頭目時，盡量站在玩家同一邊（走不過去＝被拆散，就不勉強）
@@ -373,7 +377,7 @@
   // 使用者要求：電腦隊員隨時注意真人隊員（隊長自己看得到實際狀態；其他真人用施放時間推算）的隊伍增益，沒了就走過去補（站位關卡、站箱子時不離開）
   function rebuff(b, dt) { var g = G(), L = (SUP[b.j2] || []).concat((b.me && SUP[b.me.j3]) || []); if (b.dead || b.rope || b.ctrl || b.mode === 'wait' || b.mode === 'spot' || (b.supT || 0) > g.t || /^pq[234]$/.test(g.mapId) || g.mapId === '922010800' || dis(b, 'seal') || dis(b, 'stun')) return null;
     // 使用者要求：僧侶的第一任務是保護玩家——真人隊員受傷就馬上過去補血；平常（含組隊任務）都跟在玩家身邊，只打玩家附近的怪
-    if (b.j2 === 'cleric' && b.mode === 'auto') { var hurt = members().filter(function (x) { return (x.k === 'me' || x.hu) && !x.dead && x.hm && x.hp < x.hm && reachable(b, x.x, x.y); }).sort(function (x, y) { return x.hp / x.hm - y.hp / y.hm; })[0], w0 = hurt || healTgt();
+    if (b.j2 === 'cleric' && b.mode === 'auto') { var rk = roam() ? 0.6 : 1, hurt = members().filter(function (x) { return (x.k === 'me' || x.hu) && !x.dead && x.hm && x.hp < x.hm * rk && reachable(b, x.x, x.y); }).sort(function (x, y) { return x.hp / x.hm - y.hp / y.hm; })[0], w0 = hurt || healTgt();
       if (hurt && !nearXY(b, hurt, 200, 100)) { B.say(b, 'hl' + b.id, '我來幫你補血！', 20); return goTo(b, { x: hurt.x, y: hurt.y, tol: 50 }, dt) || {}; } }   // 使用者要求：玩家沒受傷時僧侶照樣去打怪、做關卡的事，受傷就馬上回來補
     for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = (b.me.skills || {})[k] || 0; if (!S || S.t === 'heal' || l < Math.min(10, S.max || 20)) continue; var lf = Math.min(10, S.dur(l) * 0.25), bf = b.bf || (b.bf = {});
       var w = members().filter(function (x) { if (x.hu && !(x.hp > 0)) { delete bf[k + x.k]; return false; } if (x.dead || !(x.k === 'me' || x.hu) || nearXY(b, x, 240, 120) || !reachable(b, x.x, x.y)) return false; return x.k === 'me' ? !(g.me.buffs || []).some(function (y) { return y.id === k && y.until > g.t + lf; }) : !((bf[k + x.k] || 0) > g.t); })[0];
@@ -383,7 +387,7 @@
   // 僧侶跟著誰：同地圖有兩名以上的真人隊員時優先跟女生玩家，其他情況跟隊長
   function healTgt() { var H = humans(); if (H.length > 1) { var f = H.filter(function (h) { return h.g === 'f'; })[0]; if (f) return f; } return H[0]; }
   // 團隊合作：頭目出現就集中攻擊；隊長或隊員血量危險就集中保護；自己血量低就先退到隊長旁邊；一般地圖跟在隊長身邊、幫忙打隊長在打的怪
-  function team(b, dt, md, st) { var g = G(), P = g.pl, au = bots().filter(function (x) { return x.mode === 'auto' && !x.dead && !x.ctrl; }), lead = au[0] === b;
+  function team(b, dt, md, st) { var g = G(), P = g.pl, au = bots().filter(function (x) { return x.mode === 'auto' && !x.dead && !x.ctrl; }), lead = au[0] === b; var gd = md === 'auto' && MW.BOTG && MW.BOTG.goal(b); if (gd) return goTo(b, gd, dt) || {};   /* 玩家丟的裝備、卷軸：最近的電腦衝過去撿 */
     var boss = g.mapId === 'pq5' ? null : mobsHere().filter(function (m) { return MW.MOBS[m.type].boss; })[0]; B.focus = boss || null;   // 第一次同行第 5 關（使用者要求）：不優先打超級綠水靈，沿著地圖路徑打
     if (boss && lead) B.say(b, 'boss' + boss.id, '頭目出現了！大家集中攻擊「' + MW.MOBS[boss.type].n + '」！', 60);
     if (!P.dead && g.me.hp / g.hpMax() < 0.35) { if (lead) B.say(b, 'pdanger', '隊長血量危險！大家過來保護隊長，先打隊長身邊的怪！', 20);
@@ -392,6 +396,7 @@
     if (weak && md !== 'wait') { var h1 = hunt(b, dt, weak.x, 220, weak.y); if (h1) return h1; }   // 隊員快倒下：先清掉他身邊的怪
     if (b.hp / b.hm < 0.3) { var mm = mobsHere().filter(function (m) { return nearXY(b, m, 140, 70); })[0];
       if (mm) { B.say(b, 'low' + b.id, '我快撐不住了，先退後喝藥！', 15); var away = mm.x > b.x ? -1 : 1, tx = Math.abs(P.x - mm.x) > 150 ? P.x : b.x + away * 200; return goTo(b, { x: tx, y: Math.abs(P.x - mm.x) > 150 ? P.y : b.y, tol: 30 }, dt) || (away > 0 ? { r: 1 } : { l: 1 }); } }
+    if (md === 'auto' && !st && roam()) { var hr = hunt(b, dt, null, 0, null); if (hr) return hr; }   /* 使用者要求（預設自主模式）：一般有怪的地圖，電腦（含僧侶）自由打整張地圖的怪幫玩家賺經驗；補增益、玩家血量低於 60% 補血由 rebuff 處理 */
     if (md === 'auto' && !st && !(MW.LPQ && MW.LPQ.on())) { var bq = !!(MW.BPQ && MW.BPQ.on && MW.BPQ.on() && MW.BPQ.inEvent && MW.BPQ.inEvent(g.mapId)), fg = fighting() || bq;   /* 使用者要求：頭目組隊任務裡電腦隊員自主行動、主動攻擊（整張地圖的怪） */
       if (b.j2 === 'cleric') { var w = healTgt(); if (fg) { var hc = hunt(b, dt, w.x, 300, w.y); if (hc) return hc; }   // 僧侶：一樣去打怪，但只打玩家身邊 300 內的怪，玩家受傷時能馬上補到
         return Math.abs(b.x - w.x) > 60 || Math.abs(b.y - w.y) > 40 ? (goTo(b, { x: w.x - (w.f || 1) * 35, y: w.y, tol: 25 }, dt) || {}) : {}; }
