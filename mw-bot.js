@@ -122,7 +122,7 @@
     if (MW.LPQ && MW.LPQ.botHit) MW.LPQ.botHit(b, A.rng);   // 玩具城組隊任務：打到面前的箱子
     if (!m) return;
     var out = []; T.forEach(function (t) { var vs = A.basic ? basicHits(b, t) : MW.BOTB.hits(b, t, A); vs.forEach(function (v, j) { g.dmgText(t.x, t.y - t.h - 6 - j * 24, v, v ? 'other' : 'miss', 0.2 + j * 0.08); }); t.hitT = g.t + 0.2; out.push([t.id, vs]); });
-    if (g.auth) g.hitMobs(out, b.id); else NET().send('mh', { m: g.mapId, L: out, b: b.id });
+    if (MW.J3 && MW.J3.x && MW.J3.x.botPost) MW.BOTB.withMe(b, function () { MW.J3.x.botPost(b, A, out); });   /* 三轉：鬥氣、屬性、能量、影分身、異常狀態（mw-job3b.js） */ if (g.auth) g.hitMobs(out, b.id); else NET().send('mh', { m: g.mapId, L: out, b: b.id });
   }
   // 普通攻擊（同玩家沒選技能時：職業的射程、攻擊力 100%、物理命中；射擊類會爆擊）
   function basicA(b) { return MW.BOTB.withMe(b, function () { var g = G(), J = g.job(), r = J.range || 80; if (r > 150) r += g.passive('rangeAdd') || 0; return { k: null, S: null, l: 0, anim: null, rng: r, fx: J.fx || 'slash', mobs: 1, basic: 1, delay: J.delay, close: J.close }; }); }
@@ -361,6 +361,7 @@
       castFx(b, k); b.supT = g.t + 1.2; return {}; }
     var SL = MW.BOTB.selfBuffs(b);   // 只對自己有效的增益：沒有或快結束就放
     for (var j = 0; j < SL.length; j++) { var k2 = SL[j], S2 = MW.SKILLS[k2], l2 = b.me.skills[k2]; if (l2 < Math.min(10, S2.max || 20)) continue; if (MW.BOTB.hasBuff(b, k2, Math.min(10, S2.dur(l2) * 0.25))) continue; MW.BOTB.addBuff(b, k2, l2); castFx(b, k2); b.supT = g.t + 1.2; return {}; }
+    var k3 = MW.J3 && MW.J3.x && MW.J3.x.botSupport ? MW.J3.x.botSupport(b) : false; if (k3) { castFx(b, k3); b.supT = g.t + 1.2; return {}; }   /* 三轉：召喚、魔法變身術 */
     return null; }
   // 有沒有人在打怪（使用者要求：玩家都沒在打怪時不主動招惹怪物，除非怪物攻擊玩家）：6 秒內真人隊員出手、被怪物打到，或有怪物盯上真人隊員
   function humans() { var g = G(), P = Q().party, L = [{ k: me(), x: g.pl.x, y: g.pl.y, f: g.pl.face, g: g.me.g, me: 1 }];

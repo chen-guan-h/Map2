@@ -221,7 +221,7 @@
   // 7. 毒霧（地上一片霧，持續期間每秒讓霧裡沒中毒的怪有機率中毒）
   // ======================================================================
   var MIST = [];
-  function makeMist(l) { var P = G.pl, o = { m: G.mapId, x: Math.round(P.x), y: Math.round(P.y), f: P.face, t0: G.t, until: G.t + V('2111003', 'time', l), l: l, own: 1, nx: G.t + 1 }; MIST.push(o); NET.send('j3mist', { m: o.m, x: o.x, y: o.y, f: o.f, d: V('2111003', 'time', l) }); }
+  function makeMist(l, B) { var P = B ? { x: B.x, y: B.y, face: B.face || 1 } : G.pl, o = { m: G.mapId, x: Math.round(P.x), y: Math.round(P.y), f: P.face, t0: G.t, until: G.t + V('2111003', 'time', l), l: l, own: 1, nx: G.t + 1 }; MIST.push(o); NET.send('j3mist', { m: o.m, x: o.x, y: o.y, f: o.f, d: V('2111003', 'time', l) }); }
   function mistTick() { MIST = MIST.filter(function (o) { return o.until > G.t && o.m === G.mapId; });
     MIST.forEach(function (o) { if (!o.own || G.t < o.nx) return; o.nx = G.t + 1; var lt = [-200, -150], rb = [200, 150], L = [], mk = [];
       Object.keys(G.mobs).forEach(function (k) { var m = G.mobs[k]; if (m.dead || m.poiT > G.t) return; var dx = m.x - o.x, dy = m.y - o.y; if (dx < lt[0] || dx > rb[0] || dy < lt[1] || dy > rb[1] + 20) return; if (!rnd(V('2111003', 'prop', o.l))) return; L.push([m.id, { poi: [V('2111003', 'time', o.l), o.l] }]); mk.push([m.id, [], { poi: [V('2111003', 'time', o.l), o.l], sk: 2111003 }]); });
@@ -232,12 +232,12 @@
   // ======================================================================
   var SUM = [], sseq = 0;
   MW.J3P = {};   // 替身：怪物的目標（mw-mobai.js tgtPos）
-  function summon(sid, l, kind) {
-    var P = G.pl, me = G.me;
-    SUM = SUM.filter(function (s) { if (s.own && s.sid === sid) { kill(s); return false; } return true; });   // 同一種召喚物只能有一個
+  function summon(sid, l, kind, B) {   // B：電腦隊員（使用者要求：電腦也會召喚）
+    var P = B ? { x: B.x, y: B.y, face: B.face || 1, seg: B.seg } : G.pl, own = B ? B.id : ME();
+    SUM = SUM.filter(function (s) { if (s.own && s.owner === own && s.sid === sid) { kill(s); return false; } return true; });   // 同一種召喚物只能有一個
     var t = kind === 'gav' ? 12 : V(sid, 'time', l), x = P.x + P.face * (kind === 'pup' ? 80 : kind === 'octo' ? 40 : -30), y = P.y;
     if (kind === 'pup' || kind === 'octo') { var sg = G.groundBelow(x, P.y - 20); if (!sg || Math.abs(sg.y - P.y) > 60) { x = P.x; sg = P.seg; } y = sg ? sg.y : P.y; }
-    var s = { id: 'sm' + ME().slice(0, 5) + (++sseq), sid: sid, kind: kind, own: 1, owner: ME(), m: G.mapId, x: x, y: y, f: P.face, t0: G.t, until: G.t + t, l: l, nx: G.t + 1, hp: kind === 'pup' ? V(sid, 'x', l) : 0, a: 'summoned', aT: G.t };
+    var s = { id: 'sm' + ME().slice(0, 5) + (++sseq), sid: sid, kind: kind, own: 1, owner: own, bot: B || null, m: G.mapId, x: x, y: y, f: P.face, t0: G.t, until: G.t + t, l: l, nx: G.t + 1, hp: kind === 'pup' ? V(sid, 'x', l) : 0, a: 'summoned', aT: G.t };
     SUM.push(s); if (kind === 'pup') { MW.J3P[s.id] = s; }
     NET.send('j3sum', { m: G.mapId, s: { id: s.id, sid: sid, kind: kind, x: Math.round(x), y: Math.round(y), f: s.f, d: t } });
   }
@@ -249,7 +249,8 @@
       if (s.dead) return G.t - s.dead < dur(xf(s.sid, 'summon/die')) + 0.05;
       if (G.t > s.until || (s.kind === 'pup' && s.hp <= 0)) { kill(s); return true; }
       // 跟著主人：鷹、龍在主人身後上方飄
-      var O = s.owner === ME() ? P : G.others[s.owner];
+      if (s.bot && (s.bot.dead || s.bot.m !== G.mapId)) { kill(s); return true; }
+      var O = s.bot ? { x: s.bot.x, y: s.bot.y, face: s.bot.face } : s.owner === ME() ? P : G.others[s.owner];
       if ((s.kind === 'hawk' || s.kind === 'dragon') && O) { var tx = O.x - (O.face || O.f || 1) * 40, ty = O.y - 4 + Math.sin(G.t * 3) * 5;   /* 原著圖的原點在腳下，畫在主人的高度就是在頭上飛 */ s.x += (tx - s.x) * Math.min(1, dt * 4); s.y += (ty - s.y) * Math.min(1, dt * 4); s.f = O.face || O.f || 1; }
       if (!s.own) return true;
       // 攻擊
@@ -269,12 +270,13 @@
     });
     if (MW.J3P) Object.keys(MW.J3P).forEach(function (k) { if (!SUM.some(function (s) { return s.id === k && !s.dead; })) delete MW.J3P[k]; });
   }
-  function sumHit(s, mobs) {
+  function sumHit(s, mobs) { if (s.bot) { var out = null; MW.BOTB.withMe(s.bot, function () { out = sumHit0(s, mobs); }); if (out && out.length) { if (G.auth) G.hitMobs(out, s.bot.id); else NET.send('mh', { m: G.mapId, L: out, b: s.bot.id }); } return; } var L0 = sumHit0(s, mobs); if (L0.length) { SUMHIT = 1; try { G.hitMobs(L0, ME()); } finally { SUMHIT = 0; } } }
+  function sumHit0(s, mobs) {
     var L = [], l = s.l, S = s.kind === 'dragon' ? { id: 'k2311006', sid: '2311006', o: 2311006, magic: true, mad: F('2311006', 'mad'), mst: F('2311006', 'mastery') } : null, r = G.atkRange(S), pct = s.kind === 'dragon' ? 100 : V(s.sid, 'pad', l);
     mobs.forEach(function (m) { if (!G.mobs[m.id] || m.dead) return; var v = G.dmgLine(m, S, l, r, pct, null).v, st = null;
       if ((s.kind === 'hawk') && rnd(V(s.sid, 'prop', l))) st = { stn: 2, sk: +s.sid };
-      L.push(st ? [m.id, [v], st] : [m.id, [v]]); G.dmgText(m.x, m.y - m.h - 6, v, 'me', 0); fx(s.sid, 'hit/0', m.x, m.y - m.h * 0.5, s.f); });
-    if (L.length) { SUMHIT = 1; try { G.hitMobs(L, ME()); } finally { SUMHIT = 0; } }
+      L.push(st ? [m.id, [v], st] : [m.id, [v]]); G.dmgText(m.x, m.y - m.h - 6, v, s.bot ? 'other' : 'me', 0); fx(s.sid, 'hit/0', m.x, m.y - m.h * 0.5, s.f); });
+    return L;
   }
 
   // ======================================================================
@@ -355,5 +357,39 @@
     if (energyFull()) { var sp = xf('5110001', 'special'); if (sp) drawS(c, sp, G.t, P.x, P.y, P.face, true); }
     else if (me.j3 === 'marauder' && me.energy > 0) { c.fillStyle = '#000'; c.fillRect(Math.round(P.x - 21), Math.round(P.y + 4), 42, 5); c.fillStyle = '#ffd23c'; c.fillRect(Math.round(P.x - 20), Math.round(P.y + 5), Math.round(40 * me.energy / 10000), 3); }   // 能量量表（累積中）
   };
-  MW.J3.x = { XF: XF, DOORS: DOORS, mists: function () { return MIST; }, orbs: orbs, charge: charge, energyFull: energyFull, sums: function () { return SUM; } };
+  // ======================================================================
+  // 13. 電腦隊員（使用者要求：條件、狀態類的三轉技能也要用；挑最有效率的）
+  // ======================================================================
+  // 這招現在能不能用（mw-botbuild.js BB.atk 挑技能時，G.me 已換成電腦隊員）
+  function botOk(S) { if (!S) return true; if (S.fin) return orbs() >= comboMax(); if (S.needCharge) return !!charge(); if (S.needEnergy) return energyFull(); if (S.meso || S.mexp) return false; return true; }
+  // 打完之後：鬥氣、屬性、能量、影分身、異常狀態、能量吸收、毒霧（G.me 已換成電腦隊員）
+  function botPost(b, A, out) {
+    var me = G.me, k = A && A.k, S = k && SK3[k], l = k ? lvOf(k) : 0, hit = out.some(function (h) { return h[1].some(function (v) { return v > 0; }); });
+    if (me.j3 === 'crusader' && hasB('k1111002')) { if (S && S.fin) me.combo = 1; else if (hit && k !== 'k1111008') me.combo = Math.min(comboMax() + 1, (me.combo || 1) + 1); }
+    var ch = charge(); if (S && S.needCharge && ch) dropB(ch.id);
+    if (me.j3 === 'marauder' && lvOf('k5110001') && !energyFull() && hit) { me.energy = (me.energy || 0) + V('5110001', 'x', lvOf('k5110001')) * out.length; if (me.energy >= 10000) { me.energy = 0; me.buffs = (me.buffs || []).filter(function (x) { return x.id !== 'k5110001b'; }); me.buffs.push({ id: 'k5110001b', lv: lvOf('k5110001'), until: G.t + V('5110001', 'time', lvOf('k5110001')) }); fx('5110001', 'effect0', b.x, b.y, b.face); } }
+    var sp = me.j3 === 'hermit' && bOf('k4111002');
+    out.forEach(function (h) { var m = G.mobs[h[0]]; if (!m) return; var st = h[2] || {};
+      if (sp) { var kk = (k ? V('4111002', 'y', sp.lv) : V('4111002', 'x', sp.lv)) / 100, add = h[1].filter(function (v) { return v > 0; }).map(function (v) { return Math.max(1, Math.trunc(v * kk)); }); add.forEach(function (v, i) { G.dmgText(m.x, m.y - m.h - 6 - (h[1].length + i) * 24, v, 'other', 0.3 + i * 0.08); }); h[1] = h[1].concat(add); }
+      if (S && S.stun && rnd(S.stun.prop(l))) st.stn = S.stun.time(l); if (S && S.freeze) st.frz = S.freeze(l); if (S && S.poison && rnd(S.poison.prop(l))) st.poi = [S.poison.time(l), l];
+      if (ch && ch.el === 'I') st.frz = V(ch.id.slice(1), 'y', ch.lv) || 2;
+      if (S && S.dark && rnd(S.dark.prop(l))) { J3.applyOp([[m.id, { dark: S.dark.time(l) }]]); NET.send('j3m', { m: G.mapId, L: [[m.id, { dark: S.dark.time(l) }]] }); }
+      if (Object.keys(st).length) { st.sk = S ? +S.sid : ch ? +ch.id.slice(1) : 0; h[2] = st; } });
+    if (S && S.drain) { var tot = 0; out.forEach(function (h) { h[1].forEach(function (v) { tot += v; }); }); var hp = Math.min(Math.round(tot * S.drain(l) / 100), Math.round(b.hm / 2)); if (hp > 0) { b.hp = Math.min(b.hm, b.hp + hp); G.dmgText(b.x, b.y - 80, hp, 'heal', 0.2); } }
+    if (S && S.mist) makeMist(l, b);
+  }
+  // 召喚、魔法變身術：沒有或結束了就放（附近有怪才放；章魚、海鷗照原著冷卻）
+  var BSUM = { priest: [['2311006', 'dragon', 600]], ranger3: [['3111005', 'hawk', 600], ['3111002', 'pup', 300]], sniper: [['3211005', 'hawk', 600], ['3211002', 'pup', 300]], outlaw: [['5211001', 'octo', 350], ['5211002', 'gav', 450]] };
+  function botSupport(b) {
+    var me = b.me, j3 = me && me.j3, cd = (me.cd3 = me.cd3 || {}); if (!j3) return false;
+    var near = function (r) { return Object.keys(G.mobs).map(function (k) { return G.mobs[k]; }).filter(function (m) { return !m.dead && Math.abs(m.x - b.x) < r && Math.abs(m.y - b.y) < 200; }); };
+    var L = BSUM[j3] || [];
+    for (var i = 0; i < L.length; i++) { var sid = L[i][0], kind = L[i][1], k = 'k' + sid, l = (me.skills || {})[k] || 0; if (!l || (cd[k] || 0) > G.t) continue;
+      if (SUM.some(function (s) { return s.owner === b.id && s.sid === sid && !s.dead && s.until > G.t; })) continue; if (!near(L[i][2]).length) continue;
+      summon(sid, l, kind, b); var ct = V(sid, 'cooltime', l); cd[k] = G.t + Math.max(ct || 0, kind === 'pup' ? V(sid, 'time', l) : 3); return k; }
+    if (j3 === 'priest' && (me.skills || {}).k2311005 && !((cd.k2311005 || 0) > G.t)) { var l2 = me.skills.k2311005, T = near(160).filter(function (m) { return !(MW.MOBS[m.type] || {}).boss && !(m.doomT > G.t); }).slice(0, 6);
+      if (T.length >= 2) { var snail = MW.MOBSK && MW.MOBSK.key(100100); if (MW.MOBSK && MW.MOBSK.art) MW.MOBSK.art(100100); var Lo = T.filter(function () { return rnd(V('2311005', 'prop', l2)); }).map(function (m) { return [m.id, { doom: V('2311005', 'time', l2), ty: snail }]; }); J3.applyOp(Lo); NET.send('j3m', { m: G.mapId, L: Lo }); cd.k2311005 = G.t + 4; return 'k2311005'; } }
+    return false;
+  }
+  MW.J3.x = { botOk: botOk, botPost: botPost, botSupport: botSupport, XF: XF, DOORS: DOORS, mists: function () { return MIST; }, orbs: orbs, charge: charge, energyFull: energyFull, sums: function () { return SUM; } };
 })();

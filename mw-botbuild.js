@@ -53,12 +53,12 @@
     brawler: ['p_flash', 'p_kick'], infighter: ['k5101003', 'k5101004', 'k5101002', 'p_flash', 'p_kick'], gunslinger: ['k5201001', 'k5201002', 'p_double'] };   /* 範圍技能：迴旋踢、螺旋拳、背旋踢、手榴彈 */
   // 三轉（使用者要求第三階段：電腦隊員用三轉技能）：70 級起自動三轉；鬥氣、屬性攻擊、能量、召喚這些要條件或狀態的技能電腦不用
   var J3OF = { fighter: 'crusader', page: 'wknight', spearman: 'dknight', fp: 'fpmage', il: 'ilmage', cleric: 'priest', hunter: 'ranger3', xbowman: 'sniper', assassin: 'hermit', bandit: 'cbandit', infighter: 'marauder', gunslinger: 'outlaw' };
-  var SKL3 = { crusader: [['k1111008', 30], ['k1110001', 20], ['k1110000', 20], ['k1111007', 30]], wknight: [['k1211003', 30], ['k1210001', 20], ['k1210000', 20]], dknight: [['k1311001', 30], ['k1311003', 30], ['k1311008', 20], ['k1310000', 20]],
-    fpmage: [['k2111002', 30], ['k2110001', 30], ['k2111006', 30], ['k2111005', 20]], ilmage: [['k2211002', 30], ['k2210001', 30], ['k2211003', 30], ['k2211006', 30], ['k2211005', 20]], priest: [['k2311003', 30], ['k2311004', 30], ['k2310000', 20]],
-    ranger3: [['k3111004', 30], ['k3110000', 20], ['k3111006', 30], ['k3111003', 30]], sniper: [['k3211004', 30], ['k3210000', 20], ['k3211006', 30], ['k3211003', 30]], hermit: [['k4111005', 30], ['k4111001', 20]],
-    cbandit: [['k4211004', 30], ['k4211002', 30], ['k4210000', 20]], marauder: [['k5110000', 20]], outlaw: [['k5211004', 30], ['k5211005', 30], ['k5210000', 20], ['k5211006', 30]] };
-  Object.assign(ATK, { crusader: ['k1111008', 'w_power', 'w_slash'], wknight: ATK.page, dknight: ['k1311001', 'k1311003', 'w_power', 'w_slash'], fpmage: ['k2111002', 'k2111006'].concat(ATK.fp), ilmage: ['k2211002', 'k2211003', 'k2211006'].concat(ATK.il), priest: ['k2311004'].concat(ATK.cleric),
-    ranger3: ['k3111004', 'k3111003', 'k3111006'].concat(ATK.hunter), sniper: ['k3211004', 'k3211003', 'k3211006'].concat(ATK.xbowman), hermit: ['k4111005'].concat(ATK.assassin), cbandit: ['k4211004', 'k4211002'].concat(ATK.bandit), marauder: ATK.infighter, outlaw: ['k5211004', 'k5211005', 'k5210000', 'k5211006'].concat(ATK.gunslinger) });
+  var SKL3 = { crusader: [['k1111002', 30], ['k1111005', 30], ['k1111003', 30], ['k1111008', 30], ['k1110001', 20], ['k1110000', 20]], wknight: [['k1211003', 30], ['k1211002', 30], ['k1210001', 20], ['k1210000', 20]], dknight: [['k1311001', 30], ['k1311003', 30], ['k1311008', 20], ['k1310000', 20]],
+    fpmage: [['k2111002', 30], ['k2110001', 30], ['k2111006', 30], ['k2111005', 20], ['k2111003', 30]], ilmage: [['k2211002', 30], ['k2210001', 30], ['k2211003', 30], ['k2211006', 30], ['k2211005', 20]], priest: [['k2311003', 30], ['k2311004', 30], ['k2311006', 30], ['k2311005', 30], ['k2310000', 20]],
+    ranger3: [['k3111004', 30], ['k3110000', 20], ['k3111006', 30], ['k3111002', 5], ['k3111005', 30], ['k3111003', 30]], sniper: [['k3211004', 30], ['k3210000', 20], ['k3211006', 30], ['k3211002', 5], ['k3211005', 30], ['k3211003', 30]], hermit: [['k4111005', 30], ['k4111002', 30], ['k4111001', 20]],
+    cbandit: [['k4211004', 30], ['k4211002', 30], ['k4210000', 20]], marauder: [['k5110001', 40], ['k5111002', 30], ['k5111004', 20], ['k5110000', 20]], outlaw: [['k5211004', 30], ['k5211005', 30], ['k5210000', 20], ['k5211006', 30], ['k5211001', 30], ['k5211002', 30]] };
+  Object.assign(ATK, { crusader: ['k1111005', 'k1111003', 'k1111008', 'w_power', 'w_slash'], wknight: ['k1211002'].concat(ATK.page), dknight: ['k1311001', 'k1311003', 'w_power', 'w_slash'], fpmage: ['k2111002', 'k2111003', 'k2111006'].concat(ATK.fp), ilmage: ['k2211002', 'k2211003', 'k2211006'].concat(ATK.il), priest: ['k2311004'].concat(ATK.cleric),
+    ranger3: ['k3111004', 'k3111003', 'k3111006'].concat(ATK.hunter), sniper: ['k3211004', 'k3211003', 'k3211006'].concat(ATK.xbowman), hermit: ['k4111005'].concat(ATK.assassin), cbandit: ['k4211004', 'k4211002'].concat(ATK.bandit), marauder: ['k5111002', 'k5111004'].concat(ATK.infighter), outlaw: ['k5211004', 'k5211005', 'k5210000', 'k5211006'].concat(ATK.gunslinger) });
   BB.J3OF = J3OF;
   // 武器動作（技能本身沒有指定原著動作時）
   var WACT = { sword: ['swingO1', 'swingO2', 'swingO3', 'stabO1', 'stabO2'], spear: ['swingT2', 'swingP1', 'swingP2', 'stabT1', 'stabT2'], wand: ['swingO1', 'swingO3'], staff: ['swingO1', 'swingO3'],
@@ -113,7 +113,7 @@
   // 這次攻擊用的技能
   BB.atk = function (b, mob, cnt) { var j = b.j2 || b.job, L = (b.me && b.me.j3 && ATK[b.me.j3]) || ATK[j] || ATK[b.job]; return withMe(b, function () {
     var best = null, bv = -1;   // 學了的攻擊技能裡，挑一次傷害（期望值）最高的
-    for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = b.me.skills[k] || 0; if (!S || !l || (S.w && !S.w())) continue;
+    for (var i = 0; i < L.length; i++) { var k = L[i], S = MW.SKILLS[k], l = b.me.skills[k] || 0; if (!S || !l || (S.w && !S.w()) || (MW.J3 && MW.J3.x && MW.J3.x.botOk && !MW.J3.x.botOk(S))) continue;   /* 三轉：鬥氣全滿、有屬性、能量滿才用 */
       var Sx = Object.assign({ id: k }, S), r = G().atkRange(Sx), ev = (r[0] + r[1]) / 2 * (S.magic ? 1 : (S.dmg ? S.dmg(l) : 100) / 100) * (S.hitsT ? +S.hitsT(l) || S.hits || 1 : S.hits || 1) / (S.delay || 0.8);
       var el = mob && S.magic && MW.SKELEM[S.o || S.sid], ea = el && MW.MOBELEM[MW.MOBS[mob.type].id], dg = ea ? +((new RegExp(el + '(\\d)').exec(ea) || [])[1] || 0) : 0; if (dg === 1) ev = 0; else if (dg === 2) ev *= 0.5; else if (dg === 3) ev *= 1.5;   // 看怪物的屬性（弱點、抗性、無效）
       if (cnt) { var rg3 = S.rangeT ? S.rangeT(l) || S.range : S.range || 80, nm = cnt(rg3), mx = S.splash ? 6 : S.mobsT ? S.mobsT(l) : S.mobs || 1; ev = nm ? ev * Math.min(nm, mx) : ev * 0.01; }   // 一次期望傷害 × 打得到的怪數（射程內沒有怪的技能幾乎不選）
@@ -133,7 +133,7 @@
   //   隱身術、橡木偽裝（用了就不能攻擊）、飛翔（只影響下降）不用
   var SELF = { sword: ['w_iron'], arcane: ['m_guard', 'm_armor'], ranger: ['r_focus'], brawler: ['p_dash'],
     fighter: ['k1101004', 'k1101007'], page: ['k1201004', 'k1201007'], spearman: ['k1301004'], cleric: ['k2301003'], hunter: ['k3101002', 'k3101004'], xbowman: ['k3201002', 'k3201004'],
-    assassin: ['k4101003'], bandit: ['k4201002'], infighter: ['k5101006'], gunslinger: ['k5201003'], wknight: ['k1211003'], dknight: ['k1311008'], fpmage: ['k2111005'], ilmage: ['k2211005'] };   /* 三轉：火焰之劍、龍之血、魔力加速 */
+    assassin: ['k4101003'], bandit: ['k4201002'], infighter: ['k5101006'], gunslinger: ['k5201003'], wknight: ['k1211003'], dknight: ['k1311008'], fpmage: ['k2111005'], ilmage: ['k2211005'], crusader: ['k1111002'], hermit: ['k4111002'] };   /* 三轉：火焰之劍、龍之血、魔力加速 */
   BB.selfBuffs = function (b) { return (SELF[b.job] || []).concat(b.j2 ? SELF[b.j2] || [] : []).concat(b.me && b.me.j3 ? SELF[b.me.j3] || [] : []).filter(function (k) { var S = MW.SKILLS[k]; return S && (b.me.skills[k] || 0) > 0 && withMe(b, function () { return !S.w || S.w(); }); }); };
   BB.boosted = function (b) { var g = G(); return (b.me.buffs || []).some(function (x) { var S = MW.SKILLS[x.id]; return x.until > g.t && S && S.boost; }); };
   BB.int = function (b) { return withMe(b, function () { var g = G(); return [g.total('int'), g.total('luk'), Math.min(1999, g.total('matk') + g.total('int'))]; }); };
