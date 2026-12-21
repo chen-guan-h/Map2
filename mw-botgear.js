@@ -30,20 +30,19 @@
   };
 
   // ---------- 撿什麼、誰去撿 ----------
-  BG.want = function (d) { if (!d || !d.pd || !d.item || d.bd || !B.list.length) return false; var x = D(d.item.id); return x.type === 'equip' || !!x.scroll; };
+  BG.want = function (d) { return !!(d && d.pd && (d.item || d.meso) && !d.bd && B.list.length); };   // 使用者要求：玩家丟的東西（不管是什麼）所有電腦一起衝過來搶
   BG.goal = function (b) {
     var best = null, bd = 1e9; Object.keys(G.drops).forEach(function (k) { var d = G.drops[k]; if (!BG.want(d) || d.pending || (d.pop || 0) < 0.3) return;
-      var n = B.list.filter(function (x) { return x.mode === 'auto' && !x.dead && !x.ctrl && x.m === G.mapId; }).sort(function (x, y) { return (Math.abs(x.x - d.x) + Math.abs(x.y - d.y) * 3) - (Math.abs(y.x - d.x) + Math.abs(y.y - d.y) * 3); })[0];
-      if (n !== b) return; var v = Math.abs(b.x - d.x) + Math.abs(b.y - d.y) * 3; if (v < bd) { bd = v; best = d; } });
+      var v = Math.abs(b.x - d.x) + Math.abs(b.y - d.y) * 3; if (v < bd) { bd = v; best = d; } });
     return best ? { x: best.x, y: best.y, tol: 10 } : null;
   };
 
   // ---------- 給誰、怎麼用 ----------
   function pay(n, who) { n = Math.max(1, Math.round(n)); G.me.meso = (G.me.meso || 0) + n; G.sys(who.n + ' 付給你 ' + n.toLocaleString() + ' 楓幣', 'exp'); }
   function scrollPay(F) { var r = F.rate || 100; return r <= 10 ? 50000 : r <= 30 ? 30000 : r <= 60 ? 10000 : r <= 70 ? 20000 : 3000; }
-  function giveBack(it, why) { var x = G.mkItem(it.id) || { id: it.id }; Object.keys(it).forEach(function (k) { x[k] = it[k]; }); if (G.addItem(x)) G.sys(why + '，還給你了', 'exp'); else toField(x, G.pl.x, G.pl.y, null); }
-  function toField(it, x, y, by) { var sg = G.groundBelow(x, y - 4), id = 'U' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), dr = { id: id, x: Math.round(x), y: sg ? sg.y : y, owner: null, t0: G.t, item: it, pop: 0, pd: 1, bd: 1 };   // bd：電腦換下來的（電腦不再撿）
-    G.drops[id] = dr; NET.send('dr', { m: G.mapId, add: [{ id: id, x: dr.x, y: dr.y, owner: null, item: it, pd: 1, bd: 1 }] }); }
+  function giveBack(it, why, b) { toField(it, b.x, b.y, b); }   // 使用者要求：沒人能用就再丟出來（不還給玩家）
+  function toField(it, x, y, by, meso) { var sg = G.groundBelow(x, y - 4), id = 'U' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), dr = { id: id, x: Math.round(x), y: sg ? sg.y : y, owner: null, t0: G.t, item: it || undefined, meso: meso || undefined, pop: 0, pd: 1, bd: 1 };   // bd：電腦丟出來的（電腦不再撿）
+    G.drops[id] = dr; NET.send('dr', { m: G.mapId, add: [{ id: id, x: dr.x, y: dr.y, owner: null, item: dr.item, meso: dr.meso, pd: 1, bd: 1 }] }); }
   function curOf(b, sl) { return b.me && b.me.eq && b.me.eq[sl]; }
   function equip(b, it, from) {
     var sl = D(it.id).slot, old = b.gear[sl], sc0 = BB.gscore(jk(b), b.lv, curOf(b, sl));
@@ -57,14 +56,15 @@
   setInterval(function () { B.list.forEach(function (b) { if (!b.dead) bagCheck(b); }); }, 3000);   // 升級後：收著的裝備能穿了就換上
 
   BG.got = function (picker, d) {
-    var it = d.item, X = D(it.id);
+    if (!d.item) { toField(null, picker.x, picker.y, picker, d.meso); return; }   // 楓幣：搶到了也用不到，再丟出來
+    var it = d.item, X = D(it.id); if (X.type !== 'equip' && !X.scroll) { toField(it, picker.x, picker.y, picker); return; }   // 用不到的東西：再丟出來
     if (X.type === 'equip') {
       var sl = X.slot, best = null, bg = 0;
       alive().forEach(function (b) { if (!BB.usable(jk(b), b.lv, b.g, it.id)) return; var g = BB.gscore(jk(b), b.lv, it) - BB.gscore(jk(b), b.lv, curOf(b, sl)); if (g > bg + 1e-6) { bg = g; best = b; } });
       if (best) { equip(best, it, picker); pay(X.price || (X.req && X.req.lv || 1) * 100, best); return; }
       var later = null, lg = 0; alive().forEach(function (b) { if (!BB.usable(jk(b), 200, b.g, it.id) || ((X.req && X.req.lv) || 0) <= b.lv) return; var g = BB.gscore(jk(b), X.req.lv, it) - BB.gscore(jk(b), b.lv, curOf(b, sl)); if (g > lg) { lg = g; later = b; } });
       if (later) { later.bag = later.bag || []; later.bag.push(it); keep(later); G.sys((picker !== later ? picker.n + ' 把「' + X.n + '」轉交給 ' + later.n + '，' : '') + later.n + ' 先收著「' + X.n + '」（Lv.' + X.req.lv + ' 再穿）', 'exp'); pay(X.price || X.req.lv * 100, later); return; }
-      giveBack(it, '電腦隊員用不到「' + X.n + '」'); return;
+      giveBack(it, '', picker); return;
     }
     var F = X.scroll; if (!F) return;
     var tg = null, tb = null, gain = 0;
@@ -73,7 +73,7 @@
       var upg = e.upg != null ? e.upg : (E.upg || 0); if (F.white ? !(e.fail > 0) : !(upg > 0)) return;
       var s2 = { s: Object.assign({}, e.s) }; if (F.add) Object.keys(F.add).forEach(function (k) { s2.s[k] = (s2.s[k] || 0) + F.add[k]; });
       var g = F.white ? 0.5 : BB.gscore(jk(b), b.lv, s2) - BB.gscore(jk(b), b.lv, e); if (g * ((F.rate || 100) / 100) > gain) { gain = g * ((F.rate || 100) / 100); tg = sl; tb = b; } }); });
-    if (!tb) { giveBack(it, '沒有電腦的裝備能用「' + X.n + '」'); return; }
+    if (!tb) { giveBack(it, '', picker); return; }
     var e0 = tb.me.eq[tg], e = tb.gear[tg] === e0 ? e0 : { id: e0.id, s: Object.assign({}, e0.s), upg: e0.upg != null ? e0.upg : (D(e0.id).upg || 0), ok: e0.ok || 0, fail: e0.fail || 0 };   // 系統配的裝備：衝卷前先變成自己的
     tb.gear[tg] = e; var ok = Math.random() * 100 < (F.rate || 100), msg;
     if (F.white) { if (ok) { e.upg++; e.fail--; msg = '成功'; } else msg = '失敗'; }

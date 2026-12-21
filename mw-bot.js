@@ -296,7 +296,7 @@
     var keep = b.tgt && L.indexOf(b.tgt) >= 0 && ((b.tgtPT || 0) > G().t || (b.edge && G().t - (b.tgtW0 || 0) < 10));   // 每 2 秒重新判斷一次優先目標；正在照路線走過去（爬繩、跳台階）的目標最多跟 10 秒，不要一直換目標來回走
     var m = foc || (keep ? b.tgt : L.sort(function (a, c) { return (same(a) + Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 3 + pri(a)) - (same(c) + Math.abs(c.x - b.x) + Math.abs(c.y - b.y) * 3 + pri(c)); })[0]);
     if (!keep) b.tgtPT = G().t + 2;
-    if (m !== b.tgt) { b.tgt = m; b.stuck = 0; b.tgtW0 = G().t; if (war && crowd(m) >= 3) B.say(b, 'war' + b.id, ['衝進去！', '全部交給我！', '一口氣解決牠們！'][Math.floor(Math.random() * 3)], 40); }
+    if (m !== b.tgt) { b.tgt = m; b.stuck = 0; b.tgtW0 = G().t; }
     var dx = m.x - b.x, dy = Math.abs(m.y - b.y), want = Math.min(J.rng * 0.7, 200);
     if (b.rng >= 250 && !reachable(b, m.x, m.y)) { var sp = shootSpot(b, m); if (sp) { if (b.seg && Math.abs(b.x - sp.x) < 12 && Math.abs(b.y - sp.y) < 10) { b.face = dx > 0 ? 1 : -1; b.stuck = 0; b.tgtT = G().t; return { atk: 1 }; } return goTo(b, sp, dt) || {}; } }   // 走不到的怪（例如對面的平台）：遠距離職業找打得到的位置
     var ps = b.ps = bossSide(b, m), wrong = ps && dx * ps > 0;   // 使用者要求：打組隊任務頭目時，盡量站在玩家同一邊（走不過去＝被拆散，就不勉強）
