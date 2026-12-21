@@ -97,7 +97,7 @@
   [['1311003', '龍之怒（槍）', W_SP], ['1311004', '龍之怒（矛）', W_PA]].forEach(function (x) {
     atk(x[0], 'dknight', x[1], { w: x[2], range: 150, d: '消耗 HP，揮動武器攻擊前方最多 6 隻怪物' }); });
   atk('1311005', 'dknight', '犧牲', { range: 120, mobs: 1, nodef: 1, sac: F('1311005', 'x'), d: '無視怪物的防禦攻擊一隻怪物，但自己會受到造成傷害一部分的傷害' });
-  atk('1311006', 'dknight', '龍咆哮', { box: [[-400, -350], [400, 250]], roar: F('1311006', 'x'), stun: { prop: C(100), time: F('1311006', 'y') }, d: 'HP 在 50% 以上才能使用。消耗 HP，攻擊周圍最多 15 隻怪物並使其昏迷，之後自己也會暫時昏迷' });
+  atk('1311006', 'dknight', '龍咆哮', { box: [[-400, -350], [400, 250]], roar: F('1311006', 'x'), stun: { prop: C(100), time: F('1311006', 'y') }, d: 'HP 在 50% 以上才能使用。消耗 HP，攻擊周圍最多 15 隻怪物並使其昏迷' });
   crash('1311007', 'dknight', '力量崩壞', ['pad'], '物理攻擊提升');
   def('1311008', 'dknight', '龍之血', { t: 'buff', watk: F('1311008', 'pad'), dblood: F('1311008', 'x'), d: '一段時間內物理攻擊力提升，但每 4 秒會損失 HP' });
   // ---------- 法師 ----------
@@ -138,6 +138,9 @@
   atk('5211005', 'outlaw', '冰凍噴射', { w: W_GUN, box: [[-350, -100], [0, 0]], freeze: F('5211005', 'time'), d: '噴出冷氣攻擊前方的怪物並使其凍結（要用火槍）' });
   atk('5211006', 'outlaw', '導引砲', { w: W_GUN, mobs: 1, range: 350, fx: 'arrow', d: '射出會追蹤怪物的砲彈（要用火槍）' });
   MW.J3 = { list: J3, skills: SK3, data: D3, inBox: inBox };
+  // 轉職禮物用：用原著道具編號送東西（使用者要求：一轉送弓箭手村美髮券、二轉送玩具城美髮券＋玩具城護膚券）
+  MW.giveOrig = function (ids, why) { var got = [], lost = 0; ids.forEach(function (id) { var k = Object.keys(MW.ITEMS).filter(function (x) { var D = MW.ITEMS[x]; return D.o === id || x === 'c' + id || x === 'o' + id; })[0], it = k && G.mkItem(k);
+    if (it && G.addItem(it)) got.push(MW.ITEMS[k].n); else lost++; }); if (got.length || lost) G.sys((why || '禮物') + '：' + got.join('、') + (lost ? '（背包滿了，有 ' + lost + ' 樣沒放進去）' : ''), 'exp'); return got.length; };
   // 原著屬性（Skill.wz elemAttr）
   Object.assign(MW.SKELEM, { 2111002: 'F', 2111006: 'F', 2211002: 'I', 2211003: 'L', 2211006: 'I', 2311004: 'H' });
 
@@ -169,14 +172,14 @@
   var hook = setInterval(function () { if (!NET || !NET.on) return; clearInterval(hook);
     NET.on('j3m', function (d) { if (d && d.m === G.mapId) applyOp(d.L); });
     NET.on('j3d', function () { if (G.me) { G.me.st = {}; if (MW.MOBSK && MW.MOBSK.sendDis) MW.MOBSK.sendDis(); G.sys('異常狀態被「淨化」治好了'); } }); }, 100);
-  // 攻擊前後：龍咆哮（HP 50% 以上、消耗 HP%、之後自己昏迷）
+  // 攻擊前後：龍咆哮（HP 50% 以上、消耗 HP%）
   var at0 = G.attack;
   G.attack = function (skill) {
     var S2 = skill && SK3[skill], m = G.me; if (!S2 || !m || !S2.roar) return at0.apply(this, arguments);
     var l = G.skillLv(skill), hm = G.hpMax(); if (m.hp * 2 < hm) { G.sys('HP 在 50% 以上才能使用「' + S2.n + '」'); return false; }
     var cost = Math.floor(hm * S2.roar(l) / 100); if (m.hp <= cost) { G.sys('HP 不足'); return false; }
     var ok = at0.apply(this, arguments); if (!ok) return ok;
-    m.hp -= cost; var st = m.st && typeof m.st === 'object' ? m.st : (m.st = {}); st.stun = { until: Date.now() + V(S2.sid, 'y', l) * 1000, x: 0, k: 'roar' };
+    m.hp -= cost;   // 使用者要求：拿掉使用後自己昏迷
     return ok;
   };
   // 犧牲：無視防禦

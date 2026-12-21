@@ -518,7 +518,7 @@
   function num(id, d) { var v = parseFloat(($(id) || {}).value); return isFinite(v) ? v : d; }
   // GM 設定等級／職業：HP、MP 照原著的升級路線重算（Lv 1：50／5；轉職前用初心者的成長，轉職時加原著轉職 HP／MP，二轉 Lv30 再加；升級加 HP 的被動技能、INT 加 MP 都算）
   function gmHpMp() { var me = G.me, J = MW.JOBS[me.job] || {}, B = MW.JOBS.beginner, beg = me.job === 'beginner', rq = beg ? 999 : (J.req || 10), mage = me.job === 'arcane', hp = 50, mp = 5, up = G.passive('hpUp') || 0, upm = G.passive('mpUp') || 0, avg = function (a) { return a ? (a[0] + a[1]) / 2 : 0; };
-    for (var L = 2; L <= me.lv; L++) { var JJ = L <= rq ? B : J; hp += avg(JJ.hp) + (L > rq ? up : 0); mp += avg(JJ.mp) + (L > rq ? upm : 0) + Math.floor((me.int || 4) * L / me.lv / (mage ? 20 : 10));
+    for (var L = 2; L <= me.lv; L++) { var JJ = L <= rq ? B : J, k70 = L > 70 ? 2 : 1; hp += k70 * (avg(JJ.hp) + (L > rq ? up : 0)); mp += k70 * (avg(JJ.mp) + (L > rq ? upm : 0) + Math.floor((me.int || 4) * L / me.lv / (mage ? 20 : 10)));
       if (L === rq) { hp += avg(J.jobHp); mp += avg(J.jobMp); } if ((L === 30 && me.j2) || (L === 70 && me.j3)) { if (mage) mp += 475; else if (me.job === 'sword') hp += 325; else { hp += 325; mp += 175; } } }
     me.hpMax = Math.round(hp); me.mpMax = Math.round(mp); me.hp = G.hpMax(); me.mp = G.mpMax(); }
   var GM = {
@@ -603,7 +603,7 @@
       case 'storage': S.storage = 1; S.win = 'storage'; break;
       case 'buy': { var bid = b.getAttribute('data-id'), bn = +b.getAttribute('data-n'), D = MW.ITEMS[bid], SHP = MW.SHOPS[S.shop] || {}, cost = ((SHP.price && SHP.price[bid]) || D.price) * bn; if (me.meso < cost) { G.sys('葉幣不足'); G.snd('fail'); return; } var it2 = G.mkItem(bid); if (D.type !== 'equip') it2.q = D.rech ? G.slotMax(D) * bn : bn; /* 原著：飛鏢、子彈一次買一整組 */ if (G.addItem(it2)) { me.meso -= cost; G.sys('購買「' + D.n + '」×' + bn); G.snd('pick'); } break; }
       case 'job': doJob(b.getAttribute('data-j')); break;
-      case 'gift': { if (!me.giftPend) break; var gid = b.getAttribute('data-id'), ok = 0; for (var gi = 0; gi < 10; gi++) { var gw = G.mkItem(gid); if (gw && G.addItem(gw)) ok++; } var sc = G.mkItem(MW.WSCROLL(gid, 10)); sc.q = 30;   /* 原著：這把武器種類的攻擊卷軸 10% */ G.addItem(sc); me.giftPend = 0; G.sys('已收到 ' + MW.ITEMS[gid].n + ' ×' + ok + '、武器攻擊卷軸 10% ×30' + (ok < 10 ? '（裝備欄滿了，少了 ' + (10 - ok) + ' 把）' : '')); G.save(); break; }
+      case 'gift': { if (!me.giftPend) break; var gid = b.getAttribute('data-id'), ok = 0; for (var gi = 0; gi < 10; gi++) { var gw = G.mkItem(gid); if (gw && G.addItem(gw)) ok++; } var sc = G.mkItem(MW.WSCROLL(gid, 10)); sc.q = 30;   /* 原著：這把武器種類的攻擊卷軸 10% */ G.addItem(sc); me.giftPend = 0; G.sys('已收到 ' + MW.ITEMS[gid].n + ' ×' + ok + '、武器攻擊卷軸 10% ×30' + (ok < 10 ? '（裝備欄滿了，少了 ' + (10 - ok) + ' 把）' : '')); if (MW.giveOrig) MW.giveOrig([5150001], '轉職禮物'); G.save(); break; }
       case 'taxi': { var fee2 = +b.getAttribute('data-fee'); if (me.meso < fee2) { G.sys('葉幣不夠'); break; } me.meso -= fee2; UI.close(); G.enterMap(b.getAttribute('data-to')); G.sys('搭計程車到了' + MW.MAPS[b.getAttribute('data-to')].n); return; }
       case 'doScroll': doScroll(b.getAttribute('data-w'), b.getAttribute('data-k')); return;
       case 'sfx': G.sfx = G.sfx ? 0 : 1; lsSet('mw_sfx', G.sfx); break;

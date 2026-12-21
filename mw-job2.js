@@ -127,7 +127,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   ['2101001', '2201001'].forEach(function (s, i) { def(s, ['fp', 'il'][i], '精神力', { t: 'buff', party: 1, matk: F(s, 'mad'), anim: 'cast', d: '提升範圍內隊員的魔法攻擊力' }); });
   ['2101002', '2201002', '2301001'].forEach(function (s, i) { def(s, ['fp', 'il', 'cleric'][i], '瞬間移動', { t: 'tele', range: F(s, 'range'), anim: 'cast', d: '瞬間往前移動（按上、下可往上、下層移動）' }); });
   ['2101003', '2201003'].forEach(function (s, i) { def(s, ['fp', 'il'][i], '緩速術', { t: 'area', mobs: 6, box: s, slow: F(s, 'x'), anim: 'cast', d: '降低範圍內怪物的移動速度' }); });
-  function mag(sid, j, n, o) { o.t = 'attack'; o.magic = true; o.mad = F(sid, 'mad'); o.mst = F(sid, 'mastery', 5); o.dmg = function () { return 100; }; o.hits = o.hits || 1; o.mobs = o.mobs || 1; o.anim = 'cast'; o.fx = 'bolt'; return def(sid, j, n, o); }
+  function mag(sid, j, n, o) { o.t = 'attack'; o.magic = true; o.mad = F(sid, 'mad'); o.mst = F(sid, 'mastery'); o.dmg = function () { return 100; };   /* 原著：魔法熟練度＝(mastery×5＋10)×0.9%，G.atkRange 已 ×5 */ o.hits = o.hits || 1; o.mobs = o.mobs || 1; o.anim = 'cast'; o.fx = 'bolt'; return def(sid, j, n, o); }
   mag('2101004', 'fp', '火焰箭', { range: 320, d: '射出火焰箭攻擊一名敵人（火屬性）' });
   mag('2101005', 'fp', '毒霧術', { range: 320, poison: { prop: F('2101005', 'prop'), time: F('2101005', 'time') }, d: '噴出毒霧，有機率讓敵人中毒，持續受到傷害（毒屬性）' });
   mag('2201004', 'il', '冰凍術', { range: 320, freeze: F('2201004', 'time'), d: '射出冷光攻擊一名敵人並使其凍結（冰屬性）' });
@@ -501,7 +501,7 @@ window.MW_J2DATA = {"items":{"e1312004":{"n":"手斧","type":"equip","slot":"wea
   function gift2() { var m = G.me, gw = m && m.gift2; if (!gw || !MW.ITEMS[gw]) return; var X = MW.V83WIN && MW.V83WIN.api, NW = MW.ITEMS[gw].only ? 1 : 8, L = [[gw, NW], [MW.WSCROLL(gw, 60), 10], [MW.WSCROLL(gw, 10), 10]];
     function give() { var lost = 0; m.gift2 = null; for (var gi = 0; gi < NW; gi++) { var it = G.mkItem(gw); if (!it || !G.addItem(it)) lost++; }
       [60, 10].forEach(function (rt) { var sk = MW.WSCROLL(gw, rt); if (!MW.ITEMS[sk]) return; var sc = G.mkItem(sk); sc.q = 10; if (!G.addItem(sc)) lost++; });
-      G.sys('轉職禮物：' + MW.ITEMS[gw].n + ' ×' + NW + '、' + MW.ITEMS[MW.WSCROLL(gw, 60)].n + ' ×10、' + MW.ITEMS[MW.WSCROLL(gw, 10)].n + ' ×10' + (lost ? '（背包滿了，有 ' + lost + ' 樣沒放進去）' : ''), 'exp'); G.save(); }
+      G.sys('轉職禮物：' + MW.ITEMS[gw].n + ' ×' + NW + '、' + MW.ITEMS[MW.WSCROLL(gw, 60)].n + ' ×10、' + MW.ITEMS[MW.WSCROLL(gw, 10)].n + ' ×10' + (lost ? '（背包滿了，有 ' + lost + ' 樣沒放進去）' : ''), 'exp'); if (MW.giveOrig) MW.giveOrig([5150007, 5153002], '二轉禮物'); G.save(); }
     if (G.roomFor(L) || !X || !X.dialog) { give(); return; }
     X.dialog('背包空間不夠放二轉禮物（裝備欄要 ' + NW + ' 格、消耗欄要 2 格）。要現在領取嗎？（放不下的會拿不到）按「取消」之後再領，換地圖時會再問你。', null, function (ok) { if (ok) give(); else { G.sys('二轉禮物先幫你保留，整理好背包後換地圖時會再問你。'); G.save(); } }); }
   MW.J2.gift2 = gift2; var g2Map = null; setInterval(function () { if (G.me && G.me.gift2 && G.mapId && g2Map !== G.mapId) { g2Map = G.mapId; gift2(); } }, 1500);

@@ -13,7 +13,8 @@
   var FEM = { arcane: 1, cleric: 1, assassin: 1, fighter: 1, infighter: 1 };
   BB.jobs = function (lv) { return lv >= 30 ? J1.concat(J2L) : J1.slice(); };
   BB.base = function (j) { var J = MW.JOBS[j]; return J && J.p ? J.p : j; };
-  BB.gender = function (j) { return FEM[j] ? 'f' : 'm'; };
+  BB.gender = function (j) { return FEM[j] ? 'f' : 'm'; };   // 使用者要求：每個職業固定一套 [髮型, 臉型, 膚色]，照轉職村莊風格（勇士之村原住民野獸風、魔法森林神秘優雅、弓箭手村自然、墮落城市墮落龐克、鯨魚號海上）；女角膚色白皙（3）
+  BB.LOOK = { sword: ['30797', '20015', 1], fighter: ['31711', '21003', 3], page: ['30183', '20020', 1], spearman: ['30400', '20024', 2], arcane: ['31156', '21018', 3], fp: ['30121', '20010', 0], il: ['30205', '20002', 0], cleric: ['31593', '21004', 3], ranger: ['30414', '20001', 0], hunter: ['30263', '20005', 0], xbowman: ['30212', '20011', 0], shade: ['30096', '20016', 0], assassin: ['31690', '21015', 3], bandit: ['30614', '20004', 0], brawler: ['30365', '20018', 1], infighter: ['31725', '21009', 3], gunslinger: ['30787', '20025', 1] };
   var MAGE = ['wand', 'staff'], WT = { sword: ['sword'], fighter: ['sword'], page: ['sword'], spearman: ['spear'], arcane: MAGE, fp: MAGE, il: MAGE, cleric: MAGE, ranger: ['bow'], hunter: ['bow'], xbowman: ['xbow'],
     shade: ['claw'], assassin: ['claw'], bandit: ['dagger'], brawler: ['knuckle'], infighter: ['knuckle'], gunslinger: ['gun'] };
   var SHIELD = { sword: 1, fighter: 1, page: 1 };
@@ -82,11 +83,11 @@
     for (var L = 2; L <= lv; L++) {
       if (L < rq) { hp += 14; continue; }
       if (L === rq) { hp += 14 + avg(J.jobHp); sp1.n += 1; } else if (!j2 || L < 30) { sp1.n += 3; } else if (L === 30) { sp2.n += 1; hp += b === 'arcane' ? 0 : 325; } else sp2.n += 3;
-      if (L > rq) { me.skills = me.skills || {}; var up = 0; Object.keys(me.skills).forEach(function (k) { var S = MW.SKILLS[k]; if (S && S.t === 'passive' && S.hpUp) up += S.hpUp(me.skills[k]); }); hp += avg(J.hp) + up; }
+      if (L > rq) { me.skills = me.skills || {}; var up = 0; Object.keys(me.skills).forEach(function (k) { var S = MW.SKILLS[k]; if (S && S.t === 'passive' && S.hpUp) up += S.hpUp(me.skills[k]); }); hp += (L > 70 ? 2 : 1) * (avg(J.hp) + up); }
       alloc(L1, sp1, me.skills); if (j2) alloc(SKL[j2], sp2, me.skills); }
     // 命中要夠：副屬性是 DEX 的（劍士、海盜），DEX 點到打同等級的怪大約九成打得中（原著命中公式；同等級怪物迴避的中位數）
     if (P[1] === 'dex' && P[0] !== 'dex') { var E = evaAt(lv), tgt = Math.ceil(E * 3.3), lim = 0; while (lim++ < 300 && me.str > 4 && withMe({ me: me }, function () { return G().acc(); }) < tgt) { me.dex++; me.str--; } }
-    me.hpMax = Math.round(hp); me.mpMax = 100 + lv * 10; me.hp = me.hpMax; me.mp = me.mpMax; var am = ammo(j); me.ammo = am[0]; me.ammoId = am[1];
+    me.hpMax = Math.round(hp); me.mpMax = 100 + lv * 10 + Math.max(0, lv - 70) * 10; me.hp = me.hpMax; me.mp = me.mpMax; var am = ammo(j); me.ammo = am[0]; me.ammoId = am[1];
     return me; };
   var EVA = {}; function evaAt(lv) { if (EVA[lv] != null) return EVA[lv]; var L = Object.keys(MW.MOBS).map(function (k) { return MW.MOBS[k]; }).filter(function (D) { return !D.boss && Math.abs((D.lv || 0) - lv) <= 3 && MW.MOBACC && MW.MOBACC[D.id]; }).map(function (D) { return MW.MOBACC[D.id][1] || 0; }).sort(function (a, c) { return a - c; });
     return (EVA[lv] = L.length ? L[L.length >> 1] : 0); }
