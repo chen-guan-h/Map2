@@ -10,8 +10,8 @@
   R.resize = function () {
     // 原著畫質：畫布照原著的像素畫（橫向高 600、直向寬 600 遊戲像素，1 個遊戲像素＝1 個畫布像素），再整張放大到螢幕、不做平滑（像素清楚、和原著一樣）
     var w = window.innerWidth, h = window.innerHeight, cw = h > w ? 600 : Math.round(w * 600 / h), ch = h > w ? Math.round(h * 600 / w) : 600;
-    // 使用者要求：手機上字體模糊——畫布改用螢幕實際像素（最多 2 倍）畫，遊戲座標不變（R.scale 放大），圖照樣不平滑，文字變清楚
-    var S = Math.max(1, Math.min(2, (h > w ? w : h) * (window.devicePixelRatio || 1) / 600));
+    // 使用者要求：手機上字體模糊——畫布改用螢幕實際像素畫，遊戲座標不變（R.scale 放大），圖照樣不平滑，文字變清楚
+    var S = Math.max(1, Math.min(4, (h > w ? w : h) * (window.devicePixelRatio || 1) / 600));   /* 使用者：不用考慮手機負擔，照螢幕實際像素 */
     R.cv.width = Math.round(cw * S); R.cv.height = Math.round(ch * S); R.cv.style.width = w + 'px'; R.cv.style.height = h + 'px'; var dpr = R.cv.width / w;
     R.scale = R.cv.width / cw;
     R.vh = R.cv.height / R.scale; R.vw = R.cv.width / R.scale; R.dpr = dpr;

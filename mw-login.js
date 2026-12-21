@@ -55,10 +55,10 @@
   function loadScreen(done) {   // 30 分鐘內重開：沒有登入畫面，用黑底顯示
     if (!window.MW_LOADING || !MW.PRELOAD) { done(); return; }
     var root = document.createElement('div'); root.style.cssText = 'position:fixed;inset:0;background:#000;z-index:50'; var cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.style.cssText = 'position:absolute;image-rendering:pixelated'; root.appendChild(cv); document.body.appendChild(root);
-    function fit() { var vw = window.innerWidth, vh = window.innerHeight, K = Math.min(vw / W, vh / H); cv.style.left = Math.round((vw - W * K) / 2) + 'px'; cv.style.top = Math.round((vh - H * K) / 2) + 'px'; cv.style.width = W * K + 'px'; cv.style.height = H * K + 'px'; }
+    function fit() { var vw = window.innerWidth, vh = window.innerHeight, K = Math.min(vw / W, vh / H); cv.D = K * (window.devicePixelRatio || 1); cv.width = Math.round(W * cv.D); cv.height = Math.round(H * cv.D); cv.style.left = Math.round((vw - W * K) / 2) + 'px'; cv.style.top = Math.round((vh - H * K) / 2) + 'px'; cv.style.width = W * K + 'px'; cv.style.height = H * K + 'px'; }
     fit(); window.addEventListener('resize', fit); var c = cv.getContext('2d'), fin = false;
     var d = LoadBox(function () { fin = true; window.removeEventListener('resize', fit); root.remove(); done(); });
-    (function loop() { if (fin) return; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); d.draw(c); requestAnimationFrame(loop); })(); }
+    (function loop() { if (fin) return; c.setTransform(cv.D || 1, 0, 0, cv.D || 1, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); d.draw(c); requestAnimationFrame(loop); })(); }
   function resume(opt) { var r = null; try { r = JSON.parse(localStorage.getItem(RES) || 'null'); } catch (e) { } if (!r || !r.k || Date.now() - (r.t || 0) > RES_MS) return false;
     var me = charLoad(r.k); if (!me) return false; MW.LOGIN.key = r.k; MW.LOGIN.acc = r.acc; MW.NET.ch = r.ch || 1; bindSave(r.k);
     var s = document.createElement('script'); s.src = 'mw-ms-snd.js?v=30'; document.head.appendChild(s); var tt = document.getElementById('title'); if (tt) tt.style.display = 'none';
@@ -80,7 +80,7 @@
     var S = { camY: 0, camT: 0, pan: null, step: 0, scr: null, dlg: [], mouse: { x: -1, y: -1 }, fields: [], acc: null, accId: '', ch: 0, clock: 0 };
     // ---------- 版面：800×600 等比例縮放、置中 ----------
     var K = 1, OX = 0, OY = 0;
-    function fit() { var vw = window.innerWidth, vh = window.innerHeight; K = Math.min(vw / W, vh / H); OX = Math.round((vw - W * K) / 2); OY = Math.round((vh - H * K) / 2);
+    function fit() { var vw = window.innerWidth, vh = window.innerHeight; K = Math.min(vw / W, vh / H); OX = Math.round((vw - W * K) / 2); OY = Math.round((vh - H * K) / 2); cv.D = K * (window.devicePixelRatio || 1); cv.width = Math.round(W * cv.D); cv.height = Math.round(H * cv.D);   /* 照手機實際像素畫，字才清楚 */
       cv.style.left = OX + 'px'; cv.style.top = OY + 'px'; cv.style.width = W * K + 'px'; cv.style.height = H * K + 'px'; S.fields.forEach(place); }
     window.addEventListener('resize', fit); fit();
     // ---------- 文字輸入框 ----------
@@ -271,7 +271,7 @@
       if (S.pan) { var p = S.pan; p.t += ms; var k = Math.min(1, p.t / p.ms); S.camY = p.from + (p.to - p.from) * (1.5 * k * k * k - 4 * k * k + 3.5 * k); if (k >= 1) { S.camY = S.camT; S.pan = null; } }
       S.dlg.forEach(function (d) { d.t += ms; }); if (S.scr && S.scr.update) S.scr.update(ms); (S.scr && S.scr.buttons || []).forEach(function (b) { b.t += ms; });
       S.fields.forEach(function (f) { f.el.style.visibility = S.pan || S.dlg.length ? 'hidden' : ''; });
-      c.fillStyle = '#000'; c.fillRect(0, 0, W, H); var ui = (S.scr && S.scr.ui) || 7;
+      c.setTransform(cv.D || 1, 0, 0, cv.D || 1, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); var ui = (S.scr && S.scr.ui) || 7;
       scene(ui, 0, false);
       if (S.pan && S.pan.leaving && S.pan.leaving.draw) { c.save(); c.translate(0, Math.round(S.pan.ly - S.camY)); S.pan.leaving.draw(c); c.restore(); }
       if (S.scr && S.scr.draw) { c.save(); c.translate(0, Math.round(S.camT - S.camY)); S.scr.draw(c); c.restore(); }
